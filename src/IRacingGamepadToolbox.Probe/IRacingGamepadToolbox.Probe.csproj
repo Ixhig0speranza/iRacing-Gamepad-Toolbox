@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>IRacingGamepadToolbox.Probe</RootNamespace>
+    <AssemblyName>IRacingGamepadToolbox.Probe</AssemblyName>
+    <ApplicationIcon>..\IRacingGamepadToolbox.App\Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\IRacingGamepadToolbox.Core\IRacingGamepadToolbox.Core.csproj" />
+    <ProjectReference Include="..\IRacingGamepadToolbox.Telemetry\IRacingGamepadToolbox.Telemetry.csproj" />
+    <ProjectReference Include="..\IRacingGamepadToolbox.Hardware\IRacingGamepadToolbox.Hardware.csproj" />
+    <ProjectReference Include="..\IRacingGamepadToolbox.Runtime\IRacingGamepadToolbox.Runtime.csproj" />
+  </ItemGroup>
+</Project>

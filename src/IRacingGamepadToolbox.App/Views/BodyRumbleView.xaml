@@ -1,0 +1,76 @@
+<UserControl x:Class="IRacingGamepadToolbox.App.Views.BodyRumbleView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{StaticResource TextPrimaryBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+        <StackPanel Margin="0,0,0,18">
+            <!-- Top Row: Global Mastery & Left/Right Spatial Panning -->
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.15*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="1.0*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Global Body Rumble Controls -->
+                <Border Grid.Column="0" Style="{StaticResource StudioCard}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <CheckBox x:Name="BodyMasterCheck" Content="启用机身震动总开关" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Checked="Global_Changed" Unchecked="Global_Changed" />
+                            <TextBlock x:Name="LiveBodyMeterText" DockPanel.Dock="Right" Text="左 0% | 右 0%" FontSize="12" Foreground="{StaticResource AccentAmberBrush}" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,10,6">
+                                <DockPanel><TextBlock Text="机身总增益" FontSize="12" /><TextBlock x:Name="MasterGainVal" DockPanel.Dock="Right" Text="100%" Foreground="{StaticResource AccentCyanBrush}" /></DockPanel>
+                                <Slider x:Name="MasterGainSlider" Minimum="0" Maximum="200" ValueChanged="GlobalSlider_Changed" />
+                            </StackPanel>
+                            <StackPanel Margin="10,0,0,6">
+                                <DockPanel><TextBlock Text="响应曲线指数 γ" FontSize="12" /><TextBlock x:Name="GammaVal" DockPanel.Dock="Right" Text="1.15" Foreground="{StaticResource AccentCyanBrush}" /></DockPanel>
+                                <Slider x:Name="GammaSlider" Minimum="0.5" Maximum="2.5" TickFrequency="0.05" ValueChanged="GlobalSlider_Changed" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,6">
+                                <DockPanel><TextBlock Text="左低频大马达增益" FontSize="12" /><TextBlock x:Name="LeftGainVal" DockPanel.Dock="Right" Text="100%" Foreground="{StaticResource AccentCyanBrush}" /></DockPanel>
+                                <Slider x:Name="LeftGainSlider" Minimum="0" Maximum="200" ValueChanged="GlobalSlider_Changed" />
+                            </StackPanel>
+                            <StackPanel Margin="10,0,0,6">
+                                <DockPanel><TextBlock Text="右高频小马达增益" FontSize="12" /><TextBlock x:Name="RightGainVal" DockPanel.Dock="Right" Text="100%" Foreground="{StaticResource AccentCyanBrush}" /></DockPanel>
+                                <Slider x:Name="RightGainSlider" Minimum="0" Maximum="200" ValueChanged="GlobalSlider_Changed" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,10,0">
+                                <DockPanel><TextBlock Text="输出平滑时间" FontSize="12" /><TextBlock x:Name="SmoothMsVal" DockPanel.Dock="Right" Text="24 ms" Foreground="{StaticResource AccentCyanBrush}" /></DockPanel>
+                                <Slider x:Name="SmoothMsSlider" Minimum="0" Maximum="150" ValueChanged="GlobalSlider_Changed" />
+                            </StackPanel>
+                            <StackPanel Margin="10,0,0,0">
+                                <DockPanel><TextBlock Text="低速静音阈值" FontSize="12" /><TextBlock x:Name="LowSpeedVal" DockPanel.Dock="Right" Text="3 km/h" Foreground="{StaticResource AccentCyanBrush}" /></DockPanel>
+                                <Slider x:Name="LowSpeedSlider" Minimum="0" Maximum="30" ValueChanged="GlobalSlider_Changed" />
+                            </StackPanel>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Left/Right Spatial Tire & Kerb Panning Card -->
+                <Border Grid.Column="2" Style="{StaticResource StudioCard}" BorderBrush="#265A75">
+                    <StackPanel>
+                        <CheckBox x:Name="SpatialPanCheck" Content="启用左右轮胎 / 路肩独立空间定位" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,0,6" Checked="Global_Changed" Unchecked="Global_Changed" />
+                        <TextBlock Text="压左路肩 / 左侧胎滑移时自动左强右弱，右侧则右强左弱。"
+                                   FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                        <DockPanel><TextBlock Text="路肩 / 冲击左右定位强度" FontSize="12" /><TextBlock x:Name="KerbPanVal" DockPanel.Dock="Right" Text="85%" Foreground="{StaticResource AccentGreenBrush}" /></DockPanel>
+                        <Slider x:Name="KerbPanSlider" Minimum="0" Maximum="100" Margin="0,0,0,8" ValueChanged="GlobalSlider_Changed" />
+
+                        <DockPanel><TextBlock Text="轮胎滑移 / 抱死左右定位强度" FontSize="12" /><TextBlock x:Name="SlipPanVal" DockPanel.Dock="Right" Text="65%" Foreground="{StaticResource AccentGreenBrush}" /></DockPanel>
+                        <Slider x:Name="SlipPanSlider" Minimum="0" Maximum="100" Margin="0,0,0,8" ValueChanged="GlobalSlider_Changed" />
+
+                        <DockPanel><TextBlock Text="左右马达感知均衡补偿" FontSize="12" /><TextBlock x:Name="AsymCompVal" DockPanel.Dock="Right" Text="100%" Foreground="{StaticResource AccentAmberBrush}" /></DockPanel>
+                        <Slider x:Name="AsymCompSlider" Minimum="60" Maximum="150" ValueChanged="GlobalSlider_Changed" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- 10-Channel Independent Body Rumble Mixer -->
+            <TextBlock Text="10 通道独立机身力反馈混音台" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="2,0,0,10" />
+            <UniformGrid x:Name="MixerGridHost" Columns="2" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

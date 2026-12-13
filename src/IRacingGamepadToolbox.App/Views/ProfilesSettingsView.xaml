@@ -1,0 +1,106 @@
+<UserControl x:Class="IRacingGamepadToolbox.App.Views.ProfilesSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{StaticResource TextPrimaryBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+        <StackPanel Margin="0,0,0,18">
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.1*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="1.0*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Preset Library & Car Auto-Switch -->
+                <Border Grid.Column="0" Style="{StaticResource StudioCard}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <TextBlock Text="配置预设库" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                        </DockPanel>
+
+                        <ListBox x:Name="ProfileListBox"
+                                 Height="210"
+                                 Background="#0E121C"
+                                 Foreground="{StaticResource TextPrimaryBrush}"
+                                 BorderBrush="{StaticResource BorderSubtleBrush}"
+                                 SelectionChanged="ProfileListBox_SelectionChanged" />
+
+                        <TextBlock x:Name="ProfileDescriptionText" Text="" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,8,0,6" />
+                        <TextBlock x:Name="ProfileKeywordsText" Text="" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                        <CheckBox x:Name="AutoSwitchCarCheck" Content="按 iRacing 车型自动切换匹配预设" Margin="0,0,0,10" Checked="Settings_Changed" Unchecked="Settings_Changed" />
+
+                        <WrapPanel>
+                            <Button Content="复制为新预设" Style="{StaticResource AccentButton}" Margin="0,0,8,6" Click="DuplicateProfile_Click" />
+                            <Button Content="导入 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,6" Click="ImportJson_Click" />
+                            <Button Content="导出 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,6" Click="ExportJson_Click" />
+                            <Button Content="恢复默认参数" Style="{StaticResource SubtleButton}" Margin="0,0,0,6" Click="ResetBuiltIn_Click" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Right: System Settings, iRacing Icon & DSX UDP -->
+                <Border Grid.Column="2" Style="{StaticResource StudioCard}">
+                    <StackPanel>
+                        <TextBlock Text="系统设置、图标文件与 DSX v3 参数" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,12" />
+
+                        <DockPanel Margin="0,0,0,4">
+                            <Button DockPanel.Dock="Right" Content="更换本地 .ico 文件" Style="{StaticResource SubtleButton}" Click="BrowseIcon_Click" />
+                            <TextBlock x:Name="IconStatusText" Text="已加载单文件内置 iRacing 图标" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                        </DockPanel>
+
+                        <Separator Background="{StaticResource BorderSubtleBrush}" Margin="0,10,0,10" />
+
+                        <CheckBox x:Name="MinimizeTrayCheck" Content="关闭窗口时最小化到系统托盘" Margin="0,0,0,8" Checked="Settings_Changed" Unchecked="Settings_Changed" />
+                        <CheckBox x:Name="StartWithWinCheck" Content="Windows 开机自动启动 iRacing 手柄工具箱" Margin="0,0,0,12" Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
+
+                        <TextBlock Text="DSX v3 UDP 协同连接参数" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,8" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="90" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="80" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="主机 IP" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                                <TextBox x:Name="DsxHostBox" Background="#0E121C" Foreground="{StaticResource TextPrimaryBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" Padding="6,4" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="UDP 端口" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                                <TextBox x:Name="DsxPortBox" Background="#0E121C" Foreground="{StaticResource TextPrimaryBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" Padding="6,4" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="手柄序号" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                                <TextBox x:Name="DsxIndexBox" Background="#0E121C" Foreground="{StaticResource TextPrimaryBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" Padding="6,4" />
+                            </StackPanel>
+                        </Grid>
+                        <Button Content="应用 DSX UDP 配置并重连" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="ApplyDsx_Click" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Live Diagnostic Log Viewer -->
+            <Border Style="{StaticResource StudioCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock Text="实时诊断日志" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                        <Button DockPanel.Dock="Right" Content="一键导出日志文件" Style="{StaticResource SubtleButton}" Click="ExportLog_Click" />
+                    </DockPanel>
+                    <TextBox x:Name="LogTextBox"
+                             Height="190"
+                             IsReadOnly="True"
+                             FontFamily="Consolas"
+                             FontSize="11.5"
+                             Background="#0A0D14"
+                             Foreground="#CBD5E1"
+                             BorderBrush="{StaticResource BorderSubtleBrush}"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto"
+                             TextWrapping="NoWrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

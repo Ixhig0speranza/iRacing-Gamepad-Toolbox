@@ -1,0 +1,515 @@
+using IRacingGamepadToolbox.Core.Contracts;
+using IRacingGamepadToolbox.Core.Models;
+
+namespace IRacingGamepadToolbox.Core.Effects;
+
+public readonly record struct EffectEvaluationResult(
+    HapticFrame Frame,
+    IReadOnlyDictionary<string, float> NodeMeters);
+
+internal enum OscillatorWaveShape
+{
+    Pulse = 0, // |sin(2πφ)|      — deep rhythmic throb (rear oversteer, ABS/lockup, scrub)
+    Buzz = 1,  // |sin(2πφ)|^2.5  — crisp high-contrast chatter (front understeer, kerb, spin, engine)
+    Soft = 2   // |sin(2πφ)|^1.5
+}
+
+/// <summary>
+/// Phase-integrating tactile waveform oscillator (zero phase discontinuities when frequency varies).
+/// Initialized at phase = 0.25 so newly triggered events attack cleanly at full peak.
+/// </summary>
+internal sealed class PhaseOscillator
+{
+    private float _phase = 0.25f;
+
+    public float Sample(float dt, float freqHz, OscillatorWaveShape shape)
+    {
+        float s = MathF.Abs(MathF.Sin(_phase * MathF.Tau));
+        _phase = (_phase + (dt * Math.Clamp(freqHz, 1f, 80f))) % 1.0f;
+
+        return shape switch
+        {
+            OscillatorWaveShape.Buzz => MathF.Pow(s, 2.5f),
+            OscillatorWaveShape.Soft => MathF.Pow(s, 1.5f),
+            _ => s
+        };
+    }
+
+    public void Reset() => _phase = 0.25f;
+}
+
+/// <summary>
+/// Pluggable 20-node haptic Effect Graph engine (4 L2 + 6 R2 + 10 Body).
+/// Uses phase-continuous oscillators, per-channel attack/release envelopes, clean deadzone + gamma
+/// mastering, asymmetric motor smoothing, left/right spatial panning, and pure-vibration mode.
+/// </summary>
+public sealed class EffectGraphEngine
+{
+    private volatile TriggerHapticsConfig _triggerCfg;
+    private volatile BodyRumbleConfig _bodyCfg;
+
+    private readonly List<IEffectNode> _nodes = [];
+    private readonly PhaseOscillator _oscFrontSlide = new();
+    private readonly PhaseOscillator _oscRearSlide = new();
+    private readonly PhaseOscillator _oscLockup = new();
+    private readonly PhaseOscillator _oscSpin = new();
+    private readonly PhaseOscillator _oscScrub = new();
+    private readonly PhaseOscillator _oscKerb = new();
+    private readonly PhaseOscillator _oscEngine = new();
+
+    private float _smoothedBodyLow;
+    private float _smoothedBodyHigh;
+
+    // One-shot GUI test pulse (per-node or direct hardware channel)
+    private string? _activeTestNodeId;
+    private float _testRemainingSec;
+    private float _testAmplitude = 0.75f;
+
+    public IReadOnlyList<IEffectNode> Nodes => _nodes;
+
+    public EffectGraphEngine(TriggerHapticsConfig? triggerConfig = null, BodyRumbleConfig? bodyConfig = null)
+    {
+        _triggerCfg = triggerConfig ?? new TriggerHapticsConfig();
+        _bodyCfg = bodyConfig ?? new BodyRumbleConfig();
+
+        BuildDefaultGraph();
+    }
+
+    public void UpdateConfig(TriggerHapticsConfig triggerConfig, BodyRumbleConfig bodyConfig)
+    {
+        ArgumentNullException.ThrowIfNull(triggerConfig);
+        ArgumentNullException.ThrowIfNull(bodyConfig);
+        _triggerCfg = triggerConfig;
+        _bodyCfg = bodyConfig;
+    }
+
+    public void TriggerNodeTest(string nodeId, float durationSeconds = 0.65f, float amplitude = 0.75f)
+    {
+        _activeTestNodeId = nodeId;
+        _testRemainingSec = Math.Clamp(durationSeconds, 0.1f, 3.0f);
+        _testAmplitude = Math.Clamp(amplitude, 0.1f, 1.0f);
+    }
+
+    public void Reset()
+    {
+        _smoothedBodyLow = 0f;
+        _smoothedBodyHigh = 0f;
+        _activeTestNodeId = null;
+        _testRemainingSec = 0f;
+
+        _oscFrontSlide.Reset();
+        _oscRearSlide.Reset();
+        _oscLockup.Reset();
+        _oscSpin.Reset();
+        _oscScrub.Reset();
+        _oscKerb.Reset();
+        _oscEngine.Reset();
+
+        foreach (var node in _nodes)
+            node.Reset();
+    }
+
+    public EffectEvaluationResult Evaluate(in DynamicsState dynamics, double deltaSeconds)
+    {
+        float dt = (float)Math.Clamp(deltaSeconds, 1.0 / 360.0, 0.1);
+        var tCfg = _triggerCfg;
+        var bCfg = _bodyCfg;
+
+        var meters = new Dictionary<string, float>(_nodes.Count, StringComparer.Ordinal);
+
+        // Handle active single-channel test pulse cleanly
+        string? testNodeId = null;
+        if (_testRemainingSec > 0f && _activeTestNodeId is not null)
+        {
+            testNodeId = _activeTestNodeId;
+            _testRemainingSec = Math.Max(0f, _testRemainingSec - dt);
+            if (_testRemainingSec <= 0f)
+                _activeTestNodeId = null;
+        }
+
+        // Accumulators (linear additive body mixing preserves full dynamic headroom for impacts & slip!)
+        float bodyLowSum = 0f;
+        float bodyHighSum = 0f;
+
+        TriggerResistanceCommand l2Res = new(TriggerResistanceMode.Off, 0f, 0f, 0f);
+        TriggerVibrationCommand l2Vib = new(0f, 0f, 0.08f, 0.55f);
+        int l2VibPriority = -1;
+
+        TriggerResistanceCommand r2Res = new(TriggerResistanceMode.Off, 0f, 0f, 0f);
+        TriggerVibrationCommand r2Vib = new(0f, 0f, 0.08f, 0.55f);
+        int r2VibPriority = -1;
+
+        bool lowSpeedMuted = dynamics.IsActive && bCfg.LowSpeedMuteKph > 0.1f && dynamics.SpeedKph < bCfg.LowSpeedMuteKph;
+
+        foreach (var node in _nodes)
+        {
+            EffectOutput output;
+            if (testNodeId is not null && string.Equals(node.Id, testNodeId, StringComparison.Ordinal))
+            {
+                output = CreateSyntheticTestOutput(node, _testAmplitude);
+            }
+            else if (lowSpeedMuted && node.Target == EffectTarget.BodyRumble && node.Id != EffectIds.BodyEngineRpm)
+            {
+                output = EffectOutput.Zero;
+            }
+            else
+            {
+                output = node.Evaluate(in dynamics, dt);
+            }
+
+            meters[node.Id] = output.MeterLevel;
+
+            if (node.Target == EffectTarget.BodyRumble)
+            {
+                bodyLowSum = Math.Clamp(bodyLowSum + output.BodyLow, 0f, 1f);
+                bodyHighSum = Math.Clamp(bodyHighSum + output.BodyHigh, 0f, 1f);
+            }
+            else if (node.Target == EffectTarget.LeftTrigger)
+            {
+                AccumulateTrigger(output, ref l2Res, ref l2Vib, ref l2VibPriority);
+            }
+            else if (node.Target == EffectTarget.RightTrigger)
+            {
+                AccumulateTrigger(output, ref r2Res, ref r2Vib, ref r2VibPriority);
+            }
+        }
+
+        // Body mastering: master gain, L/R motor gain, clean 2% deadzone (zero harsh 8% floor!),
+        // gamma shaping, and asymmetric fast-attack / smooth-release motor smoothing.
+        float finalLow = 0f;
+        float finalHigh = 0f;
+        if (bCfg.MasterEnabled || testNodeId?.StartsWith("body.", StringComparison.Ordinal) == true)
+        {
+            float master = Math.Clamp(bCfg.MasterGain, 0f, 2f);
+            float gamma = Math.Clamp(bCfg.ResponseGamma, 0.25f, 3.0f);
+            float asymComp = bCfg.EnableLeftRightSpatialPan ? Math.Clamp(bCfg.AsymmetricMotorCompensation, 0.5f, 1.5f) : 1.0f;
+
+            float shapedLow = ShapeMotorOutput(bodyLowSum * master * Math.Clamp(bCfg.LeftLowMotorGain, 0f, 2f), gamma);
+            float shapedHigh = ShapeMotorOutput(bodyHighSum * master * Math.Clamp(bCfg.RightHighMotorGain, 0f, 2f) * asymComp, gamma);
+
+            float smoothTau = Math.Clamp(bCfg.SmoothingTimeMs / 1000f, 0f, 0.25f);
+            if (smoothTau <= 0.002f)
+            {
+                _smoothedBodyLow = shapedLow;
+                _smoothedBodyHigh = shapedHigh;
+            }
+            else
+            {
+                float lowAttack = Math.Min(0.012f, smoothTau * 0.5f);
+                float highAttack = Math.Min(0.010f, smoothTau * 0.4f);
+
+                _smoothedBodyLow = UpdateAsymmetricEnvelope(_smoothedBodyLow, shapedLow, dt, lowAttack, smoothTau);
+                _smoothedBodyHigh = UpdateAsymmetricEnvelope(_smoothedBodyHigh, shapedHigh, dt, highAttack, smoothTau);
+            }
+
+            finalLow = Math.Clamp(_smoothedBodyLow, 0f, 1f);
+            finalHigh = Math.Clamp(_smoothedBodyHigh, 0f, 1f);
+        }
+        else
+        {
+            _smoothedBodyLow = 0f;
+            _smoothedBodyHigh = 0f;
+        }
+
+        // Trigger mastering
+        TriggerCommand leftTrigger = TriggerCommand.Released;
+        TriggerCommand rightTrigger = TriggerCommand.Released;
+        if (tCfg.MasterEnabled || testNodeId?.StartsWith("l2.", StringComparison.Ordinal) == true || testNodeId?.StartsWith("r2.", StringComparison.Ordinal) == true)
+        {
+            float tGain = Math.Clamp(tCfg.MasterGain, 0f, 2f);
+            leftTrigger = FinalizeTrigger(l2Res, l2Vib, tGain, tCfg.PureVibrationMode);
+            rightTrigger = FinalizeTrigger(r2Res, r2Vib, tGain, tCfg.PureVibrationMode);
+        }
+
+        return new EffectEvaluationResult(
+            new HapticFrame(finalLow, finalHigh, leftTrigger, rightTrigger),
+            meters);
+    }
+
+    private void BuildDefaultGraph()
+    {
+        // L2 / LT Brake Nodes (4) — startPos 0.0f so vibration engages immediately on finger touch
+        AddTriggerVib(EffectIds.L2Abs, "原生 ABS 弹脚", EffectTarget.LeftTrigger, 100, d => d.AbsPulse, c => c.LeftTrigger.AbsPulse, 0.0f);
+        AddTriggerVib(EffectIds.L2NonAbsLockup, "非 ABS 轮胎抱死抖动", EffectTarget.LeftTrigger, 90, d => d.NonAbsLockup, c => c.LeftTrigger.NonAbsLockup, 0.0f);
+        AddTriggerVib(EffectIds.L2BrakeOnKerb, "制动压路肩抖动", EffectTarget.LeftTrigger, 60, d => d.BrakeOnKerb, c => c.LeftTrigger.BrakeOnKerb, 0.0f);
+        AddTriggerDamp(EffectIds.L2ProgressiveDamping, "渐进式刹车基础阻尼（仅DS5）", EffectTarget.LeftTrigger, d => Math.Max(d.Brake * 0.80f, d.BrakePitchLoad), c => c.LeftTrigger.ProgressiveDamping);
+
+        // R2 / RT Throttle Nodes (6)
+        AddTriggerVib(EffectIds.R2GearShiftKick, "换挡机械顿挫脉冲", EffectTarget.RightTrigger, 110, d => d.ShiftKick, c => c.RightTrigger.GearShiftKick, 0.0f);
+        AddTriggerVib(EffectIds.R2TractionControl, "TC 牵引力控制介入", EffectTarget.RightTrigger, 95, d => d.TractionControlCut, c => c.RightTrigger.TractionControl, 0.0f);
+        AddTriggerVib(EffectIds.R2PowerOversteer, "出弯动力甩尾警示", EffectTarget.RightTrigger, 85, d => d.PowerOversteer, c => c.RightTrigger.PowerOversteer, 0.0f);
+        AddTriggerVib(EffectIds.R2Wheelspin, "驱动轮空转打滑", EffectTarget.RightTrigger, 75, d => d.DrivenWheelspin, c => c.RightTrigger.Wheelspin, 0.0f);
+        AddTriggerVib(EffectIds.R2RedlineCue, "红线换挡提示灯高频提醒", EffectTarget.RightTrigger, 50, d => d.RedlineCue, c => c.RightTrigger.RedlineCue, 0.0f);
+        AddTriggerDamp(EffectIds.R2ThrottleDamping, "油门基础阻尼与抓地极限变重（仅DS5）", EffectTarget.RightTrigger, d => d.TireTension > 0.001f ? d.TireTension : Math.Max(0f, (d.GripUtilization - 0.65f) / 0.35f), c => c.RightTrigger.ThrottleDamping);
+
+        // Body Rumble Nodes (10) — cleanly separated physical textures with phase-continuous waveforms
+        AddBody(
+            EffectIds.BodyGripTension,
+            "轮胎抓地极限张力",
+            (d, _) => d.TireTension > 0.001f ? d.TireTension : SmoothStep(0.70f, 0.98f, d.GripUtilization),
+            c => c.GripTension,
+            SpatialBiasSource.TireSlip);
+
+        AddBody(
+            EffectIds.BodyUndersteer,
+            "前轮转向不足 / 推头",
+            (d, dt) => d.Understeer > 0.005f
+                ? d.Understeer * _oscFrontSlide.Sample(dt, Math.Clamp(38f + (16f * d.Understeer), 20f, 58f), OscillatorWaveShape.Buzz)
+                : 0f,
+            c => c.Understeer,
+            SpatialBiasSource.TireSlip);
+
+        AddBody(
+            EffectIds.BodyOversteer,
+            "后轮转向过度 / 甩尾",
+            (d, dt) => d.Oversteer > 0.005f
+                ? d.Oversteer * _oscRearSlide.Sample(dt, Math.Clamp(13f + (7f * d.Oversteer), 8f, 26f), OscillatorWaveShape.Pulse)
+                : 0f,
+            c => c.Oversteer,
+            SpatialBiasSource.TireSlip);
+
+        AddBody(
+            EffectIds.BodyBrakeLockupAbs,
+            "刹车抱死 / ABS 联动",
+            (d, dt) =>
+            {
+                float lk = Math.Max(d.AbsPulse, d.NonAbsLockup);
+                if (lk <= 0.01f) return 0f;
+                float freq = d.AbsActiveFlag || d.AbsPulse >= d.NonAbsLockup ? 11.0f : 7.5f;
+                float wave = _oscLockup.Sample(dt, freq, OscillatorWaveShape.Pulse);
+                return lk * (0.45f + (0.55f * wave));
+            },
+            c => c.BrakeLockupAbs,
+            SpatialBiasSource.Lockup);
+
+        AddBody(
+            EffectIds.BodyWheelspin,
+            "驱动轮加速空转",
+            (d, dt) =>
+            {
+                float sp = Math.Max(d.DrivenWheelspin, d.TractionControlCut * 0.90f);
+                if (sp <= 0.01f) return 0f;
+                float wave = _oscSpin.Sample(dt, 20f + (8f * sp), OscillatorWaveShape.Buzz);
+                return sp * (0.50f + (0.50f * wave));
+            },
+            c => c.Wheelspin,
+            SpatialBiasSource.TireSlip);
+
+        AddBody(
+            EffectIds.BodyTireScrub,
+            "轮胎偏航拖拽 / 磨胎",
+            (d, dt) =>
+            {
+                if (d.TireScrub <= 0.005f) return 0f;
+                float wave = _oscScrub.Sample(dt, 8f + (3f * d.TireScrub), OscillatorWaveShape.Pulse);
+                return d.TireScrub * (0.35f + (0.65f * wave));
+            },
+            c => c.TireScrub,
+            SpatialBiasSource.TireSlip);
+
+        AddBody(
+            EffectIds.BodyKerbAndOffTrack,
+            "路肩波纹与压草/砂石",
+            (d, dt) =>
+            {
+                float k = Math.Max(d.KerbEnergy, d.OffTrackRoughness);
+                if (k <= 0.005f) return 0f;
+                // Crisp speed-scaled red/white kerb rib chatter (16-38 Hz Soft) paired with heavy low-freq impact underneath
+                float freq = d.KerbPitchHintHz > 1f
+                    ? Math.Clamp(d.KerbPitchHintHz, 16f, 40f)
+                    : Math.Clamp(16f + (0.16f * Math.Max(0f, d.SpeedKph - 20f)), 16f, 38f);
+                float wave = _oscKerb.Sample(dt, freq, OscillatorWaveShape.Soft);
+                return k * (0.45f + (0.55f * wave));
+            },
+            c => c.KerbAndOffTrack,
+            SpatialBiasSource.Kerb,
+            attackTauSec: 0.005f,
+            releaseTauSec: 0.065f);
+
+        AddBody(
+            EffectIds.BodySuspensionImpact,
+            "悬架垂向冲击与颠簸",
+            (d, _) => d.SuspensionImpact,
+            c => c.SuspensionImpact,
+            SpatialBiasSource.Impact,
+            attackTauSec: 0.003f,
+            releaseTauSec: 0.065f);
+
+        AddBody(
+            EffectIds.BodyEngineRpm,
+            "引擎转速质感",
+            (d, dt) =>
+            {
+                if (d.NormalizedRpm <= 0.001f) return 0f;
+                float freq = Math.Clamp(8f + (d.NormalizedRpm * 45f), 8f, 55f);
+                float wave = _oscEngine.Sample(dt, freq, OscillatorWaveShape.Buzz);
+                return (0.15f + (0.85f * d.NormalizedRpm)) * (0.30f + (0.70f * d.Throttle)) * (0.35f + (0.65f * wave));
+            },
+            c => c.EngineRpm,
+            SpatialBiasSource.None);
+
+        AddBody(
+            EffectIds.BodyBrakePitchLoad,
+            "重刹车身俯仰载荷",
+            (d, _) => d.BrakePitchLoad,
+            c => c.BrakePitchLoad,
+            SpatialBiasSource.None);
+    }
+
+    private void AddTriggerVib(string id, string title, EffectTarget target, int prio, Func<DynamicsState, float> sig, Func<TriggerHapticsConfig, TriggerVibrationEffectConfig> cfg, float startPos)
+    {
+        var node = new TriggerVibrationNode(id, title, target, prio, sig, cfg, startPos);
+        node.BindConfigProvider(() => _triggerCfg);
+        _nodes.Add(node);
+    }
+
+    private void AddTriggerDamp(string id, string title, EffectTarget target, Func<DynamicsState, float> load, Func<TriggerHapticsConfig, TriggerDampingConfig> cfg)
+    {
+        var node = new TriggerDampingNode(id, title, target, load, cfg);
+        node.BindConfigProvider(() => _triggerCfg);
+        _nodes.Add(node);
+    }
+
+    private void AddBody(
+        string id,
+        string title,
+        Func<DynamicsState, float, float> sig,
+        Func<BodyRumbleConfig, BodyEffectConfig> cfg,
+        SpatialBiasSource bias,
+        float attackTauSec = 0.010f,
+        float releaseTauSec = 0.045f)
+    {
+        var node = new BodyEffectNode(id, title, sig, cfg, bias, attackTauSec, releaseTauSec);
+        node.BindConfigProvider(() => _bodyCfg);
+        _nodes.Add(node);
+    }
+
+    private static float ShapeMotorOutput(float raw, float gamma)
+    {
+        float v = Math.Clamp(raw, 0f, 1f);
+        const float deadzone = 0.02f;
+        if (v <= deadzone)
+            return 0f;
+
+        v = (v - deadzone) / (1f - deadzone);
+        return Math.Clamp(MathF.Pow(v, gamma), 0f, 1f);
+    }
+
+    private static float UpdateAsymmetricEnvelope(float current, float target, float dt, float attackTau, float releaseTau)
+    {
+        float tau = target >= current ? attackTau : releaseTau;
+        if (tau <= 1e-4f)
+            return target;
+        return current + ((target - current) * (1f - MathF.Exp(-dt / tau)));
+    }
+
+    private static float SmoothStep(float edge0, float edge1, float x)
+    {
+        float t = Math.Clamp((x - edge0) / Math.Max(1e-6f, edge1 - edge0), 0f, 1f);
+        return t * t * (3f - (2f * t));
+    }
+
+    private static void AccumulateTrigger(
+        in EffectOutput output,
+        ref TriggerResistanceCommand res,
+        ref TriggerVibrationCommand vib,
+        ref int vibPriority)
+    {
+        if (output.TriggerResistanceEndStrength > res.EndStrength)
+        {
+            res = new TriggerResistanceCommand(
+                output.TriggerResistanceEndStrength > output.TriggerResistanceStrength + 0.04f
+                    ? TriggerResistanceMode.Progressive
+                    : TriggerResistanceMode.Continuous,
+                output.TriggerStartPosition,
+                output.TriggerResistanceStrength,
+                output.TriggerResistanceEndStrength);
+        }
+
+        if (output.TriggerVibrationAmplitude > 0.01f)
+        {
+            if (output.Priority > vibPriority || (output.Priority == vibPriority && output.TriggerVibrationAmplitude > vib.Amplitude))
+            {
+                vibPriority = output.Priority;
+                vib = new TriggerVibrationCommand(
+                    Math.Max(output.TriggerVibrationAmplitude, vib.Amplitude * 0.85f),
+                    output.TriggerVibrationFrequencyHz,
+                    output.TriggerStartPosition,
+                    DutyCycle: 0.55f);
+            }
+            else
+            {
+                vib = vib with { Amplitude = SoftCombine(vib.Amplitude, output.TriggerVibrationAmplitude * 0.5f) };
+            }
+        }
+    }
+
+    private static TriggerCommand FinalizeTrigger(TriggerResistanceCommand res, TriggerVibrationCommand vib, float masterGain, bool pureVibrationMode)
+    {
+        var finalRes = pureVibrationMode || res.Mode == TriggerResistanceMode.Off
+            ? new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f)
+            : res with
+            {
+                Strength = Math.Clamp(res.Strength * masterGain, 0f, 1f),
+                EndStrength = Math.Clamp(res.EndStrength * masterGain, 0f, 1f)
+            };
+
+        var finalVib = vib.Amplitude > 0.01f
+            ? vib with { Amplitude = Math.Clamp(vib.Amplitude * masterGain, 0f, 1f) }
+            : new TriggerVibrationCommand(0f, 0f, 0f, 0f);
+
+        return new TriggerCommand(finalRes, finalVib);
+    }
+
+    private EffectOutput CreateSyntheticTestOutput(IEffectNode node, float amp)
+    {
+        if (node.Target == EffectTarget.BodyRumble)
+        {
+            var bCfg = _bodyCfg;
+            var channelCfg = node.Id switch
+            {
+                EffectIds.BodyGripTension => bCfg.GripTension,
+                EffectIds.BodyUndersteer => bCfg.Understeer,
+                EffectIds.BodyOversteer => bCfg.Oversteer,
+                EffectIds.BodyBrakeLockupAbs => bCfg.BrakeLockupAbs,
+                EffectIds.BodyWheelspin => bCfg.Wheelspin,
+                EffectIds.BodyTireScrub => bCfg.TireScrub,
+                EffectIds.BodyKerbAndOffTrack => bCfg.KerbAndOffTrack,
+                EffectIds.BodySuspensionImpact => bCfg.SuspensionImpact,
+                EffectIds.BodyEngineRpm => bCfg.EngineRpm,
+                EffectIds.BodyBrakePitchLoad => bCfg.BrakePitchLoad,
+                _ => new BodyEffectConfig()
+            };
+            float right = Math.Clamp(channelCfg.HighLowBalance, 0f, 1f);
+            float left = 1f - right;
+            return new EffectOutput
+            {
+                MeterLevel = amp,
+                BodyLow = Math.Clamp(amp * left, 0f, 1f),
+                BodyHigh = Math.Clamp(amp * right, 0f, 1f)
+            };
+        }
+
+        if (node.Id is EffectIds.L2ProgressiveDamping or EffectIds.R2ThrottleDamping)
+        {
+            return new EffectOutput
+            {
+                MeterLevel = amp,
+                TriggerStartPosition = 0.10f,
+                TriggerResistanceStrength = amp * 0.6f,
+                TriggerResistanceEndStrength = amp
+            };
+        }
+
+        return new EffectOutput
+        {
+            MeterLevel = amp,
+            TriggerVibrationAmplitude = amp,
+            TriggerVibrationFrequencyHz = 22f,
+            TriggerStartPosition = 0.0f,
+            Priority = 200
+        };
+    }
+
+    private static float SoftCombine(float a, float b) => 1f - ((1f - Math.Clamp(a, 0f, 1f)) * (1f - Math.Clamp(b, 0f, 1f)));
+}

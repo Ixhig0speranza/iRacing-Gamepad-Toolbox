@@ -1,0 +1,395 @@
+using IRacingGamepadToolbox.Core.Models;
+
+namespace IRacingGamepadToolbox.Core.Profiles;
+
+/// <summary>
+/// Clean-room original preset library including the 3 flagship feel profiles
+/// (iRacing Native, LMU Style, Forza Motorsport 8 Style) plus 4 race-class presets.
+/// All presets use strictly manual input conditioning (zero automated countersteer).
+/// </summary>
+public static class BuiltInProfiles
+{
+    public static IReadOnlyList<AppProfile> CreateAll() =>
+    [
+        CreateIRacingNative(),
+        CreateLmuStyle(),
+        CreateForza8Style(),
+        CreateGt3Abs(),
+        CreateFormulaNoAbs(),
+        CreateOvalNascar(),
+        CreateLightPureVibration()
+    ];
+
+    public static AppProfile CreateIRacingNative() => new()
+    {
+        Id = "iracing-native",
+        Name = "iRacing 原生基准",
+        Description = "1:1 纯线性摇杆、零速度衰减、均衡 100% 原味力反馈，适合完全按个人习惯自由微调。",
+        CarMatchKeywords = [],
+        Input = new InputRemapperConfig
+        {
+            EnableVirtualRemapper = false,
+            TargetPollRateHz = 250,
+            LeftStick = new StickTuningConfig
+            {
+                InnerDeadzone = 0.02f,
+                OuterSaturation = 0.99f,
+                DeadzoneMode = DeadzoneMode.Radial,
+                SpeedSensitivity = 0.0f,
+                SteeringRateLimit = 0.0f,
+                Curve = new AxisCurveSettings
+                {
+                    Mode = CurveMode.Linear,
+                    ControlPoints =
+                    [
+                        new CurvePoint(0.0, 0.0),
+                        new CurvePoint(0.25, 0.25),
+                        new CurvePoint(0.50, 0.50),
+                        new CurvePoint(0.75, 0.75),
+                        new CurvePoint(1.0, 1.0)
+                    ]
+                }
+            },
+            RightStick = new StickTuningConfig { InnerDeadzone = 0.05f, OuterSaturation = 0.98f },
+            LeftTrigger = new TriggerAxisTuningConfig { InnerDeadzone = 0.01f, OuterSaturation = 0.99f },
+            RightTrigger = new TriggerAxisTuningConfig { InnerDeadzone = 0.01f, OuterSaturation = 0.99f }
+        },
+        Triggers = new TriggerHapticsConfig(),
+        Body = new BodyRumbleConfig()
+    };
+
+    public static AppProfile CreateLmuStyle() => new()
+    {
+        Id = "lmu-style",
+        Name = "LMU 风格",
+        Description = "借鉴耐力赛手柄调校思路：中心柔化 PCHIP 曲线 + 实时车速敏感转向衰减 + 温和速率平滑，零自动反打，力反馈突出路肩、推头/甩尾与清晰刹车阻尼。",
+        CarMatchKeywords = ["lmdh", "lmh", "lmp2", "lmp3", "gte", "499p", "cadillacvseries", "porsche963", "acuraarx", "bmw m hybrid"],
+        Input = new InputRemapperConfig
+        {
+            EnableVirtualRemapper = false,
+            TargetPollRateHz = 250,
+            LeftStick = new StickTuningConfig
+            {
+                InnerDeadzone = 0.02f,
+                OuterSaturation = 0.98f,
+                DeadzoneMode = DeadzoneMode.Radial,
+                Smoothing = 0.14f,
+                SpeedSensitivity = 0.42f,
+                SpeedSensitivityReferenceKph = 240f,
+                SteeringRateLimit = 4.2f,
+                SteeringReturnRateMultiplier = 0.78f,
+                Curve = new AxisCurveSettings
+                {
+                    Mode = CurveMode.CustomPchip,
+                    Gamma = 1.55,
+                    ControlPoints =
+                    [
+                        new CurvePoint(0.00, 0.00),
+                        new CurvePoint(0.25, 0.13),
+                        new CurvePoint(0.50, 0.34),
+                        new CurvePoint(0.75, 0.64),
+                        new CurvePoint(1.00, 1.00)
+                    ]
+                }
+            },
+            RightStick = new StickTuningConfig { InnerDeadzone = 0.05f, OuterSaturation = 0.98f },
+            LeftTrigger = new TriggerAxisTuningConfig
+            {
+                InnerDeadzone = 0.01f,
+                OuterSaturation = 0.98f,
+                Curve = new AxisCurveSettings
+                {
+                    Mode = CurveMode.CustomPchip,
+                    ControlPoints =
+                    [
+                        new CurvePoint(0.00, 0.00),
+                        new CurvePoint(0.30, 0.22),
+                        new CurvePoint(0.65, 0.62),
+                        new CurvePoint(1.00, 1.00)
+                    ]
+                }
+            },
+            RightTrigger = new TriggerAxisTuningConfig
+            {
+                InnerDeadzone = 0.01f,
+                OuterSaturation = 0.98f,
+                Curve = new AxisCurveSettings
+                {
+                    Mode = CurveMode.CustomPchip,
+                    ControlPoints =
+                    [
+                        new CurvePoint(0.00, 0.00),
+                        new CurvePoint(0.35, 0.26),
+                        new CurvePoint(0.70, 0.66),
+                        new CurvePoint(1.00, 1.00)
+                    ]
+                }
+            }
+        },
+        Triggers = new TriggerHapticsConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 1.08f,
+            LeftTrigger = new LeftTriggerEffectsConfig
+            {
+                AbsPulse = new TriggerVibrationEffectConfig { Gain = 1.15f, Threshold = 0.05f, MinFrequencyHz = 18f, MaxFrequencyHz = 34f },
+                NonAbsLockup = new TriggerVibrationEffectConfig { Gain = 1.30f, Threshold = 0.12f, MinFrequencyHz = 14f, MaxFrequencyHz = 30f },
+                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.95f, Threshold = 0.10f, MinFrequencyHz = 16f, MaxFrequencyHz = 32f },
+                ProgressiveDamping = new TriggerDampingConfig { Enabled = true, BaseStrength = 0.34f, StartPosition = 0.07f, DynamicStiffening = 0.78f }
+            },
+            RightTrigger = new RightTriggerEffectsConfig
+            {
+                TractionControl = new TriggerVibrationEffectConfig { Gain = 1.15f, Threshold = 0.04f, MinFrequencyHz = 18f, MaxFrequencyHz = 34f },
+                Wheelspin = new TriggerVibrationEffectConfig { Gain = 1.10f, Threshold = 0.10f, MinFrequencyHz = 14f, MaxFrequencyHz = 30f },
+                PowerOversteer = new TriggerVibrationEffectConfig { Gain = 1.20f, Threshold = 0.15f, MinFrequencyHz = 20f, MaxFrequencyHz = 36f },
+                GearShiftKick = new TriggerVibrationEffectConfig { Gain = 1.05f, PulseDurationMs = 90f, MinFrequencyHz = 24f, MaxFrequencyHz = 24f },
+                RedlineCue = new TriggerVibrationEffectConfig { Gain = 0.70f, Threshold = 0.88f, MinFrequencyHz = 32f, MaxFrequencyHz = 40f },
+                ThrottleDamping = new TriggerDampingConfig { Enabled = true, BaseStrength = 0.18f, StartPosition = 0.12f, DynamicStiffening = 0.55f }
+            }
+        },
+        Body = new BodyRumbleConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 0.96f,
+            LeftLowMotorGain = 1.0f,
+            RightHighMotorGain = 1.20f,
+            ResponseGamma = 1.0f,
+            SmoothingTimeMs = 22f,
+            EnableLeftRightSpatialPan = true,
+            TireSlipPanStrength = 0.90f,
+            KerbImpactPanStrength = 0.85f,
+            AsymmetricMotorCompensation = 1.08f,
+            GripTension = new BodyEffectConfig { Gain = 0.85f, HighLowBalance = 0.25f },
+            Understeer = new BodyEffectConfig { Gain = 1.30f, HighLowBalance = 0.80f },
+            Oversteer = new BodyEffectConfig { Gain = 1.40f, HighLowBalance = 0.45f },
+            BrakeLockupAbs = new BodyEffectConfig { Gain = 1.15f, HighLowBalance = 0.50f },
+            Wheelspin = new BodyEffectConfig { Gain = 1.25f, HighLowBalance = 0.80f },
+            TireScrub = new BodyEffectConfig { Gain = 0.58f, HighLowBalance = 0.35f },
+            KerbAndOffTrack = new BodyEffectConfig { Gain = 1.90f, HighLowBalance = 0.55f },
+            SuspensionImpact = new BodyEffectConfig { Gain = 2.00f, HighLowBalance = 0.15f },
+            EngineRpm = new BodyEffectConfig { Gain = 0.20f, HighLowBalance = 0.45f },
+            BrakePitchLoad = new BodyEffectConfig { Gain = 0.60f, HighLowBalance = 0.20f }
+        }
+    };
+
+    public static AppProfile CreateForza8Style() => new()
+    {
+        Id = "forza8-style",
+        Name = "极限竞速 8 风格",
+        Description = "极低死区 + 饱满跟手微 S 曲线 + 温和转向速率过渡，无自动反打，力反馈主打 Forza 标志性低阈值渐进扳机脉冲与顺滑左右路肩体感。",
+        CarMatchKeywords = [],
+        Input = new InputRemapperConfig
+        {
+            EnableVirtualRemapper = false,
+            TargetPollRateHz = 250,
+            LeftStick = new StickTuningConfig
+            {
+                InnerDeadzone = 0.015f,
+                OuterSaturation = 0.98f,
+                DeadzoneMode = DeadzoneMode.Radial,
+                Smoothing = 0.10f,
+                SpeedSensitivity = 0.26f,
+                SpeedSensitivityReferenceKph = 230f,
+                SteeringRateLimit = 5.5f,
+                SteeringReturnRateMultiplier = 1.05f,
+                Curve = new AxisCurveSettings
+                {
+                    Mode = CurveMode.CustomPchip,
+                    Gamma = 1.18,
+                    SCurveStrength = 0.30,
+                    ControlPoints =
+                    [
+                        new CurvePoint(0.00, 0.00),
+                        new CurvePoint(0.20, 0.15),
+                        new CurvePoint(0.50, 0.46),
+                        new CurvePoint(0.80, 0.79),
+                        new CurvePoint(1.00, 1.00)
+                    ]
+                }
+            },
+            RightStick = new StickTuningConfig { InnerDeadzone = 0.04f, OuterSaturation = 0.98f },
+            LeftTrigger = new TriggerAxisTuningConfig { InnerDeadzone = 0.01f, OuterSaturation = 0.96f },
+            RightTrigger = new TriggerAxisTuningConfig { InnerDeadzone = 0.01f, OuterSaturation = 0.98f }
+        },
+        Triggers = new TriggerHapticsConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 1.15f,
+            LeftTrigger = new LeftTriggerEffectsConfig
+            {
+                AbsPulse = new TriggerVibrationEffectConfig { Gain = 1.25f, Threshold = 0.03f, MinFrequencyHz = 16f, MaxFrequencyHz = 36f },
+                NonAbsLockup = new TriggerVibrationEffectConfig { Gain = 1.25f, Threshold = 0.09f, MinFrequencyHz = 14f, MaxFrequencyHz = 32f },
+                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.75f, Threshold = 0.14f, MinFrequencyHz = 14f, MaxFrequencyHz = 28f },
+                ProgressiveDamping = new TriggerDampingConfig { Enabled = true, BaseStrength = 0.20f, StartPosition = 0.10f, DynamicStiffening = 0.50f }
+            },
+            RightTrigger = new RightTriggerEffectsConfig
+            {
+                TractionControl = new TriggerVibrationEffectConfig { Gain = 1.20f, Threshold = 0.03f, MinFrequencyHz = 16f, MaxFrequencyHz = 34f },
+                Wheelspin = new TriggerVibrationEffectConfig { Gain = 1.25f, Threshold = 0.07f, MinFrequencyHz = 15f, MaxFrequencyHz = 34f },
+                PowerOversteer = new TriggerVibrationEffectConfig { Gain = 1.18f, Threshold = 0.12f, MinFrequencyHz = 18f, MaxFrequencyHz = 35f },
+                GearShiftKick = new TriggerVibrationEffectConfig { Gain = 0.80f, PulseDurationMs = 70f, MinFrequencyHz = 22f, MaxFrequencyHz = 22f },
+                RedlineCue = new TriggerVibrationEffectConfig { Gain = 0.55f, Threshold = 0.85f, MinFrequencyHz = 28f, MaxFrequencyHz = 38f },
+                ThrottleDamping = new TriggerDampingConfig { Enabled = true, BaseStrength = 0.12f, StartPosition = 0.15f, DynamicStiffening = 0.35f }
+            }
+        },
+        Body = new BodyRumbleConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 0.88f,
+            LeftLowMotorGain = 1.0f,
+            RightHighMotorGain = 1.20f,
+            ResponseGamma = 1.0f,
+            SmoothingTimeMs = 24f,
+            EnableLeftRightSpatialPan = true,
+            TireSlipPanStrength = 0.90f,
+            KerbImpactPanStrength = 0.85f,
+            AsymmetricMotorCompensation = 1.08f,
+            GripTension = new BodyEffectConfig { Gain = 0.80f, HighLowBalance = 0.25f },
+            Understeer = new BodyEffectConfig { Gain = 1.25f, HighLowBalance = 0.80f },
+            Oversteer = new BodyEffectConfig { Gain = 1.35f, HighLowBalance = 0.45f },
+            BrakeLockupAbs = new BodyEffectConfig { Gain = 1.05f, HighLowBalance = 0.50f },
+            Wheelspin = new BodyEffectConfig { Gain = 1.20f, HighLowBalance = 0.80f },
+            TireScrub = new BodyEffectConfig { Gain = 0.52f, HighLowBalance = 0.35f },
+            KerbAndOffTrack = new BodyEffectConfig { Gain = 1.80f, HighLowBalance = 0.55f },
+            SuspensionImpact = new BodyEffectConfig { Gain = 1.95f, HighLowBalance = 0.15f },
+            EngineRpm = new BodyEffectConfig { Gain = 0.18f, HighLowBalance = 0.45f },
+            BrakePitchLoad = new BodyEffectConfig { Gain = 0.55f, HighLowBalance = 0.20f }
+        }
+    };
+
+    public static AppProfile CreateGt3Abs() => new()
+    {
+        Id = "gt3-abs",
+        Name = "GT3 / 带 ABS 专用",
+        Description = "针对 GT3/GT4/MX-5 调校：强 ABS 与 TC 反馈，扎实刹车渐进阻尼与清晰入弯极限。",
+        CarMatchKeywords = ["gt3", "gt4", "mx5", "gr86", "ferrari296", "bmwm4", "porsche992r", "mercedesamg", "audir8", "mclaren", "lamborghini", "mustanggt3", "corvettez06gt3"],
+        Input = CreateLmuStyle().Input with { EnableVirtualRemapper = false },
+        Triggers = new TriggerHapticsConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 1.05f,
+            LeftTrigger = new LeftTriggerEffectsConfig
+            {
+                AbsPulse = new TriggerVibrationEffectConfig { Gain = 1.20f, Threshold = 0.04f, MinFrequencyHz = 18f, MaxFrequencyHz = 34f },
+                NonAbsLockup = new TriggerVibrationEffectConfig { Enabled = false },
+                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.85f },
+                ProgressiveDamping = new TriggerDampingConfig { BaseStrength = 0.30f, StartPosition = 0.08f, DynamicStiffening = 0.68f }
+            }
+        },
+        Body = new BodyRumbleConfig()
+    };
+
+    public static AppProfile CreateFormulaNoAbs() => new()
+    {
+        Id = "formula-noabs",
+        Name = "Formula / 无 ABS 专用",
+        Description = "针对 F4/F3/SF23/保时捷杯调校：强化非 ABS 刹车抱死抖动与高抓地高速稳定性。",
+        CarMatchKeywords = ["formula", "f4", "f3", "sf23", "sfl", "dallara", "ir04", "ir18", "skipbarber", "vee", "ff1600", "porsche992cup", "911cup", "porsche cup"],
+        Input = CreateLmuStyle().Input with { EnableVirtualRemapper = false },
+        Triggers = new TriggerHapticsConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 1.12f,
+            LeftTrigger = new LeftTriggerEffectsConfig
+            {
+                AbsPulse = new TriggerVibrationEffectConfig { Enabled = false },
+                NonAbsLockup = new TriggerVibrationEffectConfig { Gain = 1.45f, Threshold = 0.10f, MinFrequencyHz = 14f, MaxFrequencyHz = 32f },
+                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.90f },
+                ProgressiveDamping = new TriggerDampingConfig { BaseStrength = 0.36f, StartPosition = 0.06f, DynamicStiffening = 0.85f }
+            },
+            RightTrigger = new RightTriggerEffectsConfig
+            {
+                TractionControl = new TriggerVibrationEffectConfig { Enabled = false },
+                Wheelspin = new TriggerVibrationEffectConfig { Gain = 1.35f, Threshold = 0.08f, MinFrequencyHz = 16f, MaxFrequencyHz = 34f },
+                PowerOversteer = new TriggerVibrationEffectConfig { Gain = 1.30f, Threshold = 0.14f, MinFrequencyHz = 20f, MaxFrequencyHz = 36f },
+                GearShiftKick = new TriggerVibrationEffectConfig { Gain = 1.10f, PulseDurationMs = 75f },
+                RedlineCue = new TriggerVibrationEffectConfig { Gain = 0.85f, Threshold = 0.85f, MinFrequencyHz = 32f, MaxFrequencyHz = 40f },
+                ThrottleDamping = new TriggerDampingConfig { BaseStrength = 0.15f, StartPosition = 0.12f, DynamicStiffening = 0.50f }
+            }
+        },
+        Body = new BodyRumbleConfig
+        {
+            MasterGain = 0.95f,
+            TireSlipPanStrength = 0.90f,
+            KerbImpactPanStrength = 0.85f,
+            BrakeLockupAbs = new BodyEffectConfig { Gain = 1.25f, HighLowBalance = 0.50f },
+            Oversteer = new BodyEffectConfig { Gain = 1.45f, HighLowBalance = 0.40f }
+        }
+    };
+
+    public static AppProfile CreateOvalNascar() => new()
+    {
+        Id = "oval-nascar",
+        Name = "Oval / 纳斯卡专用",
+        Description = "针对椭圆赛道高速长弯调校：极细腻中心微调转向 + 强化前轮推头磨胎与持续侧向抓地张力。",
+        CarMatchKeywords = ["stockcar", "nascar", "arca", "truck", "xfinity", "nextgen", "latemodel", "streetstock", "legends"],
+        Input = new InputRemapperConfig
+        {
+            EnableVirtualRemapper = false,
+            LeftStick = new StickTuningConfig
+            {
+                InnerDeadzone = 0.015f,
+                OuterSaturation = 0.99f,
+                SpeedSensitivity = 0.50f,
+                SpeedSensitivityReferenceKph = 290f,
+                SteeringRateLimit = 3.6f,
+                Curve = new AxisCurveSettings
+                {
+                    Mode = CurveMode.CustomPchip,
+                    ControlPoints =
+                    [
+                        new CurvePoint(0.00, 0.00),
+                        new CurvePoint(0.30, 0.14),
+                        new CurvePoint(0.60, 0.40),
+                        new CurvePoint(0.85, 0.74),
+                        new CurvePoint(1.00, 1.00)
+                    ]
+                }
+            }
+        },
+        Triggers = new TriggerHapticsConfig
+        {
+            MasterGain = 0.95f,
+            LeftTrigger = new LeftTriggerEffectsConfig
+            {
+                ProgressiveDamping = new TriggerDampingConfig { BaseStrength = 0.22f, DynamicStiffening = 0.50f }
+            },
+            RightTrigger = new RightTriggerEffectsConfig
+            {
+                Wheelspin = new TriggerVibrationEffectConfig { Gain = 1.25f, Threshold = 0.09f },
+                ThrottleDamping = new TriggerDampingConfig { BaseStrength = 0.20f, DynamicStiffening = 0.65f }
+            }
+        },
+        Body = new BodyRumbleConfig
+        {
+            MasterGain = 0.92f,
+            TireSlipPanStrength = 0.90f,
+            KerbImpactPanStrength = 0.85f,
+            GripTension = new BodyEffectConfig { Gain = 1.15f, HighLowBalance = 0.20f },
+            TireScrub = new BodyEffectConfig { Gain = 0.90f, HighLowBalance = 0.30f },
+            Understeer = new BodyEffectConfig { Gain = 1.40f, HighLowBalance = 0.80f },
+            Oversteer = new BodyEffectConfig { Gain = 1.35f, HighLowBalance = 0.40f }
+        }
+    };
+
+    public static AppProfile CreateLightPureVibration() => new()
+    {
+        Id = "light-pure-vib",
+        Name = "纯振动轻手模式",
+        Description = "关闭全部 DS5 扳机基础阻尼，只保留轻量清晰的 ABS/打滑/换挡振动与温和机身震动，长时间耐力赛不累手指。",
+        CarMatchKeywords = [],
+        Input = CreateIRacingNative().Input,
+        Triggers = new TriggerHapticsConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 0.90f,
+            PureVibrationMode = true
+        },
+        Body = new BodyRumbleConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 0.75f,
+            EngineRpm = new BodyEffectConfig { Enabled = false }
+        }
+    };
+}

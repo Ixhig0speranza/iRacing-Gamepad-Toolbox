@@ -1,0 +1,543 @@
+using System.Diagnostics;
+using IRacingGamepadToolbox.Core.Contracts;
+using IRacingGamepadToolbox.Core.Dynamics;
+using IRacingGamepadToolbox.Core.Effects;
+using IRacingGamepadToolbox.Core.Input;
+using IRacingGamepadToolbox.Core.Models;
+using IRacingGamepadToolbox.Core.Profiles;
+using IRacingGamepadToolbox.Hardware;
+using IRacingGamepadToolbox.Hardware.Native;
+using IRacingGamepadToolbox.Hardware.Remapping;
+using IRacingGamepadToolbox.Telemetry;
+
+namespace IRacingGamepadToolbox.Runtime;
+
+public enum HardwareQuickTestKind
+{
+    None = 0,
+    LeftGrip = 1,
+    RightGrip = 2,
+    LeftTriggerDamping = 3,
+    LeftTriggerVibration = 4,
+    RightTriggerDamping = 5,
+    RightTriggerVibration = 6
+}
+
+/// <summary>
+/// Core 3-thread isolated real-time runtime:
+///   Thread 1: >=250 Hz Physical Input -> PCHIP/Deadzone/SpeedSensitivity -> ViGEmBus X360
+///   Thread 2: 100 Hz Telemetry (iRacing SHM / Offline Sim) -> Dynamics -> 20-Node EffectGraph -> IHapticBackend
+///   Thread 3 (Caller/WPF): Lock-free Volatile.Read of immutable RuntimeSnapshot at 30-60 Hz.
+/// </summary>
+public sealed class ToolboxRuntimeEngine : IDisposable
+{
+    private readonly ProfileStore _profileStore;
+    private readonly DiagnosticLog _log;
+    private readonly IRacingSharedMemorySource _iracingSource = new();
+    private readonly OfflineTrackSimulator _offlineSim = new();
+    private readonly VehicleDynamicsEstimator _dynamics = new();
+    private readonly EffectGraphEngine _effectGraph = new();
+    private readonly AxisRemapperPipeline _remapper = new();
+
+    private readonly object _backendLock = new();
+    private IHapticBackend? _backend;
+    private volatile bool _reconnectRequested = true;
+
+    private volatile AppSettings _settings;
+    private volatile AppProfile _activeProfile;
+    private volatile RuntimeSnapshot _snapshot = RuntimeSnapshot.Empty;
+
+    // Cross-thread lock-free telemetry/input telemetry exchange
+    private float _latestSpeedKph;
+    private RawGamepadState _latestRawInput;
+    private RemappedGamepadState _latestRemappedInput = RemappedGamepadState.Neutral;
+    private volatile bool _remapperActive;
+    private volatile bool _vigemInstalled;
+    private volatile bool _hidHideDetected;
+    private volatile bool _hidHideWhitelisted;
+    private double _inputLoopHz;
+    private double _hapticsLoopHz;
+
+    // One-shot direct hardware quick-test state
+    private volatile int _quickTestKind;
+    private long _quickTestUntilTimestamp;
+
+    private CancellationTokenSource? _cts;
+    private Thread? _inputThread;
+    private Thread? _hapticsThread;
+    private bool _disposed;
+
+    public DiagnosticLog Log => _log;
+    public ProfileStore Store => _profileStore;
+    public AppSettings CurrentSettings => _settings;
+    public AppProfile CurrentProfile => _activeProfile;
+    public RuntimeSnapshot LatestSnapshot => _snapshot;
+
+    public TrackSimScenario OfflineScenario
+    {
+        get => _offlineSim.Scenario;
+        set
+        {
+            _offlineSim.Scenario = value;
+            _dynamics.Reset();
+            _effectGraph.Reset();
+            _log.Info("Simulator", value == TrackSimScenario.Idle ? "已停止离线模拟赛道，切回实时 iRacing 监听" : $"已启动离线模拟场景: {value}");
+        }
+    }
+
+    public event Action<AppProfile>? ActiveProfileAutoSwitched;
+
+    public ToolboxRuntimeEngine(ProfileStore profileStore, DiagnosticLog? log = null)
+    {
+        _profileStore = profileStore;
+        _log = log ?? new DiagnosticLog();
+        _settings = profileStore.Settings;
+        _activeProfile = profileStore.GetActiveProfile();
+
+        ApplyProfileHot(_activeProfile, persist: false);
+        RefreshDriverDiagnostics();
+
+        AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
+    }
+
+    public void Start()
+    {
+        if (_cts is not null)
+            return;
+
+        _cts = new CancellationTokenSource();
+        Win32Hid.BeginHighResTimer(1);
+
+        _inputThread = new Thread(() => RunInputLoop(_cts.Token))
+        {
+            Name = "Toolbox-InputRemapper-250Hz",
+            IsBackground = true,
+            Priority = ThreadPriority.AboveNormal
+        };
+        _hapticsThread = new Thread(() => RunHapticsLoop(_cts.Token))
+        {
+            Name = "Toolbox-TelemetryHaptics-60Hz",
+            IsBackground = true,
+            Priority = ThreadPriority.AboveNormal
+        };
+
+        _inputThread.Start();
+        _hapticsThread.Start();
+        _log.Info("Runtime", "三线程实时调度引擎已启动（输入 >=250 Hz / 遥测触觉 60 Hz 同步）");
+    }
+
+    public void Stop()
+    {
+        var cts = Interlocked.Exchange(ref _cts, null);
+        if (cts is null)
+            return;
+
+        cts.Cancel();
+        _inputThread?.Join(800);
+        _hapticsThread?.Join(800);
+        _inputThread = null;
+        _hapticsThread = null;
+        cts.Dispose();
+
+        SafeReleaseHardware();
+        Win32Hid.EndHighResTimer(1);
+        _log.Info("Runtime", "实时引擎已停止，所有马达与自适应扳机已安全归零释放");
+    }
+
+    public void ApplyProfileHot(AppProfile profile, bool persist = true)
+    {
+        _activeProfile = profile;
+        _remapper.UpdateConfig(profile.Input);
+        _effectGraph.UpdateConfig(profile.Triggers, profile.Body);
+
+        if (persist)
+        {
+            _profileStore.UpsertProfile(profile);
+            if (!string.Equals(_settings.ActiveProfileId, profile.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                _settings = _settings with { ActiveProfileId = profile.Id };
+                _profileStore.UpdateSettings(_settings);
+            }
+        }
+    }
+
+    public void UpdateSettingsHot(AppSettings settings, bool reconnectBackend = false)
+    {
+        bool routeChanged = settings.TriggerRoute != _settings.TriggerRoute
+                            || settings.DsxHost != _settings.DsxHost
+                            || settings.DsxPort != _settings.DsxPort
+                            || settings.DsxControllerIndex != _settings.DsxControllerIndex;
+
+        _settings = settings;
+        _profileStore.UpdateSettings(settings);
+
+        if (reconnectBackend || routeChanged)
+        {
+            _reconnectRequested = true;
+            _log.Info("Backend", $"通道配置变更为 {settings.TriggerRoute}，正在切换硬件后端...");
+        }
+    }
+
+    public void RequestReconnectBackend() => _reconnectRequested = true;
+
+    public void TriggerNodeTest(string nodeId, float durationSeconds = 0.7f, float amplitude = 0.8f)
+    {
+        _effectGraph.TriggerNodeTest(nodeId, durationSeconds, amplitude);
+        _log.Info("SelfTest", $"触发单项效果试震: {nodeId}");
+    }
+
+    public void TriggerHardwareQuickTest(HardwareQuickTestKind kind, float durationSeconds = 1.2f)
+    {
+        _quickTestKind = (int)kind;
+        _quickTestUntilTimestamp = Stopwatch.GetTimestamp() + (long)(durationSeconds * Stopwatch.Frequency);
+        _log.Info("SelfTest", $"一键硬件自检: {kind} ({durationSeconds:F1}s)");
+    }
+
+    public void RefreshDriverDiagnostics()
+    {
+        _vigemInstalled = ViGEmX360Sink.IsDriverInstalled();
+        var hh = HidHideManager.QueryStatus();
+        _hidHideDetected = hh.IsInstalled;
+        _hidHideWhitelisted = hh.SelfWhitelisted;
+    }
+
+    public void SafeReleaseHardware()
+    {
+        lock (_backendLock)
+        {
+            try
+            {
+                _backend?.ReleaseAll();
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private void RunInputLoop(CancellationToken ct)
+    {
+        IPhysicalInputReader? reader = null;
+        ViGEmX360Sink? vigem = null;
+        bool vigemFailedThisToggle = false;
+        bool prevRemapperRequested = false;
+
+        long prevTick = Stopwatch.GetTimestamp();
+        long hzWindowStart = prevTick;
+        int hzFrames = 0;
+        long lastDeviceProbe = 0;
+
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                long loopStart = Stopwatch.GetTimestamp();
+                var profile = _activeProfile;
+                int targetHz = Math.Clamp(profile.Input.TargetPollRateHz, 120, 500);
+                double targetPeriodSec = 1.0 / targetHz;
+
+                bool remapperWanted = profile.Input.EnableVirtualRemapper;
+                if (remapperWanted != prevRemapperRequested)
+                {
+                    prevRemapperRequested = remapperWanted;
+                    vigemFailedThisToggle = false;
+                }
+
+                // Manage ViGEmBus lifecycle safely: NEVER retry-loop on failure (prevents USB plug/unplug spam!)
+                if (remapperWanted)
+                {
+                    if (vigem is null && !vigemFailedThisToggle)
+                    {
+                        var candidate = new ViGEmX360Sink();
+                        if (candidate.TryStart())
+                        {
+                            vigem = candidate;
+                            _log.Info("Remapper", vigem.StatusMessage);
+                        }
+                        else
+                        {
+                            _log.Warn("Remapper", candidate.StatusMessage);
+                            candidate.Dispose();
+                            vigemFailedThisToggle = true;
+                        }
+                    }
+                    else if (vigem is not null && !vigem.IsActive)
+                    {
+                        _log.Warn("Remapper", vigem.StatusMessage);
+                        vigem.Dispose();
+                        vigem = null;
+                        vigemFailedThisToggle = true;
+                    }
+                }
+                else if (vigem is not null)
+                {
+                    vigem.Dispose();
+                    vigem = null;
+                    _log.Info("Remapper", "已切换至仅力反馈模式，虚拟 Xbox 360 已安全卸载");
+                }
+
+                // In Haptics-Only mode, use gentle XInput polling only (NEVER open/close raw HID handles in a loop!)
+                double probeCooldownSec = remapperWanted ? 5.0 : 3.0;
+                if ((reader is null || !reader.IsConnected) &&
+                    ((loopStart - lastDeviceProbe) / (double)Stopwatch.Frequency) >= probeCooldownSec)
+                {
+                    reader?.Dispose();
+                    reader = BackendRouter.OpenBestPhysicalReader(allowRawHid: remapperWanted);
+                    lastDeviceProbe = loopStart;
+                }
+
+                double dt = (loopStart - prevTick) / (double)Stopwatch.Frequency;
+                prevTick = loopStart;
+
+                if (reader is not null && reader.TryPoll(out var raw))
+                {
+                    float speedKph = Volatile.Read(ref _latestSpeedKph);
+                    var remapped = _remapper.Process(in raw, speedKph, dt);
+
+                    _latestRawInput = raw;
+                    _latestRemappedInput = remapped;
+
+                    if (vigem is { IsActive: true })
+                        vigem.SubmitState(in remapped);
+                }
+
+                _remapperActive = vigem is { IsActive: true };
+
+                hzFrames++;
+                double hzWindowSec = (loopStart - hzWindowStart) / (double)Stopwatch.Frequency;
+                if (hzWindowSec >= 1.0)
+                {
+                    Volatile.Write(ref _inputLoopHz, hzFrames / hzWindowSec);
+                    hzFrames = 0;
+                    hzWindowStart = loopStart;
+                }
+
+                PreciseWait(loopStart, targetPeriodSec, ct);
+            }
+        }
+        finally
+        {
+            vigem?.Dispose();
+            reader?.Dispose();
+            _remapperActive = false;
+        }
+    }
+
+    private void RunHapticsLoop(CancellationToken ct)
+    {
+        const double targetPeriodSec = 1.0 / 60.0; // 60 Hz 1:1 lock with iRacing shared-memory telemetry ticks (zero road micro-chatter)
+        long prevTick = Stopwatch.GetTimestamp();
+        long hzWindowStart = prevTick;
+        int hzFrames = 0;
+        long lastBackendProbe = 0;
+        string lastMatchedCarPath = string.Empty;
+        bool wasPreviouslyActive = false;
+
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                long loopStart = Stopwatch.GetTimestamp();
+                double dt = Math.Clamp((loopStart - prevTick) / (double)Stopwatch.Frequency, 0.004, 0.05);
+                prevTick = loopStart;
+
+                EnsureBackendConnected(loopStart, ref lastBackendProbe);
+
+                // Select telemetry source: Offline simulator takes precedence when active
+                ITelemetrySource source = _offlineSim.IsConnected ? _offlineSim : _iracingSource;
+                bool hasFrame = source.TryReadFrame(out var tel);
+                SessionMetadata session = source.CurrentSession;
+
+                // Auto-switch profile by iRacing CarPath when enabled and driving live iRacing
+                if (hasFrame && !_offlineSim.IsConnected && _settings.AutoSwitchProfileByCar &&
+                    !string.IsNullOrWhiteSpace(session.CarPath) &&
+                    !string.Equals(session.CarPath, lastMatchedCarPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    lastMatchedCarPath = session.CarPath;
+                    var matched = _profileStore.MatchProfileForCar(session);
+                    if (matched is not null && !string.Equals(matched.Id, _activeProfile.Id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        ApplyProfileHot(matched, persist: true);
+                        _log.Info("Profile", $"识别到车型 [{session.CarScreenName}]，自动切换预设 -> {matched.Name}");
+                        ActiveProfileAutoSwitched?.Invoke(matched);
+                    }
+                }
+
+                float shiftDurMs = _activeProfile.Triggers.RightTrigger.GearShiftKick.PulseDurationMs;
+                DynamicsState dyn = hasFrame ? _dynamics.Update(in tel, session, dt, shiftDurMs) : default;
+                Volatile.Write(ref _latestSpeedKph, dyn.IsActive ? dyn.SpeedKph : 0f);
+
+                EffectEvaluationResult eval = _effectGraph.Evaluate(in dyn, dt);
+                HapticFrame outFrame = eval.Frame;
+
+                // Apply direct hardware quick-test override if user clicked one of the 6 dashboard buttons
+                if (_quickTestKind != (int)HardwareQuickTestKind.None)
+                {
+                    if (loopStart <= _quickTestUntilTimestamp)
+                    {
+                        outFrame = BuildQuickTestFrame((HardwareQuickTestKind)_quickTestKind);
+                    }
+                    else
+                    {
+                        _quickTestKind = (int)HardwareQuickTestKind.None;
+                        outFrame = HapticFrame.Zero;
+                    }
+                }
+
+                // Track exit fail-safe release + continuous DSX UDP response drain & heartbeat
+                bool activeNow = dyn.IsActive || _quickTestKind != (int)HardwareQuickTestKind.None || eval.NodeMeters.Values.Any(v => v > 0.01f);
+                lock (_backendLock)
+                {
+                    if (_backend is { IsConnected: true })
+                    {
+                        if (activeNow)
+                        {
+                            _backend.Submit(in outFrame);
+                        }
+                        else if (wasPreviouslyActive)
+                        {
+                            _backend.ReleaseAll();
+                            outFrame = HapticFrame.Zero;
+                        }
+
+                        if (_backend is Hardware.DualSense.DsxUdpBackend dsx)
+                            dsx.PollMaintenance(activeNow);
+                    }
+                }
+                wasPreviouslyActive = activeNow;
+
+                // Publish immutable lock-free RuntimeSnapshot for the 30-60 Hz WPF UI thread
+                string backendName;
+                bool backendConn;
+                HapticCapabilities caps;
+                lock (_backendLock)
+                {
+                    backendName = _backend?.DisplayName ?? "未检测到兼容手柄";
+                    backendConn = _backend?.IsConnected ?? false;
+                    caps = _backend?.Capabilities ?? HapticCapabilities.None;
+                }
+
+                _snapshot = new RuntimeSnapshot
+                {
+                    TimestampUtc = DateTimeOffset.UtcNow,
+                    TelemetryConnected = source.IsConnected,
+                    TelemetrySourceName = source.SourceName,
+                    Session = session,
+                    Telemetry = tel,
+                    Dynamics = dyn,
+                    OutputFrame = outFrame,
+                    ActiveBackendName = backendName,
+                    BackendConnected = backendConn,
+                    BackendCapabilities = caps,
+                    RemapperActive = _remapperActive,
+                    ViGEmAvailable = _vigemInstalled,
+                    HidHideDetected = _hidHideDetected,
+                    HidHideSelfWhitelisted = _hidHideWhitelisted,
+                    RawInput = _latestRawInput,
+                    RemappedInput = _latestRemappedInput,
+                    NodeMeters = eval.NodeMeters,
+                    ActiveProfileId = _activeProfile.Id,
+                    InputLoopHz = Volatile.Read(ref _inputLoopHz),
+                    HapticsLoopHz = Volatile.Read(ref _hapticsLoopHz)
+                };
+
+                hzFrames++;
+                double hzWindowSec = (loopStart - hzWindowStart) / (double)Stopwatch.Frequency;
+                if (hzWindowSec >= 1.0)
+                {
+                    Volatile.Write(ref _hapticsLoopHz, hzFrames / hzWindowSec);
+                    hzFrames = 0;
+                    hzWindowStart = loopStart;
+                }
+
+                PreciseWait(loopStart, targetPeriodSec, ct);
+            }
+        }
+        finally
+        {
+            SafeReleaseHardware();
+            lock (_backendLock)
+            {
+                _backend?.Dispose();
+                _backend = null;
+            }
+        }
+    }
+
+    private void EnsureBackendConnected(long now, ref long lastProbe)
+    {
+        bool needConnect;
+        lock (_backendLock)
+        {
+            needConnect = _reconnectRequested || _backend is null || !_backend.IsConnected;
+        }
+
+        if (!needConnect)
+            return;
+
+        if (!_reconnectRequested && ((now - lastProbe) / (double)Stopwatch.Frequency) < 2.0)
+            return;
+
+        lastProbe = now;
+        _reconnectRequested = false;
+
+        IHapticBackend? next = BackendRouter.ConnectBest(_settings);
+        lock (_backendLock)
+        {
+            _backend?.Dispose();
+            _backend = next;
+        }
+
+        if (next is not null)
+            _log.Info("Backend", $"已连接输出后端: {next.DisplayName}");
+    }
+
+    private static HapticFrame BuildQuickTestFrame(HardwareQuickTestKind kind) => kind switch
+    {
+        HardwareQuickTestKind.LeftGrip => new HapticFrame(0.85f, 0f, TriggerCommand.Released, TriggerCommand.Released),
+        HardwareQuickTestKind.RightGrip => new HapticFrame(0f, 0.85f, TriggerCommand.Released, TriggerCommand.Released),
+        HardwareQuickTestKind.LeftTriggerDamping => new HapticFrame(0f, 0f,
+            new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.08f, 0.45f, 0.90f), default),
+            TriggerCommand.Released),
+        HardwareQuickTestKind.LeftTriggerVibration => new HapticFrame(0f, 0f,
+            new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(0.95f, 22f, 0.0f, 0.55f)),
+            TriggerCommand.Released),
+        HardwareQuickTestKind.RightTriggerDamping => new HapticFrame(0f, 0f,
+            TriggerCommand.Released,
+            new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.06f, 0.50f, 0.95f), default)),
+        HardwareQuickTestKind.RightTriggerVibration => new HapticFrame(0f, 0f,
+            TriggerCommand.Released,
+            new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(0.95f, 24f, 0.0f, 0.55f))),
+        _ => HapticFrame.Zero
+    };
+
+    private static void PreciseWait(long loopStartTicks, double periodSec, CancellationToken ct)
+    {
+        long targetTicks = loopStartTicks + (long)(periodSec * Stopwatch.Frequency);
+        while (!ct.IsCancellationRequested)
+        {
+            long remaining = targetTicks - Stopwatch.GetTimestamp();
+            if (remaining <= 0)
+                break;
+
+            double remMs = remaining * 1000.0 / Stopwatch.Frequency;
+            if (remMs > 2.0)
+                Thread.Sleep(1);
+            else
+                Thread.SpinWait(64);
+        }
+    }
+
+    private void OnProcessExit(object? sender, EventArgs e) => SafeReleaseHardware();
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+        AppDomain.CurrentDomain.ProcessExit -= OnProcessExit;
+        Stop();
+        _iracingSource.Dispose();
+        _offlineSim.Dispose();
+    }
+}

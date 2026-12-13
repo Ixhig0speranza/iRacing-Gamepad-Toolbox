@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>IRacingGamepadToolbox.Runtime</RootNamespace>
+    <AssemblyName>IRacingGamepadToolbox.Runtime</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\IRacingGamepadToolbox.Core\IRacingGamepadToolbox.Core.csproj" />
+    <ProjectReference Include="..\IRacingGamepadToolbox.Telemetry\IRacingGamepadToolbox.Telemetry.csproj" />
+    <ProjectReference Include="..\IRacingGamepadToolbox.Hardware\IRacingGamepadToolbox.Hardware.csproj" />
+  </ItemGroup>
+</Project>

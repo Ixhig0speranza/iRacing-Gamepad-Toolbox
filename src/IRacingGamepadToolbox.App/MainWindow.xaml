@@ -1,0 +1,122 @@
+<Window x:Class="IRacingGamepadToolbox.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:IRacingGamepadToolbox.App.Views"
+        Title="iRacing 手柄工具箱 v0.1"
+        Width="1320"
+        Height="840"
+        MinWidth="1080"
+        MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource AppBgBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="236" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left Navigation Sidebar -->
+        <Border Grid.Column="0" Background="{StaticResource SidebarBgBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <!-- Brand + iRacing App Icon + DS5/Xbox Hardware Badges -->
+                <StackPanel DockPanel.Dock="Top" Margin="16,18,16,14">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image x:Name="SidebarAppIcon" Width="32" Height="32" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="iRacing 手柄工具箱" FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" />
+                            <TextBlock Text="v0.1 · 遥测触觉与曲线" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- DualSense & Xbox Hardware Live Indicators -->
+                    <Border Background="#161C2A" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,14,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="1" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                                <Path x:Name="SidebarDs5Icon" Data="{StaticResource DualSenseIconGeometry}" Fill="{StaticResource TextMutedBrush}" Width="28" Height="22" Stretch="Uniform" />
+                                <TextBlock x:Name="SidebarDs5Label" Text="DS5" FontSize="10.5" HorizontalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0" />
+                            </StackPanel>
+                            <Rectangle Grid.Column="1" Fill="{StaticResource BorderSubtleBrush}" Margin="0,2" />
+                            <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                                <Path x:Name="SidebarXboxIcon" Data="{StaticResource XboxIconGeometry}" Fill="{StaticResource TextMutedBrush}" Width="28" Height="22" Stretch="Uniform" />
+                                <TextBlock x:Name="SidebarXboxLabel" Text="Xbox One" FontSize="10.5" HorizontalAlignment="Center" Foreground="{StaticResource TextMutedBrush}" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- Bottom Active Preset & Safe Release Footer -->
+                <Border DockPanel.Dock="Bottom" Background="#141925" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="14,12">
+                    <StackPanel>
+                        <TextBlock Text="当前预设" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock x:Name="SidebarPresetName" Text="iRacing 原生基准" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,8" />
+                        <Button Content="⏹ 紧急释放全部扳机/马达" Style="{StaticResource SubtleButton}" FontSize="11.5" Click="EmergencyRelease_Click" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 5 Primary Menu Tabs -->
+                <StackPanel Margin="0,4,0,0">
+                    <RadioButton x:Name="NavDashboard" Style="{StaticResource NavButton}" IsChecked="True" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource DashboardIconGeometry}" Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                            <TextBlock Text="总览与设备通道" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavStickStudio" Style="{StaticResource NavButton}" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource CurveIconGeometry}" Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                            <TextBlock Text="摇杆与曲线调校" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavTriggerHaptics" Style="{StaticResource NavButton}" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource TriggerIconGeometry}" Fill="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                            <TextBlock Text="扳机振动与阻尼" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavBodyRumble" Style="{StaticResource NavButton}" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource RumbleIconGeometry}" Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                            <TextBlock Text="手柄机身震动" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+
+                    <RadioButton x:Name="NavProfiles" Style="{StaticResource NavButton}" Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource SettingsIconGeometry}" Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0" />
+                            <TextBlock Text="配置预设与设置" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Content Area -->
+        <DockPanel Grid.Column="1" Margin="20,16,20,14">
+            <!-- Top Slim Status Strip -->
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                <TextBlock x:Name="PageHeaderTitle" Text="总览与设备通道" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="HeaderStatusTicker" Text="引擎就绪" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Page Views Container -->
+            <Grid>
+                <views:DashboardView x:Name="DashboardPage" Visibility="Visible" />
+                <views:StickStudioView x:Name="StickStudioPage" Visibility="Collapsed" />
+                <views:TriggerHapticsView x:Name="TriggerHapticsPage" Visibility="Collapsed" />
+                <views:BodyRumbleView x:Name="BodyRumblePage" Visibility="Collapsed" />
+                <views:ProfilesSettingsView x:Name="ProfilesPage" Visibility="Collapsed" />
+            </Grid>
+        </DockPanel>
+    </Grid>
+</Window>

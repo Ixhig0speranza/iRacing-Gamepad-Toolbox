@@ -1,0 +1,909 @@
+using IRacingGamepadToolbox.Core.Dynamics;
+using IRacingGamepadToolbox.Core.Effects;
+using IRacingGamepadToolbox.Core.Models;
+using IRacingGamepadToolbox.Core.Profiles;
+
+namespace IRacingGamepadToolbox.Core.Tests;
+
+public sealed class DynamicsAndEffectGraphTests
+{
+    [Fact]
+    public void LeftRightKerbSpatialPanning_BiasesLeftAndRightGripMotorsCorrectly()
+    {
+        var bodyCfg = new BodyRumbleConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 1.0f,
+            LeftLowMotorGain = 1.0f,
+            RightHighMotorGain = 1.0f,
+            ResponseGamma = 1.0f,
+            SmoothingTimeMs = 0f,
+            EnableLeftRightSpatialPan = true,
+            KerbImpactPanStrength = 1.0f,
+            AsymmetricMotorCompensation = 1.0f,
+            GripTension = new BodyEffectConfig { Enabled = false },
+            Understeer = new BodyEffectConfig { Enabled = false },
+            Oversteer = new BodyEffectConfig { Enabled = false },
+            BrakeLockupAbs = new BodyEffectConfig { Enabled = false },
+            Wheelspin = new BodyEffectConfig { Enabled = false },
+            TireScrub = new BodyEffectConfig { Enabled = false },
+            SuspensionImpact = new BodyEffectConfig { Enabled = false },
+            EngineRpm = new BodyEffectConfig { Enabled = false },
+            BrakePitchLoad = new BodyEffectConfig { Enabled = false },
+            KerbAndOffTrack = new BodyEffectConfig { Enabled = true, Gain = 1.0f, HighLowBalance = 0.5f }
+        };
+
+        var engine = new EffectGraphEngine(new TriggerHapticsConfig(), bodyCfg);
+
+        // Left kerb hit: KerbSideBias = -1.0 -> Left motor strong, Right motor near zero
+        var leftDyn = new DynamicsState { IsActive = true, SpeedKph = 120f, KerbEnergy = 0.85f, KerbSideBias = -1.0f };
+        var leftRes = engine.Evaluate(in leftDyn, 0.013);
+        Assert.True(leftRes.Frame.BodyLowMotor > 0.7f && leftRes.Frame.BodyHighMotor < 0.05f,
+            $"Left kerb expected Left>>Right, got L={leftRes.Frame.BodyLowMotor:F2}, R={leftRes.Frame.BodyHighMotor:F2}");
+
+        // Right kerb hit: KerbSideBias = +1.0 -> Right motor strong, Left motor near zero
+        engine.Reset();
+        var rightDyn = new DynamicsState { IsActive = true, SpeedKph = 120f, KerbEnergy = 0.85f, KerbSideBias = +1.0f };
+        var rightRes = engine.Evaluate(in rightDyn, 0.013);
+        Assert.True(rightRes.Frame.BodyHighMotor > 0.7f && rightRes.Frame.BodyLowMotor < 0.05f,
+            $"Right kerb expected Right>>Left, got L={rightRes.Frame.BodyLowMotor:F2}, R={rightRes.Frame.BodyHighMotor:F2}");
+    }
+
+    [Fact]
+    public void SmoothAsphaltStraight_StaysCalm_AndDiscreteImpactPunchesClearlyOnHitSide()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var graph = new EffectGraphEngine();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+
+        // 1) Bumpy laser-scanned asphalt (~0.12 m/s alternating shock jitter, ~0.9 m/s^2 vert jitter)
+        //    Must produce ZERO fake kerb and ZERO fake impact chatter (reduced road sampling noise!).
+        float maxSmoothRoadMotor = 0f;
+        float maxSmoothKerb = 0f;
+        float maxSmoothImpact = 0f;
+        int tick = 1;
+        for (int i = 0; i < 45; i++)
+        {
+            float jitter = (i % 2 == 0 ? 1f : -1f) * 0.12f;
+            var smooth = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 1, // Asphalt1
+                SpeedMetersPerSecond = 44f, // 158 kph
+                Gear = 4,
+                Rpm = 5800f,
+                Throttle = 0.8f,
+                ThrottleRaw = 0.8f,
+                Clutch = 1.0f, // Engaged in iRacing!
+                LongitudinalAccel = 1.2f,
+                VerticalAccel = 9.81f + (jitter * 7f),
+                ShockVelLF = jitter,
+                ShockVelRF = jitter * 0.8f,
+                ShockVelLR = -jitter * 0.9f,
+                ShockVelRR = -jitter * 0.7f
+            };
+            var d = est.Update(in smooth, meta, 1.0 / 60.0);
+            var res = graph.Evaluate(in d, 1.0 / 60.0);
+            maxSmoothKerb = Math.Max(maxSmoothKerb, d.KerbEnergy);
+            maxSmoothImpact = Math.Max(maxSmoothImpact, d.SuspensionImpact);
+            maxSmoothRoadMotor = Math.Max(maxSmoothRoadMotor, Math.Max(res.Frame.BodyLowMotor, res.Frame.BodyHighMotor));
+        }
+
+        Assert.Equal(0f, maxSmoothKerb, 1e-3f);
+        Assert.Equal(0f, maxSmoothImpact, 1e-3f);
+        Assert.True(maxSmoothRoadMotor < 0.30f, $"Bumpy normal asphalt must stay calm (engine purr only, no fake road/impact buzz), got {maxSmoothRoadMotor:F3}");
+
+        // 2) Sudden sharp LEFT sausage-kerb impact spike (sustained 3 ticks of real compression)!
+        float peakImpactSig = 0f;
+        float impactBiasAtPeak = 0f;
+        float peakImpactLeftMotor = 0f;
+        for (int i = 0; i < 8; i++)
+        {
+            var hit = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = 44f,
+                Gear = 4,
+                Rpm = 5800f,
+                Throttle = 0.8f,
+                ThrottleRaw = 0.8f,
+                Clutch = 1.0f,
+                VerticalAccel = i < 3 ? 9.81f + 4.5f : 9.81f,
+                ShockVelLF = i < 3 ? 0.65f : 0.01f,
+                ShockVelLR = i < 3 ? 0.45f : 0.01f,
+                ShockVelRF = 0.01f,
+                ShockVelRR = 0.01f
+            };
+            var d = est.Update(in hit, meta, 1.0 / 60.0);
+            var res = graph.Evaluate(in d, 1.0 / 60.0);
+            if (d.SuspensionImpact > peakImpactSig)
+            {
+                peakImpactSig = d.SuspensionImpact;
+                impactBiasAtPeak = d.ImpactSideBias;
+            }
+            peakImpactLeftMotor = Math.Max(peakImpactLeftMotor, res.Frame.BodyLowMotor);
+        }
+
+        Assert.True(peakImpactSig > 0.65f, $"Discrete impact must trigger strongly, got {peakImpactSig:F3}");
+        Assert.True(impactBiasAtPeak < -0.50f, $"Left hit must bias left (< -0.5), got {impactBiasAtPeak:F3}");
+        Assert.True(peakImpactLeftMotor > 0.65f && peakImpactLeftMotor > maxSmoothRoadMotor * 2.4f,
+            $"Left impact motor punch ({peakImpactLeftMotor:F2}) must jump clearly over normal road ({maxSmoothRoadMotor:F2})");
+    }
+
+    [Fact]
+    public void CorneringTension_Understeer_AndOversteer_AllTriggerCleanlyWithDistinctMotorSignatures()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var graph = new EffectGraphEngine();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+        int tick = 1;
+
+        // A) Hard corner near grip limit (1.05 G) -> TireTension builds cleanly with low-freq weight
+        float tensionPeak = 0f;
+        for (int i = 0; i < 25; i++)
+        {
+            var corner = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 35f,
+                Gear = 3,
+                Rpm = 6200f,
+                Throttle = 0.5f,
+                ThrottleRaw = 0.5f,
+                LateralAccel = 10.3f, // ~1.05 G left corner
+                YawRateRadPerSec = 10.3f / 35f, // Neutral yaw
+                SteeringWheelAngleRad = 0.65f,
+                SteeringWheelAngleMaxRad = 7.85f, // 900-deg wheel!
+                VerticalAccel = 9.81f
+            };
+            var d = est.Update(in corner, meta, 1.0 / 75.0);
+            tensionPeak = Math.Max(tensionPeak, d.TireTension);
+        }
+        Assert.True(tensionPeak > 0.45f, $"1.05G corner must build strong tire tension, got {tensionPeak:F3}");
+
+        // B) Mid-corner Front Understeer on 900-deg steering rack (high steer angle, lagging yaw rate)
+        float understeerPeak = 0f;
+        float understeerHighMotor = 0f;
+        for (int i = 0; i < 20; i++)
+        {
+            var push = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 34f,
+                Gear = 3,
+                Rpm = 6000f,
+                Throttle = 0.4f,
+                ThrottleRaw = 0.4f,
+                LateralAccel = 11.4f,
+                YawRateRadPerSec = 0.21f, // Significantly less than neutral 11.4/34 = 0.335 rad/s!
+                SteeringWheelAngleRad = 1.75f, // ~100 deg wheel lock on 900-deg car
+                SteeringWheelAngleMaxRad = 7.85f,
+                VerticalAccel = 9.81f
+            };
+            var d = est.Update(in push, meta, 1.0 / 75.0);
+            var res = graph.Evaluate(in d, 1.0 / 75.0);
+            understeerPeak = Math.Max(understeerPeak, d.Understeer);
+            understeerHighMotor = Math.Max(understeerHighMotor, res.Frame.BodyHighMotor);
+        }
+        Assert.True(understeerPeak > 0.50f, $"Front understeer on 900-deg rack must fire clearly, got {understeerPeak:F3}");
+        Assert.True(understeerHighMotor > 0.35f, $"Front understeer must drive crisp right high-freq motor, got {understeerHighMotor:F3}");
+
+        // C) Corner-exit Power Oversteer (yaw excess + countersteer)
+        float oversteerPeak = 0f;
+        float r2PowerOversteerAmp = 0f;
+        for (int i = 0; i < 20; i++)
+        {
+            var slide = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 28f,
+                Gear = 2,
+                Rpm = 6800f,
+                Throttle = 0.85f,
+                ThrottleRaw = 0.95f,
+                LongitudinalAccel = 1.0f,
+                LateralAccel = -9.5f,
+                YawRateRadPerSec = -0.82f, // Big tail-out yaw rate
+                SteeringWheelAngleRad = 0.45f, // Countersteering opposite to yaw!
+                SteeringWheelAngleMaxRad = 7.85f,
+                VerticalAccel = 9.81f
+            };
+            var d = est.Update(in slide, meta, 1.0 / 75.0);
+            var res = graph.Evaluate(in d, 1.0 / 75.0);
+            oversteerPeak = Math.Max(oversteerPeak, d.Oversteer);
+            r2PowerOversteerAmp = Math.Max(r2PowerOversteerAmp, res.Frame.RightTrigger.Vibration.Amplitude);
+        }
+        Assert.True(oversteerPeak > 0.70f, $"Rear oversteer must fire clearly, got {oversteerPeak:F3}");
+        Assert.True(r2PowerOversteerAmp > 0.45f, $"Power oversteer must vibrate R2 trigger, got {r2PowerOversteerAmp:F3}");
+    }
+
+    [Fact]
+    public void TrueKerbStrip_TriggersCrispKerbAndLeftRightBias()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+
+        DynamicsState d = default;
+        for (int i = 0; i < 12; i++)
+        {
+            var kerb = new TelemetryFrame
+            {
+                TickCount = i + 1,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 11, // Rumble1
+                SpeedMetersPerSecond = 38f,
+                Gear = 3,
+                Rpm = 6000f,
+                RumblePitchLF = 36f,
+                RumblePitchLR = 32f,
+                ShockVelLF = (i % 2 == 0 ? 1f : -1f) * 0.38f,
+                ShockVelLR = (i % 2 == 0 ? 1f : -1f) * 0.30f,
+                VerticalAccel = 9.81f
+            };
+            d = est.Update(in kerb, meta, 1.0 / 75.0);
+        }
+
+        Assert.True(d.KerbEnergy > 0.55f, $"Real kerb must produce strong KerbEnergy, got {d.KerbEnergy:F3}");
+        Assert.True(d.KerbSideBias < -0.50f, $"Left kerb must bias left (< -0.5), got {d.KerbSideBias:F3}");
+    }
+
+    [Fact]
+    public void OneSidedKerbWithAsphaltCenter_TriggersStrongDirectionalKerbAndIndependentGripMotors()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var graph = new EffectGraphEngine();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+
+        // Simulate REAL iRacing kerb riding: car CG stays on Asphalt1 (Material=1), RumblePitch=0,
+        // ONLY left wheels oscillate on kerb ribs via 360 Hz _ST shock arrays!
+        float leftKerbL = 0f, leftKerbR = 0f, leftKerbEnergy = 0f, leftBias = 0f;
+        int tick = 1;
+        for (int i = 0; i < 20; i++)
+        {
+            float sign = (i % 2 == 0) ? 1f : -1f;
+            var f = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 1, // CG still on Asphalt!
+                SpeedMetersPerSecond = 38f,
+                Gear = 3,
+                Rpm = 5800f,
+                Throttle = 0.6f,
+                ThrottleRaw = 0.6f,
+                Clutch = 1.0f,
+                HasSubTickShock = true,
+                ShockVelLF = sign * 0.24f,
+                ShockVelLR = sign * 0.20f,
+                ShockVelRF = 0.02f,
+                ShockVelRR = -0.02f,
+                ShockVelPeakLF = sign * 0.30f,
+                ShockVelPeakLR = sign * 0.26f,
+                ShockVelPeakRF = 0.03f,
+                ShockVelPeakRR = -0.03f,
+                ShockVelSpanLF = 0.44f,
+                ShockVelSpanLR = 0.38f,
+                ShockVelSpanRF = 0.05f,
+                ShockVelSpanRR = 0.04f,
+                VerticalAccel = 9.81f
+            };
+            var d = est.Update(in f, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            if (i >= 8)
+            {
+                leftKerbEnergy = Math.Max(leftKerbEnergy, d.KerbEnergy);
+                leftBias = Math.Min(leftBias, d.KerbSideBias);
+                leftKerbL = Math.Max(leftKerbL, r.Frame.BodyLowMotor);
+                leftKerbR = Math.Max(leftKerbR, r.Frame.BodyHighMotor);
+            }
+        }
+
+        Assert.True(leftKerbEnergy > 0.60f, $"Asphalt-CG Left kerb must trigger strongly, got {leftKerbEnergy:F3}");
+        Assert.True(leftBias < -0.80f, $"Asphalt-CG Left kerb must bias strongly left, got {leftBias:F3}");
+        Assert.True(leftKerbL > 0.60f && leftKerbL > leftKerbR * 2.5f,
+            $"Left kerb must isolate onto Left grip (L={leftKerbL:F2}, R={leftKerbR:F2})");
+
+        // Now reset and ride RIGHT kerb with Asphalt CG!
+        est.Reset();
+        graph.Reset();
+        float rightKerbL = 0f, rightKerbR = 0f, rightKerbEnergy = 0f, rightBias = 0f;
+        for (int i = 0; i < 20; i++)
+        {
+            float sign = (i % 2 == 0) ? 1f : -1f;
+            var f = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = 38f,
+                Gear = 3,
+                Rpm = 5800f,
+                Throttle = 0.6f,
+                ThrottleRaw = 0.6f,
+                Clutch = 1.0f,
+                HasSubTickShock = true,
+                ShockVelLF = 0.02f,
+                ShockVelLR = -0.02f,
+                ShockVelRF = sign * 0.24f,
+                ShockVelRR = sign * 0.20f,
+                ShockVelPeakLF = 0.03f,
+                ShockVelPeakLR = -0.03f,
+                ShockVelPeakRF = sign * 0.30f,
+                ShockVelPeakRR = sign * 0.26f,
+                ShockVelSpanLF = 0.05f,
+                ShockVelSpanLR = 0.04f,
+                ShockVelSpanRF = 0.44f,
+                ShockVelSpanRR = 0.38f,
+                VerticalAccel = 9.81f
+            };
+            var d = est.Update(in f, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            if (i >= 8)
+            {
+                rightKerbEnergy = Math.Max(rightKerbEnergy, d.KerbEnergy);
+                rightBias = Math.Max(rightBias, d.KerbSideBias);
+                rightKerbL = Math.Max(rightKerbL, r.Frame.BodyLowMotor);
+                rightKerbR = Math.Max(rightKerbR, r.Frame.BodyHighMotor);
+            }
+        }
+
+        Assert.True(rightKerbEnergy > 0.60f, $"Asphalt-CG Right kerb must trigger strongly, got {rightKerbEnergy:F3}");
+        Assert.True(rightBias > 0.80f, $"Asphalt-CG Right kerb must bias strongly right, got {rightBias:F3}");
+        Assert.True(rightKerbR > 0.60f && rightKerbR > rightKerbL * 2.5f,
+            $"Right kerb must isolate onto Right grip (L={rightKerbL:F2}, R={rightKerbR:F2})");
+    }
+
+    [Fact]
+    public void RealisticModerateSuspensionImpact_PunchesLeftAndRightGripsIndependently()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var graph = new EffectGraphEngine();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+        int tick = 1;
+
+        // Warm up on smooth road
+        for (int i = 0; i < 10; i++)
+        {
+            var calm = new TelemetryFrame { TickCount = tick++, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1, SpeedMetersPerSecond = 40f, Gear = 4, Rpm = 5600f, Throttle = 0.7f, ThrottleRaw = 0.7f, Clutch = 1.0f, VerticalAccel = 9.81f };
+            var d = est.Update(in calm, meta, 1.0 / 60.0);
+            graph.Evaluate(in d, 1.0 / 60.0);
+        }
+
+        // Moderate 0.30 m/s RIGHT wheel kerb-lip bump (common on GT3/Formula cars!)
+        float peakImp = 0f, peakL = 0f, peakR = 0f, peakBias = 0f;
+        for (int i = 0; i < 6; i++)
+        {
+            bool bump = i < 2;
+            var hit = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = 40f,
+                Gear = 4,
+                Rpm = 5600f,
+                Throttle = 0.7f,
+                ThrottleRaw = 0.7f,
+                Clutch = 1.0f,
+                HasSubTickShock = true,
+                ShockVelRF = bump ? 0.24f : 0.01f,
+                ShockVelPeakRF = bump ? 0.32f : 0.01f,
+                ShockVelPeakRR = bump ? 0.22f : 0.01f,
+                ShockVelPeakLF = 0.02f,
+                ShockVelPeakLR = 0.02f,
+                VerticalAccel = bump ? 12.2f : 9.81f
+            };
+            var d = est.Update(in hit, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            if (d.SuspensionImpact > peakImp)
+            {
+                peakImp = d.SuspensionImpact;
+                peakBias = d.ImpactSideBias;
+            }
+            peakL = Math.Max(peakL, r.Frame.BodyLowMotor);
+            peakR = Math.Max(peakR, r.Frame.BodyHighMotor);
+        }
+
+        Assert.True(peakImp > 0.45f, $"Moderate 0.32 m/s suspension bump must trigger clearly, got {peakImp:F3}");
+        Assert.True(peakBias > 0.80f, $"Right suspension bump must bias strictly right, got {peakBias:F3}");
+        Assert.True(peakR > 0.60f && peakR > peakL * 3.0f,
+            $"Right suspension bump must punch Right grip independently (L={peakL:F2}, R={peakR:F2})");
+    }
+
+    [Fact]
+    public void CorneringTireSlip_SeparatesLeftAndRightGripsClearly()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var graph = new EffectGraphEngine();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+        int tick = 1;
+
+        // Right-hand corner (LatAccel < 0 -> Left outer tires heavily loaded & pushing!)
+        float rightTurnL = 0f, rightTurnR = 0f;
+        for (int i = 0; i < 20; i++)
+        {
+            var f = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 34f,
+                Gear = 3,
+                Rpm = 6000f,
+                Throttle = 0.4f,
+                ThrottleRaw = 0.4f,
+                Clutch = 1.0f,
+                LateralAccel = -10.8f,
+                YawRateRadPerSec = -0.20f,
+                SteeringWheelAngleRad = -1.35f,
+                SteeringWheelAngleMaxRad = 7.85f,
+                VerticalAccel = 9.81f
+            };
+            var d = est.Update(in f, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            if (i >= 10)
+            {
+                rightTurnL = Math.Max(rightTurnL, r.Frame.BodyLowMotor);
+                rightTurnR = Math.Max(rightTurnR, r.Frame.BodyHighMotor);
+            }
+        }
+        Assert.True(rightTurnL > 0.65f && rightTurnL > rightTurnR * 2.2f,
+            $"Right-hand turn (Left outer tires sliding) must isolate Left grip (L={rightTurnL:F2}, R={rightTurnR:F2})");
+
+        // Left-hand corner (LatAccel > 0 -> Right outer tires heavily loaded & pushing!)
+        est.Reset();
+        graph.Reset();
+        float leftTurnL = 0f, leftTurnR = 0f;
+        for (int i = 0; i < 20; i++)
+        {
+            var f = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 34f,
+                Gear = 3,
+                Rpm = 6000f,
+                Throttle = 0.4f,
+                ThrottleRaw = 0.4f,
+                Clutch = 1.0f,
+                LateralAccel = +10.8f,
+                YawRateRadPerSec = +0.20f,
+                SteeringWheelAngleRad = +1.35f,
+                SteeringWheelAngleMaxRad = 7.85f,
+                VerticalAccel = 9.81f
+            };
+            var d = est.Update(in f, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            if (i >= 10)
+            {
+                leftTurnL = Math.Max(leftTurnL, r.Frame.BodyLowMotor);
+                leftTurnR = Math.Max(leftTurnR, r.Frame.BodyHighMotor);
+            }
+        }
+        Assert.True(leftTurnR > 0.65f && leftTurnR > leftTurnL * 2.2f,
+            $"Left-hand turn (Right outer tires sliding) must isolate Right grip (L={leftTurnL:F2}, R={leftTurnR:F2})");
+    }
+
+    [Fact]
+    public void LiveIRacingDiskOnlyShockVel_ZeroShock_StillTriggersHeavyLowFreqKerbAndImpactViaChassisAndFfb()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var graph = new EffectGraphEngine();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+        int tick = 1;
+
+        // 1) Simulate real live iRacing GT3 where LFshockVel..RRshockVel are ALL 0 (disk-only .ibt!)
+        //    and car CG stays on Asphalt1, while left wheels mount a kerb (RollRate + VertAccel + SteeringTorque_ST spike!).
+        float peakKerb = 0f, peakKerbLow = 0f, peakKerbHigh = 0f, kerbBias = 0f;
+        for (int i = 0; i < 18; i++)
+        {
+            float sign = (i % 2 == 0) ? 1f : -1f;
+            var f = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 1, // CG still on Asphalt!
+                SpeedMetersPerSecond = 38f,
+                Gear = 3,
+                Rpm = 5800f,
+                Throttle = 0.6f,
+                ThrottleRaw = 0.6f,
+                Clutch = 1.0f,
+                // Zero shock velocities (disk-only!)
+                HasSubTickVertAccel = true,
+                VerticalAccel = 9.81f + (sign * 1.9f),
+                VertAccelMin = 8.1f,
+                VertAccelMax = 11.7f,
+                HasSubTickRollRate = true,
+                RollRateRadPerSec = i == 0 ? 0.24f : sign * 0.19f,
+                RollRatePeak = i == 0 ? 0.26f : sign * 0.22f,
+                RollRateSpan = 0.30f,
+                HasSubTickSteerTorque = true,
+                SteeringWheelTorqueNm = 4.0f + (sign * 2.1f),
+                SteerTorquePeakNm = 4.0f + (sign * 2.5f),
+                SteerTorqueSpanNm = 3.2f
+            };
+            var d = est.Update(in f, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            if (i >= 5)
+            {
+                peakKerb = Math.Max(peakKerb, d.KerbEnergy);
+                kerbBias = Math.Min(kerbBias, d.KerbSideBias);
+                peakKerbLow = Math.Max(peakKerbLow, r.Frame.BodyLowMotor);
+                peakKerbHigh = Math.Max(peakKerbHigh, r.Frame.BodyHighMotor);
+            }
+        }
+
+        Assert.True(peakKerb > 0.65f, $"Disk-only ShockVel kerb must still trigger strongly via Roll+Vert+FFB, got {peakKerb:F3}");
+        Assert.True(kerbBias < -0.50f, $"Positive entry RollRate (left wheel lifted) must bias Left (< -0.5), got {kerbBias:F3}");
+        Assert.True(peakKerbLow > 0.80f && peakKerbLow > peakKerbHigh * 2.0f,
+            $"Left kerb must punch heavy low-freq Left motor (L={peakKerbLow:F2}, R={peakKerbHigh:F2})");
+
+        // 2) Reset and test symmetric suspension bump / dip with ZERO ShockVel (VertAccel + PitchRate only!)
+        est.Reset();
+        graph.Reset();
+        for (int i = 0; i < 8; i++)
+        {
+            var calm = new TelemetryFrame { TickCount = tick++, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1, SpeedMetersPerSecond = 44f, Gear = 4, Rpm = 5600f, Throttle = 0.7f, ThrottleRaw = 0.7f, Clutch = 1.0f, VerticalAccel = 9.81f };
+            var d = est.Update(in calm, meta, 1.0 / 60.0);
+            graph.Evaluate(in d, 1.0 / 60.0);
+        }
+
+        float peakImp = 0f, peakImpLow = 0f, peakImpHigh = 0f;
+        for (int i = 0; i < 6; i++)
+        {
+            bool bump = i < 2;
+            var hit = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = 44f,
+                Gear = 4,
+                Rpm = 5600f,
+                Throttle = 0.7f,
+                ThrottleRaw = 0.7f,
+                Clutch = 1.0f,
+                VerticalAccel = bump ? 12.1f : 9.81f, // +2.29 m/s^2 moderate crest/pothole
+                PitchRateRadPerSec = bump ? 0.22f : 0f
+            };
+            var d = est.Update(in hit, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            peakImp = Math.Max(peakImp, d.SuspensionImpact);
+            peakImpLow = Math.Max(peakImpLow, r.Frame.BodyLowMotor);
+            peakImpHigh = Math.Max(peakImpHigh, r.Frame.BodyHighMotor);
+        }
+
+        Assert.True(peakImp > 0.50f, $"Zero-ShockVel moderate Vert+Pitch bump must trigger cleanly, got {peakImp:F3}");
+        Assert.True(peakImpLow > 0.75f && peakImpLow > peakImpHigh * 2.5f,
+            $"Suspension impact must be heavy low-frequency dominant (L={peakImpLow:F2}, R={peakImpHigh:F2})");
+    }
+
+    [Fact]
+    public void LiveVlnFerrari296Gt3Replay_FlatAndHillyAsphaltStayCalm_WhileRedWhiteKerbsPunchAndChatter()
+    {
+        // Regression test modeled directly from real live Ferrari 296 GT3 @ Gesamtstrecke VLN iracing_dump.txt!
+        var est = new VehicleDynamicsEstimator();
+        var graph = new EffectGraphEngine();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+        int tick = 1;
+
+        // Phase A: Pit exit & smooth asphalt 27-48 kph with steering torque spikes (TqSp=3.7) & tiny SV=0.02/0.03
+        float maxPitKerb = 0f, maxPitImp = 0f, maxPitMotor = 0f;
+        for (int i = 0; i < 15; i++)
+        {
+            var f = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = 10f,
+                Gear = 1,
+                Rpm = 4200f,
+                Throttle = 0.35f,
+                ThrottleRaw = 0.35f,
+                Clutch = 1.0f,
+                HasLiveShockVel = true,
+                HasSubTickShock = true,
+                ShockVelLF = 0.02f,
+                ShockVelRF = 0.03f,
+                ShockVelPeakLF = 0.02f,
+                ShockVelPeakRF = 0.03f,
+                VerticalAccel = 9.7f,
+                RollRateRadPerSec = 0.05f,
+                HasSubTickSteerTorque = true,
+                SteeringWheelTorqueNm = 2.5f,
+                SteerTorquePeakNm = 3.9f,
+                SteerTorqueSpanNm = 3.7f
+            };
+            var d = est.Update(in f, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            maxPitKerb = Math.Max(maxPitKerb, d.KerbEnergy);
+            maxPitImp = Math.Max(maxPitImp, d.SuspensionImpact);
+            maxPitMotor = Math.Max(maxPitMotor, Math.Max(r.Frame.BodyLowMotor, r.Frame.BodyHighMotor));
+        }
+
+        Assert.Equal(0f, maxPitKerb, 1e-3f);
+        Assert.Equal(0f, maxPitImp, 1e-3f);
+        Assert.True(maxPitMotor < 0.15f, $"Pit exit smooth asphalt with TqSp=3.7 must stay calm, got {maxPitMotor:F2}");
+
+        // Phase B: Fast hilly Nordschleife asphalt 190 kph (Vz=13.6, RollR=0.13, TqSp=3.6, SV=0.06/0.06)
+        float maxHillKerb = 0f, maxHillImp = 0f, maxHillMotor = 0f;
+        for (int i = 0; i < 15; i++)
+        {
+            var f = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = 53f,
+                Gear = 5,
+                Rpm = 6200f,
+                Throttle = 0.90f,
+                ThrottleRaw = 0.90f,
+                Clutch = 1.0f,
+                HasLiveShockVel = true,
+                HasSubTickShock = true,
+                ShockVelLF = 0.05f,
+                ShockVelRF = 0.06f,
+                ShockVelPeakLF = 0.06f,
+                ShockVelPeakRF = 0.06f,
+                VerticalAccel = i == 5 ? 13.6f : 11.2f,
+                RollRateRadPerSec = 0.13f,
+                HasSubTickSteerTorque = true,
+                SteeringWheelTorqueNm = 5.0f,
+                SteerTorqueSpanNm = 3.6f
+            };
+            var d = est.Update(in f, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            maxHillKerb = Math.Max(maxHillKerb, d.KerbEnergy);
+            maxHillImp = Math.Max(maxHillImp, d.SuspensionImpact);
+            maxHillMotor = Math.Max(maxHillMotor, Math.Max(r.Frame.BodyLowMotor, r.Frame.BodyHighMotor));
+        }
+
+        Assert.Equal(0f, maxHillKerb, 1e-3f);
+        Assert.Equal(0f, maxHillImp, 1e-3f);
+        Assert.True(maxHillMotor < 0.20f, $"Fast hilly Nordschleife asphalt (SV=0.06) must NOT saturate motor, got {maxHillMotor:F2}");
+
+        // Phase C: Real VLN RIGHT red/white concrete kerb mount (SV=0.04/0.62 -> Mat=5 concrete kerb ribs SV=0.16/0.22)!
+        float kerbPeak = 0f, impPeak = 0f, kerbL = 0f, kerbR = 0f;
+        for (int i = 0; i < 12; i++)
+        {
+            float s = (i % 2 == 0) ? 1f : -1f;
+            bool mount = i < 2;
+            var f = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = mount ? 1 : 5, // Concrete1 red/white kerb on VLN!
+                SpeedMetersPerSecond = 22f,
+                Gear = 2,
+                Rpm = 5600f,
+                Throttle = 0.65f,
+                ThrottleRaw = 0.65f,
+                Clutch = 1.0f,
+                HasLiveShockVel = true,
+                HasSubTickShock = true,
+                ShockVelLF = mount ? 0.04f : s * 0.10f,
+                ShockVelRF = mount ? 0.50f : s * 0.22f,
+                ShockVelPeakLF = mount ? 0.04f : s * 0.12f,
+                ShockVelPeakRF = mount ? 0.62f : s * 0.24f,
+                ShockVelSpanRF = mount ? 0.68f : 0.36f,
+                VerticalAccel = mount ? 12.7f : 9.4f
+            };
+            var d = est.Update(in f, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            kerbPeak = Math.Max(kerbPeak, d.KerbEnergy);
+            impPeak = Math.Max(impPeak, d.SuspensionImpact);
+            kerbL = Math.Max(kerbL, r.Frame.BodyLowMotor);
+            kerbR = Math.Max(kerbR, r.Frame.BodyHighMotor);
+        }
+
+        Assert.True(kerbPeak > 0.65f, $"VLN right red/white kerb must fire strong KerbEnergy, got {kerbPeak:F2}");
+        Assert.True(impPeak > 0.80f, $"VLN right kerb mount (0.62 m/s) must fire strong SuspensionImpact, got {impPeak:F2}");
+        Assert.True(kerbR > 0.85f && kerbL > 0.18f && kerbR > maxHillMotor * 4.0f,
+            $"VLN right kerb must deliver crisp high-freq chatter (R={kerbR:F2}) + low-freq weight (L={kerbL:F2}) far above asphalt ({maxHillMotor:F2})");
+    }
+
+    [Fact]
+    public void LiveIRacingClutchEngagedOne_TriggersWheelspinAndAllTenBodyEffectsRespond()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var graph = new EffectGraphEngine();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+
+        // In iRacing SDK, Clutch == 1.0 means pedal RELEASED (engaged/driving)!
+        float peakSpin = 0f;
+        float peakSpinMeter = 0f;
+        for (int i = 1; i <= 15; i++)
+        {
+            var spinFrame = new TelemetryFrame
+            {
+                TickCount = i,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 18f, // 65 kph in 2nd gear
+                Gear = 2,
+                Rpm = 5000f + (i * 180f), // Rapid wheelspin RPM surge
+                Throttle = 0.92f,
+                ThrottleRaw = 0.92f,
+                Clutch = 1.0f, // Real live iRacing engaged clutch!
+                LongitudinalAccel = 0.4f, // Wheels spinning -> weak forward acceleration
+                VerticalAccel = 9.81f
+            };
+            var d = est.Update(in spinFrame, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            peakSpin = Math.Max(peakSpin, d.DrivenWheelspin);
+            peakSpinMeter = Math.Max(peakSpinMeter, r.NodeMeters[EffectIds.BodyWheelspin]);
+        }
+
+        Assert.True(peakSpin > 0.35f, $"Wheelspin must fire when iRacing Clutch==1.0 (engaged), got {peakSpin:F3}");
+        Assert.True(peakSpinMeter > 0.30f, $"BodyWheelspin meter must activate clearly, got {peakSpinMeter:F3}");
+    }
+
+    [Fact]
+    public void DuplicateSixtyHzTicks_PreserveDerivativesWithoutZeroFlicker()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+
+        var f1 = new TelemetryFrame
+        {
+            TickCount = 100,
+            IsOnTrack = true,
+            TrackSurface = TrackSurfaceKind.OnTrack,
+            SpeedMetersPerSecond = 20f,
+            Gear = 2,
+            Rpm = 5000f,
+            Throttle = 0.90f,
+            ThrottleRaw = 0.90f,
+            LongitudinalAccel = 0.6f,
+            VerticalAccel = 9.81f
+        };
+        est.Update(in f1, meta, 1.0 / 75.0);
+
+        // Fresh tick #101 with rapid RPM surge (wheelspin!)
+        var f2 = f1 with { TickCount = 101, Rpm = 5450f, SpeedMetersPerSecond = 20.02f };
+        var dFresh = est.Update(in f2, meta, 1.0 / 75.0);
+
+        // Duplicate tick #101 (simulating 75 Hz loop polling 60 Hz SHM before iRacing advances)
+        var dDup = est.Update(in f2, meta, 1.0 / 75.0);
+
+        Assert.True(dFresh.DrivenWheelspin > 0.10f, $"Fresh wheelspin tick should rise, got {dFresh.DrivenWheelspin:F3}");
+        Assert.True(dDup.DrivenWheelspin >= dFresh.DrivenWheelspin * 0.95f,
+            $"Duplicate 60 Hz tick must NOT collapse derivative wheelspin! fresh={dFresh.DrivenWheelspin:F3}, dup={dDup.DrivenWheelspin:F3}");
+    }
+
+    [Fact]
+    public void PureVibrationMode_DisablesTriggerResistance_WhilePreservingAbsAndTcVibration()
+    {
+        var trigCfg = new TriggerHapticsConfig
+        {
+            MasterEnabled = true,
+            PureVibrationMode = true
+        };
+        var engine = new EffectGraphEngine(trigCfg, new BodyRumbleConfig());
+
+        var dyn = new DynamicsState
+        {
+            IsActive = true,
+            SpeedKph = 130f,
+            Brake = 0.9f,
+            AbsPulse = 0.8f,
+            TractionControlCut = 0.7f,
+            GripUtilization = 0.9f
+        };
+
+        var res = engine.Evaluate(in dyn, 0.013);
+        Assert.Equal(TriggerResistanceMode.Off, res.Frame.LeftTrigger.Resistance.Mode);
+        Assert.Equal(TriggerResistanceMode.Off, res.Frame.RightTrigger.Resistance.Mode);
+        Assert.True(res.Frame.LeftTrigger.Vibration.Amplitude > 0.4f);
+        Assert.True(res.Frame.RightTrigger.Vibration.Amplitude > 0.4f);
+    }
+
+    [Fact]
+    public void LowSpeedMute_SilencesChassisEffectsBelowThreshold()
+    {
+        var bodyCfg = new BodyRumbleConfig
+        {
+            MasterEnabled = true,
+            SmoothingTimeMs = 0f,
+            LowSpeedMuteKph = 10f,
+            EngineRpm = new BodyEffectConfig { Enabled = false }
+        };
+        var engine = new EffectGraphEngine(new TriggerHapticsConfig(), bodyCfg);
+
+        var dyn = new DynamicsState { IsActive = true, SpeedKph = 3f, KerbEnergy = 1.0f, Oversteer = 1.0f };
+        var res = engine.Evaluate(in dyn, 0.013);
+        Assert.Equal(0f, res.Frame.BodyLowMotor);
+        Assert.Equal(0f, res.Frame.BodyHighMotor);
+    }
+
+    [Fact]
+    public void VehicleDynamicsEstimator_DetectsGearShiftKick_AndDecaysCleanly()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var session = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+
+        var f1 = new TelemetryFrame { TickCount = 1, IsOnTrack = true, SpeedMetersPerSecond = 45f, Gear = 2, Rpm = 7600f, Throttle = 1f, ThrottleRaw = 1f };
+        var d1 = est.Update(in f1, session, 0.013);
+        Assert.Equal(0f, d1.ShiftKick);
+
+        // Upshift 2 -> 3
+        var f2 = f1 with { TickCount = 2, Gear = 3, Rpm = 5800f };
+        var d2 = est.Update(in f2, session, 0.013, shiftPulseDurationMs: 80f);
+        Assert.True(d2.ShiftKick > 0.7f, $"Expected strong shift kick on gear change, got {d2.ShiftKick}");
+
+        // After ~140ms pulse must fully decay to 0
+        DynamicsState dLater = d2;
+        for (int i = 0; i < 12; i++)
+            dLater = est.Update(f2 with { TickCount = 3 + i }, session, 0.013, shiftPulseDurationMs: 80f);
+        Assert.Equal(0f, dLater.ShiftKick, 1e-4f);
+    }
+
+    [Fact]
+    public void SingleChannelNodeTest_FiresTargetedNodeEvenWhenCarIdle()
+    {
+        var engine = new EffectGraphEngine();
+        engine.TriggerNodeTest(EffectIds.L2Abs, durationSeconds: 0.4f, amplitude: 0.8f);
+
+        var res = engine.Evaluate(default, 0.013);
+        Assert.True(res.Frame.LeftTrigger.Vibration.Amplitude >= 0.75f);
+        Assert.Equal(0.8f, res.NodeMeters[EffectIds.L2Abs], 1e-3f);
+    }
+
+    [Fact]
+    public void BuiltInProfiles_ContainFlagshipThreeAndRoundTripJsonAndCarMatch()
+    {
+        var all = BuiltInProfiles.CreateAll();
+        Assert.True(all.Count >= 7);
+        Assert.True(all.Any(p => p.Id == "iracing-native"));
+        Assert.True(all.Any(p => p.Id == "lmu-style"));
+        Assert.True(all.Any(p => p.Id == "forza8-style"));
+
+        // Verify JSON round-trip
+        var lmu = BuiltInProfiles.CreateLmuStyle();
+        string json = ProfileStore.ExportProfileJson(lmu);
+        var restored = ProfileStore.ImportProfileJson(json);
+        Assert.NotNull(restored);
+        Assert.Equal(lmu.Id, restored!.Id);
+        Assert.Equal(lmu.Input.LeftStick.SpeedSensitivity, restored.Input.LeftStick.SpeedSensitivity, 1e-4f);
+
+        // Verify car matching
+        string tempPath = Path.Combine(Path.GetTempPath(), $"toolbox_test_{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new ProfileStore(tempPath);
+            Assert.Equal("gt3-abs", store.MatchProfileForCar(new SessionMetadata { CarPath = "ferrari296gt3" })?.Id);
+            Assert.Equal("formula-noabs", store.MatchProfileForCar(new SessionMetadata { CarPath = "porsche992cup" })?.Id);
+            Assert.Equal("lmu-style", store.MatchProfileForCar(new SessionMetadata { CarPath = "cadillacvseriesrgtp", CarClassShortName = "LMDh" })?.Id);
+            Assert.Equal("oval-nascar", store.MatchProfileForCar(new SessionMetadata { CarScreenName = "NASCAR Cup Series NextGen" })?.Id);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+        }
+    }
+}

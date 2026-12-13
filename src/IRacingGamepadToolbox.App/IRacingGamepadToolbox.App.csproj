@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>IRacingGamepadToolbox.App</RootNamespace>
+    <AssemblyName>IRacingGamepadToolbox</AssemblyName>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\app.ico" LogicalName="IRacingGamepadToolbox.App.Assets.app.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\IRacingGamepadToolbox.Core\IRacingGamepadToolbox.Core.csproj" />
+    <ProjectReference Include="..\IRacingGamepadToolbox.Telemetry\IRacingGamepadToolbox.Telemetry.csproj" />
+    <ProjectReference Include="..\IRacingGamepadToolbox.Hardware\IRacingGamepadToolbox.Hardware.csproj" />
+    <ProjectReference Include="..\IRacingGamepadToolbox.Runtime\IRacingGamepadToolbox.Runtime.csproj" />
+  </ItemGroup>
+</Project>

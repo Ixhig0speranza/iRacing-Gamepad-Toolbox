@@ -1,0 +1,193 @@
+<UserControl x:Class="IRacingGamepadToolbox.App.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{StaticResource TextPrimaryBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+        <StackPanel Margin="0,0,0,18">
+            <!-- Row 1: iRacing Telemetry & Active Controller Cards -->
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- iRacing Telemetry Card -->
+                <Border Grid.Column="0" Style="{StaticResource StudioCard}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <TextBlock Text="iRacing 实时遥测" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                            <Border x:Name="TelemetryStatusPill" DockPanel.Dock="Right" CornerRadius="10" Padding="10,2" Background="#263144">
+                                <TextBlock x:Name="TelemetryStatusText" Text="等待 iRacing" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            </Border>
+                        </DockPanel>
+                        <TextBlock x:Name="CarTrackText" Text="尚未进入赛道，可在下方启动离线模拟赛道调参" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                        <Grid Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="车速" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                                <TextBlock x:Name="SpeedValueText" Text="0 km/h" FontSize="19" FontWeight="Bold" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="挡位" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                                <TextBlock x:Name="GearValueText" Text="N" FontSize="19" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="转速" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                                <TextBlock x:Name="RpmValueText" Text="0" FontSize="19" FontWeight="Bold" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="3">
+                                <TextBlock Text="循环频率" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                                <TextBlock x:Name="LoopHzText" Text="250 / 60 Hz" FontSize="13" FontWeight="SemiBold" Margin="0,5,0,0" Foreground="{StaticResource AccentGreenBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Controller & Channel Card -->
+                <Border Grid.Column="2" Style="{StaticResource StudioCard}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path x:Name="ControllerFamilyPath"
+                                      Data="{StaticResource DualSenseIconGeometry}"
+                                      Fill="{StaticResource AccentCyanBrush}"
+                                      Width="22" Height="22" Stretch="Uniform" Margin="0,0,8,0" />
+                                <TextBlock Text="手柄与力反馈通道" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock x:Name="BatteryText" DockPanel.Dock="Right" Text="电量: --" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <TextBlock x:Name="BackendNameText" Text="检测手柄中..." FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="CapabilityNoteText" Text="" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,8" />
+
+                        <WrapPanel Margin="0,0,0,10">
+                            <Border x:Name="CapBodyBadge" CornerRadius="6" Padding="8,3" Margin="0,0,6,4" Background="#1D2B24">
+                                <TextBlock x:Name="CapBodyText" Text="机身双马达" FontSize="11" />
+                            </Border>
+                            <Border x:Name="CapTrigVibBadge" CornerRadius="6" Padding="8,3" Margin="0,0,6,4" Background="#1D2B24">
+                                <TextBlock x:Name="CapTrigVibText" Text="扳机振动" FontSize="11" />
+                            </Border>
+                            <Border x:Name="CapDampBadge" CornerRadius="6" Padding="8,3" Margin="0,0,6,4" Background="#1D2B24">
+                                <TextBlock x:Name="CapDampText" Text="物理阻尼（仅DS5）" FontSize="11" />
+                            </Border>
+                            <Border x:Name="CapBgBadge" CornerRadius="6" Padding="8,3" Margin="0,0,6,4" Background="#1D2B24">
+                                <TextBlock x:Name="CapBgText" Text="后台无焦点" FontSize="11" />
+                            </Border>
+                        </WrapPanel>
+
+                        <DockPanel>
+                            <ComboBox x:Name="RouteComboBox" Width="210" SelectionChanged="RouteComboBox_SelectionChanged" />
+                            <Button Content="重新探测连接" Style="{StaticResource AccentButton}" Margin="8,0,0,0" Click="ReconnectButton_Click" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Row 2: ViGEmBus + HidHide & 6-Button Hardware Quick Self-Test -->
+            <Grid Margin="0,0,0,14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.05*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="1.35*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Virtual Controller & HidHide Card -->
+                <Border Grid.Column="0" Style="{StaticResource StudioCard}">
+                    <StackPanel>
+                        <TextBlock Text="虚拟手柄重映射与 HidHide 防双重输入" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,10" />
+                        <TextBlock x:Name="ViGEmStatusText" Text="ViGEmBus: 检测中..." FontSize="12.5" Margin="0,0,0,5" />
+                        <TextBlock x:Name="HidHideStatusText" Text="HidHide: 检测中..." FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,10" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <WrapPanel>
+                            <Button x:Name="AddWhitelistBtn" Content="一键加入 HidHide 白名单" Style="{StaticResource AccentButton}" Margin="0,0,8,6" Click="AddWhitelistBtn_Click" />
+                            <Button Content="刷新驱动状态" Style="{StaticResource SubtleButton}" Margin="0,0,0,6" Click="RefreshDriversBtn_Click" />
+                        </WrapPanel>
+                        <TextBlock x:Name="WhitelistResultText" FontSize="11.5" Foreground="{StaticResource AccentGreenBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- 6-Button One-Click Hardware Self-Test -->
+                <Border Grid.Column="2" Style="{StaticResource StudioCard}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <TextBlock Text="一键硬件通道自检" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                            <TextBlock DockPanel.Dock="Right" Text="支持 DS5 &amp; Xbox One 四马达验证" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <UniformGrid Columns="3" Rows="2">
+                            <Button Content="左握把低频震" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="TestLeftGrip_Click" />
+                            <Button Content="右握把高频震" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="TestRightGrip_Click" />
+                            <Button x:Name="TestL2DampBtn" Content="L2 刹车阻尼（仅DS5）" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="TestL2Damp_Click" />
+                            <Button Content="L2/LT 扳机振动" Style="{StaticResource AccentButton}" Margin="0,0,8,0" Click="TestL2Vib_Click" />
+                            <Button Content="R2/RT 扳机振动" Style="{StaticResource AccentButton}" Margin="0,0,8,0" Click="TestR2Vib_Click" />
+                            <Button x:Name="TestR2DampBtn" Content="R2 油门阻尼（仅DS5）" Style="{StaticResource SubtleButton}" Click="TestR2Damp_Click" />
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Row 3: Built-in Offline Track Simulator + Live 4-Channel Output Meters -->
+            <Border Style="{StaticResource StudioCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="内置离线模拟赛道测试器" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
+                        <Button DockPanel.Dock="Right" Content="⏹ 停止模拟" Style="{StaticResource SubtleButton}" Click="SimStop_Click" />
+                    </DockPanel>
+                    <WrapPanel Margin="0,0,0,14">
+                        <Button Content="⚡ 直道拉红线升挡" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Tag="StraightUpshift" Click="SimScenario_Click" />
+                        <Button Content="🛑 重刹 ABS 弹脚" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Tag="HeavyAbsBraking" Click="SimScenario_Click" />
+                        <Button Content="🔒 无 ABS 左侧抱死" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Tag="NonAbsLockupLeft" Click="SimScenario_Click" />
+                        <Button Content="🏁 左/右路肩交替" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Tag="KerbLeftRightSweep" Click="SimScenario_Click" />
+                        <Button Content="🔥 出弯空转甩尾 + TC" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Tag="CornerExitPowerOversteer" Click="SimScenario_Click" />
+                        <Button Content="🔄 全赛道综合循环" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Tag="FullLapShowcase" Click="SimScenario_Click" />
+                    </WrapPanel>
+
+                    <!-- Live 4-Channel Real-Time Output Meters -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="左握把" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="MeterLeftGripVal" DockPanel.Dock="Right" Text="0%" FontSize="11.5" FontWeight="SemiBold" />
+                            </DockPanel>
+                            <ProgressBar x:Name="MeterLeftGripBar" Height="10" Maximum="100" Foreground="{StaticResource AccentCyanBrush}" Background="#0D1017" BorderThickness="0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="右握把" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="MeterRightGripVal" DockPanel.Dock="Right" Text="0%" FontSize="11.5" FontWeight="SemiBold" />
+                            </DockPanel>
+                            <ProgressBar x:Name="MeterRightGripBar" Height="10" Maximum="100" Foreground="{StaticResource AccentGreenBrush}" Background="#0D1017" BorderThickness="0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="L2 / LT 刹车扳机" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="MeterL2Val" DockPanel.Dock="Right" Text="释放" FontSize="11.5" FontWeight="SemiBold" />
+                            </DockPanel>
+                            <ProgressBar x:Name="MeterL2Bar" Height="10" Maximum="100" Foreground="{StaticResource AccentRedBrush}" Background="#0D1017" BorderThickness="0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="6">
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="R2 / RT 油门扳机" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="MeterR2Val" DockPanel.Dock="Right" Text="释放" FontSize="11.5" FontWeight="SemiBold" />
+                            </DockPanel>
+                            <ProgressBar x:Name="MeterR2Bar" Height="10" Maximum="100" Foreground="{StaticResource AccentAmberBrush}" Background="#0D1017" BorderThickness="0" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
