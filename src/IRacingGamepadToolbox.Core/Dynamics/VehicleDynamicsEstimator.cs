@@ -245,13 +245,16 @@ public sealed class VehicleDynamicsEstimator
                 _muReference = Ema(_muReference, targetMu, dt, 1.8f);
         }
 
-        // 3. Normalized RPM & redline cue
+        // 3. Normalized RPM & redline cue (suppressed while Pit Speed Limiter is active so pit rev-hold never buzzes RT)
+        bool pitLimiterActive = frame.PitSpeedLimiterActive || (frame.EngineWarnings & 0x10) != 0;
         float idleRpm = Math.Max(500f, session.IdleRpm);
         float redlineRpm = Math.Max(idleRpm + 1000f, session.RedlineRpm);
         float normRpm = Clamp01((frame.Rpm - idleRpm) / (redlineRpm - idleRpm));
-        float redlineCue = frame.ShiftIndicatorPct > 0.01f
-            ? Clamp01(frame.ShiftIndicatorPct)
-            : Clamp01((frame.Rpm - session.ShiftLightFirstRpm) / Math.Max(200f, session.ShiftLightBlinkRpm - session.ShiftLightFirstRpm));
+        float redlineCue = pitLimiterActive
+            ? 0f
+            : frame.ShiftIndicatorPct > 0.01f
+                ? Clamp01(frame.ShiftIndicatorPct)
+                : Clamp01((frame.Rpm - session.ShiftLightFirstRpm) / Math.Max(200f, session.ShiftLightBlinkRpm - session.ShiftLightFirstRpm));
 
         // 4. Reconstruct 4-wheel vertical loads, forces, friction-circle utilization & slip
         //    Corner order: 0=LF, 1=RF, 2=LR, 3=RR
@@ -775,36 +778,50 @@ public sealed class VehicleDynamicsEstimator
         // 10. Traction: TC cut, driven wheelspin, power oversteer
         //     CRITICAL iRacing SDK convention: Clutch == 1.0 means RELEASED (engaged/driving), 0.0 means PRESSED!
         //     Also support default(TelemetryFrame) in synthetic tests where Clutch == 0f without explicit pedal press.
+        //     When Pit Speed Limiter is active (EngineWarnings bit 0x10), iRacing intentionally cuts Throttle below
+        //     ThrottleRaw and caps acceleration at 0 m/s^2 — suppress false TC & wheelspin RT rumble!
         bool clutchEngaged = frame.Clutch >= 0.45f || frame.Clutch == 0f;
 
-        float tcDiff = Math.Max(0f, frame.ThrottleRaw - frame.Throttle);
-        float rawTc = tcDiff > 0.03f ? Clamp01(0.15f + (tcDiff * 2.4f)) : 0f;
-        _tcHoldEnv = Math.Max(rawTc, _tcHoldEnv * holdDecay);
-        float tcCut = _tcHoldEnv > 0.05f ? _tcHoldEnv : 0f;
-
-        float spinTarget = Math.Max(Math.Max(wheelSpin[0], wheelSpin[1]), Math.Max(wheelSpin[2], wheelSpin[3]));
-        if (tcDiff > 0.03f)
-            spinTarget = Math.Max(spinTarget, Clamp01(0.15f + (tcDiff * 1.8f)));
-        if (frame.Throttle > 0.72f && frame.LongitudinalAccel < 1.1f && speedKph > 14f && speedKph < 120f && frame.Gear is >= 1 and <= 3 && clutchEngaged)
+        float tcCut;
+        float drivenWheelspin;
+        if (pitLimiterActive)
         {
-            float accelGap = Clamp01((1.1f - Math.Max(0f, frame.LongitudinalAccel)) / 3.5f);
-            spinTarget = Math.Max(spinTarget, accelGap * 0.90f);
+            _tcHoldEnv = 0f;
+            _spinSignal = 0f;
+            tcCut = 0f;
+            drivenWheelspin = 0f;
         }
-        float normRpmSurge = Clamp01((_cachedRpmRate / Math.Max(1200f, redlineRpm)) * 2.4f);
-        float expectedAccelRatio = Clamp01(_cachedSpeedAccel / 8.5f);
-        if (frame.Throttle > 0.35f && frame.Gear > 0 && speedKph > 12f && clutchEngaged)
-            spinTarget = Math.Max(spinTarget, Clamp01((normRpmSurge - (expectedAccelRatio * 0.65f)) * 1.75f));
-
-        // Live iRacing corner-exit / hard-acceleration rear-axle traction saturation (works even when WheelSpeed_LR/RR is absent)
-        if (frame.Throttle > 0.42f && frame.Gear > 0 && speedKph > 15f && clutchEngaged)
+        else
         {
-            float rearMaxUtil = Math.Max(util[2], util[3]);
-            float rearTractionSat = SmoothStep(0.84f, 1.08f, rearMaxUtil) * SmoothStep(0.42f, 0.95f, frame.Throttle);
-            spinTarget = Math.Max(spinTarget, Math.Max(rearTractionSat * 0.78f, rearSlideTire * frame.Throttle * 0.90f));
-        }
+            float tcDiff = Math.Max(0f, frame.ThrottleRaw - frame.Throttle);
+            float rawTc = tcDiff > 0.03f ? Clamp01(0.15f + (tcDiff * 2.4f)) : 0f;
+            _tcHoldEnv = Math.Max(rawTc, _tcHoldEnv * holdDecay);
+            tcCut = _tcHoldEnv > 0.05f ? _tcHoldEnv : 0f;
 
-        _spinSignal = Ema(_spinSignal, Clamp01(spinTarget), dt, 0.060f);
-        float drivenWheelspin = _spinSignal > 0.04f ? _spinSignal : 0f;
+            float spinTarget = Math.Max(Math.Max(wheelSpin[0], wheelSpin[1]), Math.Max(wheelSpin[2], wheelSpin[3]));
+            if (tcDiff > 0.03f)
+                spinTarget = Math.Max(spinTarget, Clamp01(0.15f + (tcDiff * 1.8f)));
+            if (frame.Throttle > 0.72f && frame.LongitudinalAccel < 1.1f && speedKph > 14f && speedKph < 120f && frame.Gear is >= 1 and <= 3 && clutchEngaged)
+            {
+                float accelGap = Clamp01((1.1f - Math.Max(0f, frame.LongitudinalAccel)) / 3.5f);
+                spinTarget = Math.Max(spinTarget, accelGap * 0.90f);
+            }
+            float normRpmSurge = Clamp01((_cachedRpmRate / Math.Max(1200f, redlineRpm)) * 2.4f);
+            float expectedAccelRatio = Clamp01(_cachedSpeedAccel / 8.5f);
+            if (frame.Throttle > 0.35f && frame.Gear > 0 && speedKph > 12f && clutchEngaged)
+                spinTarget = Math.Max(spinTarget, Clamp01((normRpmSurge - (expectedAccelRatio * 0.65f)) * 1.75f));
+
+            // Live iRacing corner-exit / hard-acceleration rear-axle traction saturation (works even when WheelSpeed_LR/RR is absent)
+            if (frame.Throttle > 0.42f && frame.Gear > 0 && speedKph > 15f && clutchEngaged)
+            {
+                float rearMaxUtil = Math.Max(util[2], util[3]);
+                float rearTractionSat = SmoothStep(0.84f, 1.08f, rearMaxUtil) * SmoothStep(0.42f, 0.95f, frame.Throttle);
+                spinTarget = Math.Max(spinTarget, Math.Max(rearTractionSat * 0.78f, rearSlideTire * frame.Throttle * 0.90f));
+            }
+
+            _spinSignal = Ema(_spinSignal, Clamp01(spinTarget), dt, 0.060f);
+            drivenWheelspin = _spinSignal > 0.04f ? _spinSignal : 0f;
+        }
         float powerOversteer = Clamp01(oversteer * Clamp01((frame.Throttle - 0.12f) / 0.88f) * 1.30f);
 
         // 11. Gear shift mechanical kick decay (flat-top spin-up plateau for first 50%, then crisp decay)

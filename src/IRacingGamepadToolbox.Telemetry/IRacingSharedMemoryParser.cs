@@ -255,6 +255,8 @@ public static class IRacingSharedMemoryParser
             WheelSpeedRR = ReadFloat(row, vars, "WheelSpeed_RR"),
             TrackSurfaceMaterial = ReadInt(row, vars, "PlayerTrackSurfaceMaterial"),
             OnPitRoad = ReadBool(row, vars, "OnPitRoad"),
+            EngineWarnings = ReadInt(row, vars, "EngineWarnings"),
+            PitSpeedLimiterActive = (ReadInt(row, vars, "EngineWarnings") & 0x10) != 0,
             SteeringWheelPctTorque = ReadFloat(row, vars, "SteeringWheelPctTorque")
         };
     }

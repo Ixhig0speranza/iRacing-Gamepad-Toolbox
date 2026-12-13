@@ -25,7 +25,7 @@
 # 编译整个解决方案
 dotnet build IRacingGamepadToolbox.sln -c Release
 
-# 运行核心单元测试（42 项）
+# 运行核心单元测试（43 项）
 dotnet run --project tests/IRacingGamepadToolbox.Core.Tests -c Release
 ```
 

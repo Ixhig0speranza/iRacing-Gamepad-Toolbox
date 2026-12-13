@@ -122,6 +122,8 @@ public readonly record struct TelemetryFrame
     // Tire surface material flags & pit/torque state
     public int TrackSurfaceMaterial { get; init; }
     public bool OnPitRoad { get; init; }
+    public int EngineWarnings { get; init; }
+    public bool PitSpeedLimiterActive { get; init; }
     public float SteeringWheelPctTorque { get; init; }
 
     public float SpeedKph => SpeedMetersPerSecond * 3.6f;

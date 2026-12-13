@@ -763,6 +763,69 @@ public sealed class DynamicsAndEffectGraphTests
     }
 
     [Fact]
+    public void PitSpeedLimiterActive_SuppressesFalseTcWheelspinAndRedlineOnRightTrigger()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var graph = new EffectGraphEngine();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", RedlineRpm = 8000f };
+
+        // Holding full throttle in pit lane with Pit Speed Limiter active (EngineWarnings bit 0x10):
+        // iRacing cuts Throttle below ThrottleRaw and holds constant speed (LongAccel = 0).
+        // Right trigger MUST stay completely silent (zero false TC, wheelspin, or redline buzz)!
+        for (int i = 1; i <= 15; i++)
+        {
+            var pitFrame = new TelemetryFrame
+            {
+                TickCount = i,
+                IsOnTrack = true,
+                OnPitRoad = true,
+                TrackSurface = TrackSurfaceKind.ApproachingPits,
+                EngineWarnings = 0x10, // irsdk_pitSpeedLimiter
+                PitSpeedLimiterActive = true,
+                SpeedMetersPerSecond = 16.7f, // 60 kph pit speed limit
+                Gear = 1,
+                Rpm = 6200f,
+                ShiftIndicatorPct = 0.95f,
+                Throttle = 0.32f,
+                ThrottleRaw = 1.00f,
+                Clutch = 1.0f,
+                LongitudinalAccel = 0.0f,
+                VerticalAccel = 9.81f
+            };
+            var d = est.Update(in pitFrame, meta, 1.0 / 60.0);
+            var r = graph.Evaluate(in d, 1.0 / 60.0);
+            Assert.Equal(0f, d.TractionControlCut, 1e-4f);
+            Assert.Equal(0f, d.DrivenWheelspin, 1e-4f);
+            Assert.Equal(0f, d.RedlineCue, 1e-4f);
+            Assert.Equal(0f, r.Frame.RightTrigger.Vibration.Amplitude, 1e-4f);
+            Assert.Equal(0f, r.Frame.RightTriggerImpulse, 1e-4f);
+        }
+
+        // Exiting pit lane (EngineWarnings = 0): real TC cut immediately fires RT again!
+        var trackTcFrame = new TelemetryFrame
+        {
+            TickCount = 16,
+            IsOnTrack = true,
+            OnPitRoad = false,
+            TrackSurface = TrackSurfaceKind.OnTrack,
+            EngineWarnings = 0,
+            PitSpeedLimiterActive = false,
+            SpeedMetersPerSecond = 28f,
+            Gear = 2,
+            Rpm = 6400f,
+            Throttle = 0.45f,
+            ThrottleRaw = 1.00f,
+            Clutch = 1.0f,
+            LongitudinalAccel = 2.0f,
+            VerticalAccel = 9.81f
+        };
+        var dTrack = est.Update(in trackTcFrame, meta, 1.0 / 60.0);
+        var rTrack = graph.Evaluate(in dTrack, 1.0 / 60.0);
+        Assert.True(dTrack.TractionControlCut > 0.7f, "Real TC cut must immediately resume once pit limiter turns off.");
+        Assert.True(rTrack.Frame.RightTriggerImpulse > 0.7f, "Xbox RT trigger must fire once pit limiter is off.");
+    }
+
+    [Fact]
     public void DuplicateSixtyHzTicks_PreserveDerivativesWithoutZeroFlicker()
     {
         var est = new VehicleDynamicsEstimator();
