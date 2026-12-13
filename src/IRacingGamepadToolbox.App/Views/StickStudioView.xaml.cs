@@ -131,7 +131,7 @@ public partial class StickStudioView : UserControl
 
     private void ApplyRemapperLockState(bool enabled, RuntimeSnapshot snap)
     {
-        string key = $"{enabled}|{snap.ViGEmAvailable}|{snap.RemapperActive}|{snap.VirtualXInputSlot}|{snap.HidHideDetected}|{snap.HidHideSelfWhitelisted}|{snap.RemapperStatusMessage}";
+        string key = $"{enabled}|{snap.ViGEmAvailable}|{snap.RemapperActive}|{snap.VirtualXInputSlot}|{snap.HidHideDetected}|{snap.HidHideSelfWhitelisted}|{snap.HidHidePhysicalCloaked}|{snap.HidHideCloakedCount}|{snap.RemapperStatusMessage}";
         if (string.Equals(key, _lastBannerKey, StringComparison.Ordinal))
             return;
         _lastBannerKey = key;
@@ -176,14 +176,23 @@ public partial class StickStudioView : UserControl
         }
 
         string slotTag = snap.VirtualXInputSlot >= 0 ? $"XInput #{snap.VirtualXInputSlot}" : "ViGEmBus";
-        if (snap.HidHideDetected && snap.HidHideSelfWhitelisted)
+        if (snap.HidHidePhysicalCloaked)
         {
             SetBanner(
                 bg: Color.FromRgb(11, 31, 22),
                 border: Color.FromRgb(29, 98, 67),
                 titleColor: Color.FromRgb(52, 211, 153),
-                title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · HidHide 白名单已就绪",
-                detail: "当前死区模式、曲线与高速衰减已实时输出至虚拟 Xbox 360 手柄，物理手柄已被隔离，游戏将稳定读取调校后的输入。");
+                title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · 已自动隐藏物理手柄",
+                detail: $"已通过 HidHide 自动对游戏隐藏 {snap.HidHideCloakedCount} 个物理手柄接口，死区、曲线与最大转向上限已实时生效；关闭重映射或退出程序会自动恢复物理手柄可见。若 iRacing 先于本工具启动，请重启 iRacing 并在游戏内点一次 Configure Controls 绑定虚拟 Xbox 360。");
+        }
+        else if (snap.HidHideDetected && !snap.HidHideSelfWhitelisted)
+        {
+            SetBanner(
+                bg: Color.FromRgb(31, 23, 8),
+                border: Color.FromRgb(107, 76, 18),
+                titleColor: Color.FromRgb(251, 191, 36),
+                title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · 需加入 HidHide 白名单",
+                detail: "检测到已安装 HidHide，但本程序尚未加入白名单。请回到「总览与设备通道」点击「一键加入 HidHide 白名单」，确保工具箱可读取并自动隔离物理手柄。");
         }
         else if (snap.HidHideDetected)
         {
@@ -191,8 +200,8 @@ public partial class StickStudioView : UserControl
                 bg: Color.FromRgb(31, 23, 8),
                 border: Color.FromRgb(107, 76, 18),
                 titleColor: Color.FromRgb(251, 191, 36),
-                title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · 需加入 HidHide 白名单",
-                detail: "检测到已安装 HidHide，但本程序尚未加入白名单。请回到「总览与设备通道」点击「一键加入 HidHide 白名单」，确保工具箱可读取物理手柄。");
+                title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · 等待检测物理手柄以自动隐藏",
+                detail: "HidHide 已就绪，插入或唤醒物理手柄后将自动对游戏隐藏物理手柄，防止 iRacing 直读原始手柄数据。");
         }
         else
         {
@@ -201,7 +210,7 @@ public partial class StickStudioView : UserControl
                 border: Color.FromRgb(107, 76, 18),
                 titleColor: Color.FromRgb(251, 191, 36),
                 title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · 未安装 HidHide",
-                detail: "虚拟手柄已实时输出调校后的轴向死区与曲线，但电脑同时存在物理手柄和虚拟手柄。建议安装 HidHide 隐藏物理手柄，或在 iRacing 中重新校准并仅绑定虚拟 Xbox 360，否则游戏仍会读取未修改的物理手柄。");
+                detail: "虚拟手柄已实时输出调校后的轴向死区、曲线与上限，但电脑同时存在物理手柄和虚拟手柄。建议安装 HidHide 自动隐藏物理手柄，否则 iRacing 极易继续直读原始物理手柄导致设置不生效。");
         }
     }
 

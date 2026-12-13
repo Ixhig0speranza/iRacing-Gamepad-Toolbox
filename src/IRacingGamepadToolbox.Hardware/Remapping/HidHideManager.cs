@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 using IRacingGamepadToolbox.Hardware.Native;
+using IRacingGamepadToolbox.Hardware.XboxOne;
 
 namespace IRacingGamepadToolbox.Hardware.Remapping;
 
@@ -14,8 +15,19 @@ public sealed record HidHideStatus(
     string Summary);
 
 /// <summary>
+/// Tracks device instances temporarily hidden by this app session so they are ALWAYS cleanly
+/// restored when virtual remapping is turned off or the application exits.
+/// </summary>
+public sealed class HidHideAutoCloakState
+{
+    public bool WasPreviouslyActive { get; init; }
+    public HashSet<string> AddedInstances { get; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>
 /// Clean-room native Win32 DeviceIoControl client for the MIT-licensed HidHide filter driver (\\.\HidHide).
-/// Detects whether HidHide is installed/active and can check or add IRacingGamepadToolbox.exe to the whitelist.
+/// Supports automatic physical-controller cloaking when virtual remapping is active (so games like iRacing
+/// can ONLY see our ViGEmBus virtual Xbox 360 controller) and guaranteed automatic restore on exit/disable.
 /// </summary>
 public static class HidHideManager
 {
@@ -23,7 +35,14 @@ public static class HidHideManager
     private const uint IoctlGetWhitelist = 0x80016000;
     private const uint IoctlSetWhitelist = 0x80016004;
     private const uint IoctlGetBlacklist = 0x80016008;
+    private const uint IoctlSetBlacklist = 0x8001600C;
     private const uint IoctlGetActive = 0x80016010;
+    private const uint IoctlSetActive = 0x80016014;
+    private const uint IoctlGetWhitelistInverse = 0x80016018;
+    private const uint IoctlSetWhitelistInverse = 0x8001601C;
+
+    private static readonly Guid XboxGipInterfaceGuid = new("020BC73C-0DCA-4EE3-96D5-AB006ADA5938");
+    private const ushort VirtualXbox360ProductId = 0x028E;
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint QueryDosDeviceW(string lpDeviceName, char[] lpTargetPath, uint ucchMax);
@@ -51,12 +70,214 @@ public static class HidHideManager
             whitelist.Any(p => string.Equals(p, selfNtPath, StringComparison.OrdinalIgnoreCase));
 
         string summary = !active
-            ? "HidHide 已安装（当前未开启隐藏规则）"
+            ? "HidHide 已安装 · 当前未开启隐藏规则，开启虚拟重映射时会自动隐藏物理手柄"
             : selfWhitelisted
-                ? $"HidHide 运行中（已隐藏 {blacklist.Length} 个设备，本程序已在白名单 ✅）"
-                : $"HidHide 运行中（已隐藏 {blacklist.Length} 个设备，本程序尚未加入白名单 ⚠️）";
+                ? $"HidHide 运行中 · 已隐藏 {blacklist.Length} 个物理设备接口，本程序已在白名单"
+                : $"HidHide 运行中 · 已隐藏 {blacklist.Length} 个设备，但本程序尚未加入白名单";
 
         return new HidHideStatus(true, active, selfWhitelisted, whitelist, blacklist, summary);
+    }
+
+    /// <summary>
+    /// Converts a Win32 SetupDi symbolic device path (e.g. \\?\hid#vid_045e&amp;pid_02ff&amp;ig_00#7&amp;...#{guid})
+    /// into the canonical PnP Device Instance ID expected by HidHide (HID\VID_045E&amp;PID_02FF&amp;IG_00\7&amp;...).
+    /// </summary>
+    public static string DevicePathToInstanceId(string devicePath)
+    {
+        if (string.IsNullOrWhiteSpace(devicePath))
+            return string.Empty;
+
+        string s = devicePath.Trim();
+        if (s.StartsWith(@"\\?\", StringComparison.Ordinal))
+            s = s[4..];
+        int guidIdx = s.IndexOf("#{", StringComparison.Ordinal);
+        if (guidIdx > 0)
+            s = s[..guidIdx];
+
+        return s.Replace('#', '\\').ToUpperInvariant();
+    }
+
+    /// <summary>
+    /// Discovers currently connected physical controller PnP Device Instance IDs (Xbox One/GIP 02FF + parent USB GIP,
+    /// Xbox Bluetooth HID, DualSense/Edge HID) while strictly excluding ViGEmBus virtual Xbox 360 (PID 0x028E).
+    /// </summary>
+    public static List<string> DiscoverPhysicalControllerInstanceIds()
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var dev in Win32Hid.EnumerateHidDevices())
+        {
+            // NEVER hide our own ViGEmBus virtual Xbox 360 controller!
+            if (dev.VendorId == HardwareModuleInfo.MicrosoftVendorId && dev.ProductId == VirtualXbox360ProductId)
+                continue;
+
+            bool isPhysicalDualSense = dev.VendorId == HardwareModuleInfo.SonyVendorId
+                && dev.ProductId is HardwareModuleInfo.DualSenseProductId or HardwareModuleInfo.DualSenseEdgeProductId;
+
+            bool isXboxGipChildHid = dev.VendorId == HardwareModuleInfo.MicrosoftVendorId
+                && dev.ProductId == XboxOneProtocol.MicrosoftXboxGipHidProductId;
+
+            bool isXboxNativeHid = dev.VendorId == HardwareModuleInfo.MicrosoftVendorId
+                && XboxOneProtocol.KnownProductIds.Contains(dev.ProductId);
+
+            bool isThirdPartyXboxGamepad = dev.UsagePage == XboxOneProtocol.HidUsagePageGenericDesktop
+                && dev.Usage is XboxOneProtocol.HidUsageGamepad or XboxOneProtocol.HidUsageJoystick
+                && XboxOneProtocol.KnownThirdPartyXboxVendorIds.Contains(dev.VendorId);
+
+            if (isPhysicalDualSense || isXboxGipChildHid || isXboxNativeHid || isThirdPartyXboxGamepad)
+            {
+                string id = DevicePathToInstanceId(dev.DevicePath);
+                if (!string.IsNullOrWhiteSpace(id))
+                    ids.Add(id);
+            }
+        }
+
+        // Also include parent USB XboxGIP device instances (dc1-controller / xboxgip) so games & XInput cannot
+        // bypass the HID child cloak through the Xbox Peripherals class!
+        foreach (string gipPath in Win32Hid.EnumerateDeviceInterfacePaths(XboxGipInterfaceGuid))
+        {
+            string id = DevicePathToInstanceId(gipPath);
+            if (!string.IsNullOrWhiteSpace(id) &&
+                !id.Contains("PID_028E", StringComparison.OrdinalIgnoreCase))
+            {
+                ids.Add(id);
+            }
+        }
+
+        return ids.ToList();
+    }
+
+    /// <summary>
+    /// Ensures this executable is whitelisted in HidHide (with non-inverse whitelist mode), adds all currently
+    /// connected physical controller instances to HidHide's blacklist, and activates global device hiding.
+    /// Safe to call repeatedly (e.g. on controller hotplug).
+    /// </summary>
+    public static bool TryEnsureAutoCloak(ref HidHideAutoCloakState? state, out int cloakedCount, out string message)
+    {
+        cloakedCount = 0;
+        string selfNtPath = GetCurrentProcessNtPath();
+        if (string.IsNullOrEmpty(selfNtPath))
+        {
+            message = "无法解析当前程序的 NT 路径，跳过自动隐藏";
+            return false;
+        }
+
+        using var handle = Win32Hid.OpenDevice(ControlDevicePath, read: true, write: true);
+        if (handle.IsInvalid)
+        {
+            message = "未检测到 HidHide 或无访问权限，无法自动隐藏物理手柄";
+            return false;
+        }
+
+        // Step 1: ALWAYS add self to whitelist & ensure standard (non-inverse) whitelist mode FIRST!
+        // Never hide any device unless self-whitelisting succeeds, so we never blind ourselves.
+        var whitelist = ReadMultiSzIoctl(handle, IoctlGetWhitelist).ToList();
+        if (!whitelist.Any(p => string.Equals(p, selfNtPath, StringComparison.OrdinalIgnoreCase)))
+        {
+            whitelist.Add(selfNtPath);
+            if (!WriteMultiSzIoctl(handle, IoctlSetWhitelist, whitelist))
+            {
+                message = $"写入 HidHide 白名单失败 (Win32={Marshal.GetLastWin32Error()})";
+                return false;
+            }
+        }
+
+        bool isInverse = ReadBoolIoctl(handle, IoctlGetWhitelistInverse);
+        if (isInverse)
+            WriteBoolIoctl(handle, IoctlSetWhitelistInverse, false);
+
+        // Step 2: Discover physical controller instances (strictly excluding virtual X360 PID 0x028E)
+        var physicalIds = DiscoverPhysicalControllerInstanceIds();
+        if (physicalIds.Count == 0)
+        {
+            message = "当前未发现可隐藏的物理手柄接口";
+            return false;
+        }
+
+        bool wasActive = ReadBoolIoctl(handle, IoctlGetActive);
+        state ??= new HidHideAutoCloakState { WasPreviouslyActive = wasActive };
+
+        var blacklist = ReadMultiSzIoctl(handle, IoctlGetBlacklist).ToList();
+        bool blacklistChanged = false;
+        foreach (string id in physicalIds)
+        {
+            if (!blacklist.Any(existing => string.Equals(existing, id, StringComparison.OrdinalIgnoreCase)))
+            {
+                blacklist.Add(id);
+                state.AddedInstances.Add(id);
+                blacklistChanged = true;
+            }
+        }
+
+        if (blacklistChanged && !WriteMultiSzIoctl(handle, IoctlSetBlacklist, blacklist))
+        {
+            message = $"写入 HidHide 物理手柄隐藏列表失败 (Win32={Marshal.GetLastWin32Error()})";
+            return false;
+        }
+
+        if (!wasActive && !WriteBoolIoctl(handle, IoctlSetActive, true))
+        {
+            message = $"启用 HidHide 隐藏开关失败 (Win32={Marshal.GetLastWin32Error()})";
+            return false;
+        }
+
+        cloakedCount = physicalIds.Count;
+        message = $"已通过 HidHide 自动隐藏 {cloakedCount} 个物理手柄接口，游戏仅可见虚拟 Xbox 360";
+        return true;
+    }
+
+    /// <summary>
+    /// Cleanly removes all device instances temporarily hidden during this session and restores HidHide's
+    /// previous active state so physical controllers are immediately visible again in Windows &amp; other games.
+    /// </summary>
+    public static bool TryRestoreAutoCloak(ref HidHideAutoCloakState? state, out string message)
+    {
+        var current = state;
+        state = null;
+        if (current is null)
+        {
+            message = string.Empty;
+            return true;
+        }
+
+        using var handle = Win32Hid.OpenDevice(ControlDevicePath, read: true, write: true);
+        if (handle.IsInvalid)
+        {
+            message = "无法打开 HidHide 控制设备以恢复状态";
+            return false;
+        }
+
+        var blacklist = ReadMultiSzIoctl(handle, IoctlGetBlacklist).ToList();
+        int removed = blacklist.RemoveAll(id => current.AddedInstances.Contains(id));
+        if (removed > 0)
+            WriteMultiSzIoctl(handle, IoctlSetBlacklist, blacklist);
+
+        if (!current.WasPreviouslyActive && blacklist.Count == 0)
+            WriteBoolIoctl(handle, IoctlSetActive, false);
+
+        message = $"已自动解除 HidHide 物理手柄隐藏（恢复 {removed} 个接口）";
+        return true;
+    }
+
+    /// <summary>
+    /// Emergency one-click manual unhide for users whose controller was left hidden in HidHide.
+    /// Clears blacklisted physical controller entries and turns off HidHide global hiding.
+    /// </summary>
+    public static bool TryForceUnhideAll(out string message)
+    {
+        using var handle = Win32Hid.OpenDevice(ControlDevicePath, read: true, write: true);
+        if (handle.IsInvalid)
+        {
+            message = "未检测到 HidHide 驱动或无法打开控制设备。";
+            return false;
+        }
+
+        bool okList = WriteMultiSzIoctl(handle, IoctlSetBlacklist, []);
+        bool okActive = WriteBoolIoctl(handle, IoctlSetActive, false);
+        message = okList && okActive
+            ? "已清空 HidHide 隐藏列表并关闭隐藏开关，物理手柄已恢复全局可见。"
+            : $"恢复 HidHide 失败 (Win32={Marshal.GetLastWin32Error()})";
+        return okList && okActive;
     }
 
     public static bool TryAddSelfToWhitelist(out string message)
@@ -83,21 +304,11 @@ public static class HidHideManager
         }
 
         list.Add(selfNtPath);
-        byte[] encoded = EncodeMultiSz(list);
-        IntPtr buf = Marshal.AllocHGlobal(encoded.Length);
-        try
-        {
-            Marshal.Copy(encoded, 0, buf, encoded.Length);
-            bool ok = Win32Hid.SendDeviceIoControl(handle, IoctlSetWhitelist, buf, (uint)encoded.Length, IntPtr.Zero, 0, out _);
-            message = ok
-                ? "已成功将 iRacing 手柄工具箱 加入 HidHide 白名单 ✅"
-                : $"写入 HidHide 白名单失败 (Win32={Marshal.GetLastWin32Error()})";
-            return ok;
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(buf);
-        }
+        bool ok = WriteMultiSzIoctl(handle, IoctlSetWhitelist, list);
+        message = ok
+            ? "已成功将 iRacing 手柄工具箱 加入 HidHide 白名单。"
+            : $"写入 HidHide 白名单失败 (Win32={Marshal.GetLastWin32Error()})";
+        return ok;
     }
 
     public static string GetCurrentProcessNtPath()
@@ -132,6 +343,20 @@ public static class HidHideManager
         }
     }
 
+    private static bool WriteBoolIoctl(SafeFileHandle handle, uint code, bool value)
+    {
+        IntPtr buf = Marshal.AllocHGlobal(1);
+        try
+        {
+            Marshal.WriteByte(buf, value ? (byte)1 : (byte)0);
+            return Win32Hid.SendDeviceIoControl(handle, code, buf, 1, IntPtr.Zero, 0, out _);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buf);
+        }
+    }
+
     private static string[] ReadMultiSzIoctl(SafeFileHandle handle, uint code)
     {
         Win32Hid.SendDeviceIoControl(handle, code, IntPtr.Zero, 0, IntPtr.Zero, 0, out uint needed);
@@ -148,6 +373,21 @@ public static class HidHideManager
             Marshal.Copy(buf, raw, 0, (int)actual);
             string all = Encoding.Unicode.GetString(raw);
             return all.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buf);
+        }
+    }
+
+    private static bool WriteMultiSzIoctl(SafeFileHandle handle, uint code, IEnumerable<string> items)
+    {
+        byte[] encoded = EncodeMultiSz(items);
+        IntPtr buf = Marshal.AllocHGlobal(encoded.Length);
+        try
+        {
+            Marshal.Copy(encoded, 0, buf, encoded.Length);
+            return Win32Hid.SendDeviceIoControl(handle, code, buf, (uint)encoded.Length, IntPtr.Zero, 0, out _);
         }
         finally
         {

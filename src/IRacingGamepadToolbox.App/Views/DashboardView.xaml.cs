@@ -99,13 +99,26 @@ public partial class DashboardView : UserControl
         if (snap.RemapperActive)
         {
             string slotInfo = snap.VirtualXInputSlot >= 0 ? $" · XInput #{snap.VirtualXInputSlot}" : string.Empty;
-            RemapperRuntimeText.Text = $"虚拟重映射：运行中 · 虚拟 Xbox 360{slotInfo}";
+            string cloakInfo = snap.HidHidePhysicalCloaked ? $" · 已自动隐藏 {snap.HidHideCloakedCount} 个物理接口" : string.Empty;
+            RemapperRuntimeText.Text = $"虚拟重映射：运行中 · 虚拟 Xbox 360{slotInfo}{cloakInfo}";
             RemapperRuntimeText.Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153));
         }
         else
         {
             RemapperRuntimeText.Text = $"虚拟重映射：{snap.RemapperStatusMessage}";
             RemapperRuntimeText.Foreground = new SolidColorBrush(Color.FromRgb(161, 161, 170));
+        }
+
+        if (snap.HidHideDetected)
+        {
+            string liveHidHide = snap.HidHidePhysicalCloaked
+                ? $"HidHide 运行中 · 已自动隐藏 {snap.HidHideCloakedCount} 个物理手柄接口，仅本工具箱可见"
+                : snap.HidHideSelfWhitelisted
+                    ? "HidHide 已安装 · 白名单已就绪，开启虚拟重映射时自动隐藏物理手柄"
+                    : "HidHide 已安装 · 开启虚拟重映射时将自动加入白名单并隐藏物理手柄";
+            if (!string.Equals(HidHideStatusText.Text, liveHidHide, StringComparison.Ordinal))
+                HidHideStatusText.Text = liveHidHide;
+            ForceUnhideBtn.IsEnabled = snap.HidHidePhysicalCloaked || snap.HidHideCloakedCount > 0;
         }
     }
 
@@ -127,6 +140,7 @@ public partial class DashboardView : UserControl
         var hh = HidHideManager.QueryStatus();
         HidHideStatusText.Text = hh.Summary;
         AddWhitelistBtn.IsEnabled = hh.IsInstalled && !hh.SelfWhitelisted;
+        ForceUnhideBtn.IsEnabled = hh.IsInstalled && (hh.IsActive || hh.HiddenDeviceInstances.Count > 0);
     }
 
     private static string FormatXboxTriggerLabel(float impulse) =>
@@ -164,6 +178,16 @@ public partial class DashboardView : UserControl
     private void AddWhitelistBtn_Click(object sender, RoutedEventArgs e)
     {
         bool ok = HidHideManager.TryAddSelfToWhitelist(out string msg);
+        WhitelistResultText.Text = msg;
+        WhitelistResultText.Foreground = new SolidColorBrush(ok ? Color.FromRgb(52, 211, 153) : Color.FromRgb(251, 191, 36));
+        RefreshDriverCards();
+    }
+
+    private void ForceUnhideBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_engine is null)
+            return;
+        bool ok = _engine.ForceRestoreHidHideVisibility(out string msg);
         WhitelistResultText.Text = msg;
         WhitelistResultText.Foreground = new SolidColorBrush(ok ? Color.FromRgb(52, 211, 153) : Color.FromRgb(251, 191, 36));
         RefreshDriverCards();

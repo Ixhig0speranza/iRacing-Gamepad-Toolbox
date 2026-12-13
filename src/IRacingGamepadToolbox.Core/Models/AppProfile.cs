@@ -118,6 +118,8 @@ public sealed record RuntimeSnapshot
     public bool ViGEmAvailable { get; init; }
     public bool HidHideDetected { get; init; }
     public bool HidHideSelfWhitelisted { get; init; }
+    public bool HidHidePhysicalCloaked { get; init; }
+    public int HidHideCloakedCount { get; init; }
     public RawGamepadState RawInput { get; init; }
     public RemappedGamepadState RemappedInput { get; init; } = RemappedGamepadState.Neutral;
 

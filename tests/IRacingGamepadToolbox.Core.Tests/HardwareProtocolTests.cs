@@ -250,4 +250,16 @@ public sealed class HardwareProtocolTests
         Assert.Equal(0.72f, updated.GetEffectiveTriggers(ControllerFamily.DualSense).MasterGain, 1e-3f);
         Assert.Equal(1.85f, updated.GetEffectiveTriggers(ControllerFamily.XboxOne).MasterGain, 1e-3f);
     }
+
+    [Fact]
+    public void HidHideManager_ConvertsSetupDiPathsToCanonicalPnpInstanceIds()
+    {
+        string hidPath = @"\\?\hid#vid_045e&pid_02ff&ig_00#7&26505ad0&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
+        string gipPath = @"\\?\usb#vid_37d7&pid_2815#0000516b2ce5d579#{020bc73c-0dca-4ee3-96d5-ab006ada5938}";
+
+        Assert.Equal(@"HID\VID_045E&PID_02FF&IG_00\7&26505AD0&0&0000",
+            IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.DevicePathToInstanceId(hidPath));
+        Assert.Equal(@"USB\VID_37D7&PID_2815\0000516B2CE5D579",
+            IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.DevicePathToInstanceId(gipPath));
+    }
 }

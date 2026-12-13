@@ -40,7 +40,9 @@ public sealed class ToolboxRuntimeEngine : IDisposable
     private readonly AxisRemapperPipeline _remapper = new();
 
     private readonly object _backendLock = new();
+    private readonly object _cloakLock = new();
     private IHapticBackend? _backend;
+    private HidHideAutoCloakState? _autoCloakState;
     private volatile bool _reconnectRequested = true;
     private int _backendConnectInFlight;
 
@@ -59,6 +61,8 @@ public sealed class ToolboxRuntimeEngine : IDisposable
     private volatile bool _vigemInstalled;
     private volatile bool _hidHideDetected;
     private volatile bool _hidHideWhitelisted;
+    private volatile bool _hidHidePhysicalCloaked;
+    private volatile int _hidHideCloakedCount;
     private double _inputLoopHz;
     private double _hapticsLoopHz;
 
@@ -213,6 +217,64 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         var hh = HidHideManager.QueryStatus();
         _hidHideDetected = hh.IsInstalled;
         _hidHideWhitelisted = hh.SelfWhitelisted;
+        _hidHidePhysicalCloaked = hh.IsInstalled && hh.IsActive && hh.SelfWhitelisted && hh.HiddenDeviceInstances.Count > 0;
+        _hidHideCloakedCount = hh.HiddenDeviceInstances.Count;
+    }
+
+    public bool ForceRestoreHidHideVisibility(out string message)
+    {
+        lock (_cloakLock)
+        {
+            _autoCloakState = null;
+        }
+        bool ok = HidHideManager.TryForceUnhideAll(out message);
+        RefreshDriverDiagnostics();
+        _log.Info("HidHide", message);
+        return ok;
+    }
+
+    private void EnsureHidHideAutoCloak()
+    {
+        lock (_cloakLock)
+        {
+            int prevCount = _autoCloakState?.AddedInstances.Count ?? 0;
+            bool wasAlreadyCloaked = _hidHidePhysicalCloaked;
+            if (HidHideManager.TryEnsureAutoCloak(ref _autoCloakState, out int count, out string msg))
+            {
+                _hidHideDetected = true;
+                _hidHideWhitelisted = true;
+                _hidHidePhysicalCloaked = count > 0;
+                _hidHideCloakedCount = count;
+                if (!wasAlreadyCloaked || (_autoCloakState?.AddedInstances.Count ?? 0) != prevCount)
+                    _log.Info("HidHide", msg);
+            }
+            else
+            {
+                var hh = HidHideManager.QueryStatus();
+                _hidHideDetected = hh.IsInstalled;
+                _hidHideWhitelisted = hh.SelfWhitelisted;
+                _hidHidePhysicalCloaked = hh.IsInstalled && hh.IsActive && hh.SelfWhitelisted && hh.HiddenDeviceInstances.Count > 0;
+                _hidHideCloakedCount = hh.HiddenDeviceInstances.Count;
+            }
+        }
+    }
+
+    private void RestoreHidHideAutoCloak()
+    {
+        lock (_cloakLock)
+        {
+            if (_autoCloakState is null)
+                return;
+
+            if (HidHideManager.TryRestoreAutoCloak(ref _autoCloakState, out string msg) && !string.IsNullOrWhiteSpace(msg))
+                _log.Info("HidHide", msg);
+
+            var hh = HidHideManager.QueryStatus();
+            _hidHideDetected = hh.IsInstalled;
+            _hidHideWhitelisted = hh.SelfWhitelisted;
+            _hidHidePhysicalCloaked = hh.IsInstalled && hh.IsActive && hh.SelfWhitelisted && hh.HiddenDeviceInstances.Count > 0;
+            _hidHideCloakedCount = hh.HiddenDeviceInstances.Count;
+        }
     }
 
     public void SafeReleaseHardware()
@@ -229,6 +291,12 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         }
     }
 
+    public void EmergencyShutdownCleanup()
+    {
+        RestoreHidHideAutoCloak();
+        SafeReleaseHardware();
+    }
+
     private void RunInputLoop(CancellationToken ct)
     {
         IPhysicalInputReader? reader = null;
@@ -240,6 +308,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         long hzWindowStart = prevTick;
         int hzFrames = 0;
         long lastDeviceProbe = 0;
+        long lastCloakCheck = 0;
 
         try
         {
@@ -286,6 +355,11 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                             _remapperStatusMessage = vigem.StatusMessage;
                             _log.Info("Remapper", vigem.StatusMessage);
 
+                            // Automatically whitelist self and cloak physical controller(s) via HidHide so iRacing
+                            // can ONLY see our virtual Xbox 360 (and never reads raw physical input!).
+                            EnsureHidHideAutoCloak();
+                            lastCloakCheck = loopStart;
+
                             // Immediately re-verify physical reader doesn't collide with the newly plugged virtual slot
                             if (reader is XInputPhysicalReader curXpr &&
                                 vigem.VirtualXInputSlot >= 0 &&
@@ -312,7 +386,14 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                         _log.Warn("Remapper", vigem.StatusMessage);
                         vigem.Dispose();
                         vigem = null;
+                        RestoreHidHideAutoCloak();
                         vigemFailedThisToggle = true;
+                    }
+                    else if (vigem is { IsActive: true } &&
+                             ((loopStart - lastCloakCheck) / (double)Stopwatch.Frequency) >= 3.5)
+                    {
+                        EnsureHidHideAutoCloak();
+                        lastCloakCheck = loopStart;
                     }
                 }
                 else
@@ -323,6 +404,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                         vigem = null;
                         _log.Info("Remapper", "已切换至仅力反馈模式，虚拟 Xbox 360 已安全卸载");
                     }
+                    RestoreHidHideAutoCloak();
                     _virtualXInputSlot = -1;
                     _remapperStatusMessage = "未启用（仅力反馈模式）";
                 }
@@ -358,6 +440,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         }
         finally
         {
+            RestoreHidHideAutoCloak();
             vigem?.Dispose();
             reader?.Dispose();
             _remapperActive = false;
@@ -478,6 +561,8 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     ViGEmAvailable = _vigemInstalled,
                     HidHideDetected = _hidHideDetected,
                     HidHideSelfWhitelisted = _hidHideWhitelisted,
+                    HidHidePhysicalCloaked = _hidHidePhysicalCloaked,
+                    HidHideCloakedCount = _hidHideCloakedCount,
                     RawInput = _latestRawInput,
                     RemappedInput = _latestRemappedInput,
                     NodeMeters = eval.NodeMeters,
@@ -647,7 +732,11 @@ public sealed class ToolboxRuntimeEngine : IDisposable
             ? ControllerFamily.XboxOne
             : ControllerFamily.DualSense;
 
-    private void OnProcessExit(object? sender, EventArgs e) => SafeReleaseHardware();
+    private void OnProcessExit(object? sender, EventArgs e)
+    {
+        RestoreHidHideAutoCloak();
+        SafeReleaseHardware();
+    }
 
     public void Dispose()
     {

@@ -39,7 +39,7 @@ public partial class MainWindow : Window, IDisposable
         store.LoadOrCreate();
 
         _engine = new ToolboxRuntimeEngine(store);
-        App.EmergencyReleaseRequested += () => _engine.SafeReleaseHardware();
+        App.EmergencyReleaseRequested += () => _engine.EmergencyShutdownCleanup();
         App.ShowMainWindowRequested += RestoreFromTray;
 
         // Load bundled monochrome white-on-black iRacing icon directly

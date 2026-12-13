@@ -110,13 +110,14 @@
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,0,0,4" />
                                 <TextBlock Text="• 调节摇杆死区与曲线：必须在「摇杆与曲线」勾选启用虚拟重映射，由 ViGEmBus 生成虚拟 Xbox 360 手柄把调校后的曲线传给游戏。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="17" Margin="0,0,0,4" />
-                                <TextBlock Text="• 为什么需要 HidHide：不隐藏物理手柄时，游戏会同时看到物理手柄和虚拟手柄，容易继续直读物理手柄导致死区和曲线不生效。用 HidHide 对游戏隐藏物理手柄，并将本工具箱加入白名单，即可单认虚拟手柄且完整保留物理手柄扳机震动。"
+                                <TextBlock Text="• 为什么需要 HidHide：不隐藏物理手柄时，游戏会同时看到物理手柄和虚拟手柄，极易继续直读物理手柄导致死区、曲线与转向角上限不生效。安装 HidHide 后，开启虚拟重映射时工具箱会自动将自己加入白名单并隐藏物理手柄，关闭重映射或退出程序时自动恢复可见；首次开启后请重启 iRacing 并校准一次转向绑定虚拟 Xbox 360。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="17" />
                             </StackPanel>
                         </Border>
 
                         <WrapPanel>
                             <Button x:Name="AddWhitelistBtn" Content="一键加入 HidHide 白名单" Style="{StaticResource AccentButton}" Margin="0,0,8,6" Click="AddWhitelistBtn_Click" />
+                            <Button x:Name="ForceUnhideBtn" Content="恢复物理手柄可见" Style="{StaticResource SubtleButton}" Margin="0,0,8,6" Click="ForceUnhideBtn_Click" />
                             <Button Content="刷新驱动状态" Style="{StaticResource SubtleButton}" Margin="0,0,0,6" Click="RefreshDriversBtn_Click" />
                         </WrapPanel>
                         <TextBlock x:Name="WhitelistResultText" FontSize="12" Foreground="{StaticResource AccentGreenBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
