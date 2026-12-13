@@ -67,12 +67,10 @@
                             </DockPanel>
                             <ctrl:CurveEditorCanvas x:Name="CurveCanvas" Height="325" />
                             <WrapPanel Margin="0,14,0,0">
-                                <Button Content="线性 1:1" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetLinear_Click" />
-                                <Button Content="精密微调" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetFineCenter_Click" />
-                                <Button Content="渐进 S 曲线" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetSCurve_Click" />
+                                <Button Content="线性输出" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetLinear_Click" />
                                 <Button Content="前顶摇杆转向" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Click="PresetForwardRimCurve_Click" />
-                                <Button Content="LMU 稳健" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetLmuCurve_Click" />
-                                <Button Content="Forza 8 跟手" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="PresetForzaCurve_Click" />
+                                <Button Content="LMU" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetLmuCurve_Click" />
+                                <Button Content="极限竞速 8" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="PresetForzaCurve_Click" />
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -88,7 +86,7 @@
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0">
                                 <TextBlock Text="2D 摇杆死区与输出预览" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,10" />
                                 <TextBlock Text="• 红色虚线：内死区范围" FontSize="12.5" Foreground="{StaticResource AccentRedBrush}" Margin="0,0,0,5" />
-                                <TextBlock Text="• 琥珀虚线：外饱和边界" FontSize="12.5" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,5" />
+                                <TextBlock Text="• 琥珀虚线：外饱和与最大输出上限" FontSize="12.5" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,5" />
                                 <TextBlock Text="• 白点 / 青点：物理输入 / 曲线输出" FontSize="12.5" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,14" />
                                 <Button Content="校准当前摇杆中心零点" Style="{StaticResource SubtleButton}" HorizontalAlignment="Left" Click="CalibrateCenter_Click" />
                                 <TextBlock x:Name="CenterOffsetText" Text="中心偏移: X=0.000, Y=0.000" FontSize="11.5" FontFamily="Consolas" Foreground="{StaticResource TextMutedBrush}" Margin="0,8,0,0" />
@@ -203,6 +201,46 @@
                     </StackPanel>
                 </Border>
             </Grid>
+
+            <!-- Always-Readable Built-in iRacing Steering Calibration Guide -->
+            <Border Style="{StaticResource StudioCard}" Margin="0,16,0,0">
+                <StackPanel>
+                    <TextBlock Text="iRacing 转向完美校准指南" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,12" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource InnerPanel}" Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="步骤 1 · 先切 1:1 满量程" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,5" />
+                                <TextBlock Text="勾选「启用虚拟手柄重映射」，临时切到「默认」预设，或将最大转向输出上限拉到 100%、点「线性输出」并将转向速率平滑限幅归零。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource InnerPanel}" Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="步骤 2 · 纯水平推杆防串轴" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,5" />
+                                <TextBlock Text="在 iRacing 的 Configure Controls 转向校准中，切勿向前顶或画圆，纯水平向左顶死停半秒读到 0，再纯水平向右顶死停半秒读到 65535，松手回中读到 32767 后完成。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="4" Style="{StaticResource InnerPanel}" Padding="12,10">
+                            <StackPanel>
+                                <TextBlock Text="步骤 3 · 切回曲线与转角上限" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,0,5" />
+                                <TextBlock Text="校准点 Done 完成后，再切回你的个人曲线如「LMU」或「前顶摇杆转向」，把最大转向输出上限调至 50% 或 60% 等目标比例，死区、曲线与最大转角即刻精准生效。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

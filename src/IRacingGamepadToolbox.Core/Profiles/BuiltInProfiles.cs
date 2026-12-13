@@ -67,11 +67,41 @@ public static class BuiltInProfiles
         Body = new BodyRumbleConfig()
     };
 
+    public static StickTuningConfig CreateLmuLeftStickTuning() => new()
+    {
+        InnerDeadzone = 0.035f,
+        OuterSaturation = 0.98f,
+        DeadzoneMode = DeadzoneMode.Axial,
+        AntiDeadzone = 0f,
+        Smoothing = 0.14f,
+        SensitivityScaleX = 1.0f,
+        SensitivityScaleY = 1.0f,
+        MaxOutputX = 0.68f,
+        SpeedSensitivity = 0.42f,
+        SpeedSensitivityReferenceKph = 240f,
+        SteeringRateLimit = 4.2f,
+        SteeringReturnRateMultiplier = 0.78f,
+        Curve = new AxisCurveSettings
+        {
+            Mode = CurveMode.CustomPchip,
+            Gamma = 1.0,
+            SCurveStrength = 0.35,
+            ControlPoints =
+            [
+                new CurvePoint(0.000, 0.000),
+                new CurvePoint(0.253, 0.116),
+                new CurvePoint(0.562, 0.346),
+                new CurvePoint(0.804, 0.696),
+                new CurvePoint(1.000, 1.000)
+            ]
+        }
+    };
+
     public static AppProfile CreateIRacingNative() => new()
     {
         Id = "iracing-native",
-        Name = "iRacing 原生基准",
-        Description = "1:1 纯线性摇杆、零速度衰减、均衡 100% 原味力反馈，适合完全按个人习惯自由微调。",
+        Name = "默认",
+        Description = "1:1 纯线性摇杆、零速度衰减、均衡 100% 原味力反馈，适合校准转向与从零自由微调。",
         CarMatchKeywords = [],
         Input = new InputRemapperConfig
         {
@@ -108,37 +138,14 @@ public static class BuiltInProfiles
     public static AppProfile CreateLmuStyle() => new()
     {
         Id = "lmu-style",
-        Name = "LMU 风格",
-        Description = "借鉴耐力赛手柄调校思路：中心柔化 PCHIP 曲线 + 实时车速敏感转向衰减 + 温和速率平滑，零自动反打，力反馈突出路肩、推头/甩尾与清晰刹车阻尼。",
+        Name = "LMU",
+        Description = "耐力赛轴向独立死区 + 5 点顺滑控角 PCHIP 曲线 + 68% 最大转向上限与车速衰减，零自动反打，突出路肩、推头/甩尾与清晰刹车反馈。",
         CarMatchKeywords = ["lmdh", "lmh", "lmp2", "lmp3", "gte", "499p", "cadillacvseries", "porsche963", "acuraarx", "bmw m hybrid"],
         Input = new InputRemapperConfig
         {
             EnableVirtualRemapper = false,
             TargetPollRateHz = 250,
-            LeftStick = new StickTuningConfig
-            {
-                InnerDeadzone = 0.02f,
-                OuterSaturation = 0.98f,
-                DeadzoneMode = DeadzoneMode.Radial,
-                Smoothing = 0.14f,
-                SpeedSensitivity = 0.42f,
-                SpeedSensitivityReferenceKph = 240f,
-                SteeringRateLimit = 4.2f,
-                SteeringReturnRateMultiplier = 0.78f,
-                Curve = new AxisCurveSettings
-                {
-                    Mode = CurveMode.CustomPchip,
-                    Gamma = 1.55,
-                    ControlPoints =
-                    [
-                        new CurvePoint(0.00, 0.00),
-                        new CurvePoint(0.25, 0.13),
-                        new CurvePoint(0.50, 0.34),
-                        new CurvePoint(0.75, 0.64),
-                        new CurvePoint(1.00, 1.00)
-                    ]
-                }
-            },
+            LeftStick = CreateLmuLeftStickTuning(),
             RightStick = new StickTuningConfig { InnerDeadzone = 0.05f, OuterSaturation = 0.98f },
             LeftTrigger = new TriggerAxisTuningConfig
             {
@@ -222,7 +229,7 @@ public static class BuiltInProfiles
     public static AppProfile CreateForza8Style() => new()
     {
         Id = "forza8-style",
-        Name = "极限竞速 8 风格",
+        Name = "极限竞速 8",
         Description = "极低死区 + 饱满跟手微 S 曲线 + 温和转向速率过渡，无自动反打，力反馈主打 Forza 标志性低阈值渐进扳机脉冲与顺滑左右路肩体感。",
         CarMatchKeywords = [],
         Input = new InputRemapperConfig

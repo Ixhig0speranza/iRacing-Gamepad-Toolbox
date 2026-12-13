@@ -6,7 +6,7 @@ namespace IRacingGamepadToolbox.Core.Profiles;
 
 public sealed record ToolboxConfigurationFile
 {
-    public const int CurrentSchemaVersion = 10;
+    public const int CurrentSchemaVersion = 11;
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public AppSettings Settings { get; init; } = new();
     public List<AppProfile> Profiles { get; init; } = [];
@@ -71,6 +71,20 @@ public sealed class ProfileStore
                             };
                             if (parsed.SchemaVersion < 7)
                                 migratedProfile = migratedProfile with { Body = updated.Body };
+                            if (parsed.SchemaVersion < 11 && string.Equals(Profiles[i].Id, "lmu-style", StringComparison.OrdinalIgnoreCase))
+                            {
+                                migratedProfile = migratedProfile with
+                                {
+                                    Input = migratedProfile.Input with
+                                    {
+                                        LeftStick = updated.Input.LeftStick with
+                                        {
+                                            CenterOffsetX = migratedProfile.Input.LeftStick.CenterOffsetX,
+                                            CenterOffsetY = migratedProfile.Input.LeftStick.CenterOffsetY
+                                        }
+                                    }
+                                };
+                            }
                             Profiles[i] = migratedProfile;
                         }
                         else if (Profiles[i].XboxTriggers is null)

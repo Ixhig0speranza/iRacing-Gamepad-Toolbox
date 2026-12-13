@@ -110,7 +110,7 @@
                         <Border DockPanel.Dock="Bottom" Background="#09090B" BorderBrush="#1A1A22" BorderThickness="0,1,0,0" Padding="14,14">
                             <StackPanel>
                                 <TextBlock Text="当前预设" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
-                                <TextBlock x:Name="SidebarPresetName" Text="iRacing 原生基准" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,10" />
+                                <TextBlock x:Name="SidebarPresetName" Text="默认" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,10" />
                                 <Button Content="⏹ 紧急释放全部马达" Style="{StaticResource SubtleButton}" FontSize="12" Padding="10,7" Click="EmergencyRelease_Click" />
                             </StackPanel>
                         </Border>

@@ -944,9 +944,14 @@ public sealed class DynamicsAndEffectGraphTests
     {
         var all = BuiltInProfiles.CreateAll();
         Assert.True(all.Count >= 7);
-        Assert.True(all.Any(p => p.Id == "iracing-native"));
-        Assert.True(all.Any(p => p.Id == "lmu-style"));
-        Assert.True(all.Any(p => p.Id == "forza8-style"));
+        Assert.Equal("默认", all.First(p => p.Id == "iracing-native").Name);
+        Assert.Equal("LMU", all.First(p => p.Id == "lmu-style").Name);
+        Assert.Equal("极限竞速 8", all.First(p => p.Id == "forza8-style").Name);
+        var lmuCheck = all.First(p => p.Id == "lmu-style");
+        Assert.Equal(DeadzoneMode.Axial, lmuCheck.Input.LeftStick.DeadzoneMode);
+        Assert.Equal(0.68f, lmuCheck.Input.LeftStick.MaxOutputX, 1e-3f);
+        Assert.Equal(0.562, lmuCheck.Input.LeftStick.Curve.ControlPoints[2].X, 1e-3);
+        Assert.Equal(0.346, lmuCheck.Input.LeftStick.Curve.ControlPoints[2].Y, 1e-3);
 
         // Verify JSON round-trip
         var lmu = BuiltInProfiles.CreateLmuStyle();

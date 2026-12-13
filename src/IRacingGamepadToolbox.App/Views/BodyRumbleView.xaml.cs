@@ -52,7 +52,12 @@ public partial class BodyRumbleView : UserControl
 
     public void UpdateSnapshot(RuntimeSnapshot snap)
     {
-        LiveBodyMeterText.Text = $"左 {snap.OutputFrame.BodyLowMotor * 100f:F0}%  |  右 {snap.OutputFrame.BodyHighMotor * 100f:F0}%";
+        float leftPct = snap.OutputFrame.BodyLowMotor * 100f;
+        float rightPct = snap.OutputFrame.BodyHighMotor * 100f;
+        LiveLeftMotorBar.Value = leftPct;
+        LiveLeftMotorVal.Text = $"{leftPct:F0}%";
+        LiveRightMotorBar.Value = rightPct;
+        LiveRightMotorVal.Text = $"{rightPct:F0}%";
         foreach (var (nodeId, bar) in _meters)
         {
             if (snap.NodeMeters.TryGetValue(nodeId, out float val))

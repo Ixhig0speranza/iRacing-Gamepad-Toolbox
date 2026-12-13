@@ -15,10 +15,34 @@
                 <!-- Global Body Rumble Controls -->
                 <Border Grid.Column="0" Style="{StaticResource StudioCard}">
                     <StackPanel>
-                        <DockPanel Margin="0,0,0,14">
-                            <CheckBox x:Name="BodyMasterCheck" Content="启用机身震动总开关" FontSize="15" FontWeight="SemiBold" Checked="Global_Changed" Unchecked="Global_Changed" />
-                            <TextBlock x:Name="LiveBodyMeterText" DockPanel.Dock="Right" Text="左 0%  |  右 0%" FontSize="12.5" FontFamily="Consolas" Foreground="{StaticResource AccentAmberBrush}" VerticalAlignment="Center" />
-                        </DockPanel>
+                        <CheckBox x:Name="BodyMasterCheck" Content="启用机身震动总开关" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" Checked="Global_Changed" Unchecked="Global_Changed" />
+
+                        <!-- Dual Horizontal Live Motor Output Bars -->
+                        <Border Style="{StaticResource InnerPanel}" Padding="12,10" Margin="0,0,0,14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <DockPanel Margin="0,0,0,5">
+                                        <TextBlock Text="左握把实时输出" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock x:Name="LiveLeftMotorVal" DockPanel.Dock="Right" Text="0%" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                                    </DockPanel>
+                                    <ProgressBar x:Name="LiveLeftMotorBar" Height="7" Maximum="100" Foreground="{StaticResource AccentCyanBrush}" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <DockPanel Margin="0,0,0,5">
+                                        <TextBlock Text="右握把实时输出" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock x:Name="LiveRightMotorVal" DockPanel.Dock="Right" Text="0%" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" />
+                                    </DockPanel>
+                                    <ProgressBar x:Name="LiveRightMotorBar" Height="7" Maximum="100" Foreground="{StaticResource AccentGreenBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
                         <UniformGrid Columns="2">
                             <StackPanel Margin="0,0,14,12">
