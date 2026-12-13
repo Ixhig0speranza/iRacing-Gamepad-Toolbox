@@ -187,4 +187,39 @@ public sealed class PchipAndDeadzoneTests
         Assert.Equal(rimX, offRimX, 1e-6f);
         Assert.True(rimX > 0.12f && rimX < 0.22f, $"Expected fine PCHIP steering (~0.15) at X=0.544 on top rim, got {rimX:F3}");
     }
+
+    [Fact]
+    public void MaxOutputX_CapsFullDeflectionSmoothlyWithoutFlatDeadWall()
+    {
+        var linear60 = new StickTuningConfig
+        {
+            InnerDeadzone = 0f,
+            OuterSaturation = 1.0f,
+            DeadzoneMode = DeadzoneMode.Axial,
+            SensitivityScaleX = 1.0f,
+            MaxOutputX = 0.60f,
+            Curve = new AxisCurveSettings { Mode = CurveMode.Linear }
+        };
+
+        // Full left/right stop caps cleanly at exactly +/-0.60
+        var (fullLeft, _) = AxisRemapperPipeline.PreviewStick(-1.0f, 1.0f, linear60);
+        var (fullRight, fullY) = AxisRemapperPipeline.PreviewStick(1.0f, 1.0f, linear60);
+        Assert.Equal(-0.60f, fullLeft, 1e-4f);
+        Assert.Equal(0.60f, fullRight, 1e-4f);
+        Assert.Equal(1.0f, fullY, 1e-4f); // Y axis stays uncapped!
+
+        // Half stick scales smoothly to 0.30 (preserves full physical thumb travel resolution)
+        var (halfRight, _) = AxisRemapperPipeline.PreviewStick(0.50f, 0f, linear60);
+        Assert.Equal(0.30f, halfRight, 1e-4f);
+
+        // Even with aggressive SensitivityScaleX = 1.5, output NEVER exceeds MaxOutputX
+        var boosted = linear60 with { SensitivityScaleX = 1.5f };
+        var (boostedFull, _) = AxisRemapperPipeline.PreviewStick(1.0f, 0f, boosted);
+        Assert.Equal(0.60f, boostedFull, 1e-4f);
+
+        // Backward compatibility: legacy JSON deserializing MaxOutputX == 0 falls back safely to 1.0 (never locks steering to 0)
+        var legacyZero = linear60 with { MaxOutputX = 0f };
+        var (legacyFull, _) = AxisRemapperPipeline.PreviewStick(1.0f, 0f, legacyZero);
+        Assert.Equal(1.0f, legacyFull, 1e-4f);
+    }
 }

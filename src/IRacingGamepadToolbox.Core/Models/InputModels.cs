@@ -95,6 +95,12 @@ public sealed record StickTuningConfig
     public float SensitivityScaleY { get; init; } = 1.0f;
 
     /// <summary>
+    /// Pure manual maximum X-axis output ceiling in [0.15, 1.0] (15% - 100%).
+    /// Smoothly caps full-lock steering output so pushing the stick to its stop reaches exactly this fraction.
+    /// </summary>
+    public float MaxOutputX { get; init; } = 1.0f;
+
+    /// <summary>
     /// Pure manual speed-proportional steering gain attenuation in [0, 0.80] (0 = off, LMU-style high-speed steadiness).
     /// Strictly scales user stick magnitude only; NEVER injects automatic countersteer.
     /// </summary>

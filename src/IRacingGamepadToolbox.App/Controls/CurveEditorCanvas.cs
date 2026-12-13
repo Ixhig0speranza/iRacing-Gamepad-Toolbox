@@ -26,10 +26,14 @@ public sealed class CurveEditorCanvas : FrameworkElement
     private IInputCurve _curve = new ParametricCurve(CurveMode.Linear);
     private List<CurvePoint> _editablePoints = [];
     private int _draggingIndex = -1;
+    private bool _draggingCeiling;
+    private double _outputCeiling = 1.0;
+    private bool _allowCeilingEdit;
     private double _liveRawInput;
     private double _liveMappedOutput;
 
     public event Action<AxisCurveSettings>? CurveChanged;
+    public event Action<double>? OutputCeilingChanged;
 
     public CurveEditorCanvas()
     {
@@ -46,6 +50,17 @@ public sealed class CurveEditorCanvas : FrameworkElement
             ? PchipCurve.SanitizeControlPoints(settings.ControlPoints).ToList()
             : _curve.ControlPoints.ToList();
         InvalidateVisual();
+    }
+
+    public void SetOutputCeiling(double ceiling01, bool allowEdit)
+    {
+        double clamped = Math.Clamp(ceiling01, 0.15, 1.0);
+        if (Math.Abs(clamped - _outputCeiling) > 1e-4 || _allowCeilingEdit != allowEdit)
+        {
+            _outputCeiling = clamped;
+            _allowCeilingEdit = allowEdit;
+            InvalidateVisual();
+        }
     }
 
     public void SetLivePoint(double rawAbs01, double mappedAbs01)
@@ -99,14 +114,34 @@ public sealed class CurveEditorCanvas : FrameworkElement
         // Linear 1:1 reference line
         dc.DrawLine(diagPen, new Point(plot.Left, plot.Bottom), new Point(plot.Right, plot.Top));
 
-        // Curve area fill + crisp glowing stroke
+        // Optional output ceiling horizontal guide line (when capped below 100%)
+        double ceiling = _outputCeiling;
+        if (ceiling < 0.995)
+        {
+            Point ceilLeft = DataToScreen(0.0, ceiling, plot);
+            Point ceilRight = DataToScreen(1.0, ceiling, plot);
+            var ceilPen = new Pen(new SolidColorBrush(Color.FromArgb(180, 255, 176, 32)), 1.3) { DashStyle = DashStyles.Dash };
+            dc.DrawLine(ceilPen, ceilLeft, ceilRight);
+
+            var ceilFt = new FormattedText(
+                $"最大输出上限 {ceiling * 100.0:F0}%",
+                CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,
+                typeface,
+                10.5,
+                new SolidColorBrush(Color.FromRgb(255, 176, 32)),
+                dpi);
+            dc.DrawText(ceilFt, new Point(plot.Right - ceilFt.Width - 6, Math.Max(plot.Top + 2, ceilRight.Y - ceilFt.Height - 3)));
+        }
+
+        // Curve area fill + crisp glowing stroke (scaled by output ceiling so canvas matches real output!)
         var curveGeo = new StreamGeometry();
         var fillGeo = new StreamGeometry();
         using (var cCtx = curveGeo.Open())
         using (var fCtx = fillGeo.Open())
         {
             const int samples = 128;
-            Point startPt = DataToScreen(0.0, _curve.Evaluate(0.0), plot);
+            Point startPt = DataToScreen(0.0, _curve.Evaluate(0.0) * ceiling, plot);
             cCtx.BeginFigure(startPt, isFilled: false, isClosed: false);
             fCtx.BeginFigure(new Point(plot.Left, plot.Bottom), isFilled: true, isClosed: true);
             fCtx.LineTo(startPt, isStroked: false, isSmoothJoin: false);
@@ -114,7 +149,7 @@ public sealed class CurveEditorCanvas : FrameworkElement
             for (int i = 1; i <= samples; i++)
             {
                 double x = (double)i / samples;
-                double y = _curve.Evaluate(x);
+                double y = _curve.Evaluate(x) * ceiling;
                 Point pt = DataToScreen(x, y, plot);
                 cCtx.LineTo(pt, isStroked: true, isSmoothJoin: true);
                 fCtx.LineTo(pt, isStroked: false, isSmoothJoin: false);
@@ -146,29 +181,38 @@ public sealed class CurveEditorCanvas : FrameworkElement
             dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 176, 32)), new Pen(Brushes.White, 1.2), livePt, 4.5, 4.5);
         }
 
-        // Draggable PCHIP control points
+        // Draggable PCHIP control points (plus draggable top-right max output endpoint when ceiling edit enabled)
         bool interactive = enabled && _settings.Mode == CurveMode.CustomPchip;
         for (int i = 0; i < _editablePoints.Count; i++)
         {
-            Point sp = DataToScreen(_editablePoints[i].X, _editablePoints[i].Y, plot);
-            bool isEnd = i == 0 || i == _editablePoints.Count - 1;
-            Brush fill = !interactive
+            Point sp = DataToScreen(_editablePoints[i].X, _editablePoints[i].Y * ceiling, plot);
+            bool isStart = i == 0;
+            bool isRightEnd = i == _editablePoints.Count - 1;
+            bool isEnd = isStart || isRightEnd;
+            Brush fill = !enabled
                 ? new SolidColorBrush(Color.FromRgb(100, 116, 139))
-                : isEnd
-                    ? new SolidColorBrush(Color.FromRgb(46, 213, 115))
-                    : i == _draggingIndex
-                        ? new SolidColorBrush(Color.FromRgb(255, 71, 87))
-                        : new SolidColorBrush(Color.FromRgb(0, 212, 255));
+                : isRightEnd && _allowCeilingEdit
+                    ? (_draggingCeiling ? new SolidColorBrush(Color.FromRgb(255, 71, 87)) : new SolidColorBrush(Color.FromRgb(255, 176, 32)))
+                    : !interactive
+                        ? new SolidColorBrush(Color.FromRgb(100, 116, 139))
+                        : isEnd
+                            ? new SolidColorBrush(Color.FromRgb(46, 213, 115))
+                            : i == _draggingIndex
+                                ? new SolidColorBrush(Color.FromRgb(255, 71, 87))
+                                : new SolidColorBrush(Color.FromRgb(0, 212, 255));
 
-            dc.DrawEllipse(fill, new Pen(new SolidColorBrush(Color.FromRgb(6, 6, 8)), 2), sp, isEnd ? 5 : 6.5, isEnd ? 5 : 6.5);
+            double radius = isRightEnd && _allowCeilingEdit ? 7.0 : (isEnd ? 5.0 : 6.5);
+            dc.DrawEllipse(fill, new Pen(new SolidColorBrush(Color.FromRgb(6, 6, 8)), 2), sp, radius, radius);
         }
 
         // Corner hint
         string hint = !enabled
             ? "未开启虚拟手柄重映射 · 曲线编辑已锁定"
-            : interactive
-                ? "左键加点/拖拽 · 右键删点"
-                : "参数模式 · 点击画布自动切换为自由多点";
+            : _allowCeilingEdit
+                ? "左键加点/拖拽 · 拖右端黄点改最大输出 · 右键删点"
+                : interactive
+                    ? "左键加点/拖拽 · 右键删点"
+                    : "参数模式 · 点击画布自动切换为自由多点";
         var hintFt = new FormattedText(hint, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 10.5, new SolidColorBrush(Color.FromRgb(138, 138, 150)), dpi);
         dc.DrawText(hintFt, new Point(plot.Left + 6, plot.Top + 4));
     }
@@ -180,6 +224,15 @@ public sealed class CurveEditorCanvas : FrameworkElement
         Rect plot = GetPlotRect(ActualWidth, ActualHeight);
         Point pos = e.GetPosition(this);
 
+        int hit = FindHitControlPoint(pos, plot);
+        if (_allowCeilingEdit && hit == _editablePoints.Count - 1)
+        {
+            _draggingCeiling = true;
+            CaptureMouse();
+            InvalidateVisual();
+            return;
+        }
+
         // Switch to CustomPchip automatically if user interacts with curve directly
         if (_settings.Mode != CurveMode.CustomPchip)
         {
@@ -187,7 +240,6 @@ public sealed class CurveEditorCanvas : FrameworkElement
             _settings = _settings with { Mode = CurveMode.CustomPchip, ControlPoints = _editablePoints.ToList() };
         }
 
-        int hit = FindHitControlPoint(pos, plot);
         if (hit > 0 && hit < _editablePoints.Count - 1)
         {
             _draggingIndex = hit;
@@ -199,9 +251,9 @@ public sealed class CurveEditorCanvas : FrameworkElement
         // Add new interior control point if clicking inside plot area
         if (plot.Contains(pos) && _editablePoints.Count < 12)
         {
-            var (dx, dy) = ScreenToData(pos, plot);
+            var (dx, dyScreen) = ScreenToData(pos, plot);
             dx = Math.Clamp(dx, 0.04, 0.96);
-            dy = Math.Clamp(dy, 0.0, 1.0);
+            double dy = Math.Clamp(dyScreen / Math.Max(0.15, _outputCeiling), 0.0, 1.0);
             _editablePoints.Add(new CurvePoint(dx, dy));
             _editablePoints = PchipCurve.SanitizeControlPoints(_editablePoints).ToList();
 
@@ -219,11 +271,26 @@ public sealed class CurveEditorCanvas : FrameworkElement
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        Rect plot = GetPlotRect(ActualWidth, ActualHeight);
+
+        if (_draggingCeiling)
+        {
+            var (_, dyScreen) = ScreenToData(e.GetPosition(this), plot);
+            double nextCeiling = Math.Round(Math.Clamp(dyScreen, 0.15, 1.0), 2);
+            if (Math.Abs(nextCeiling - _outputCeiling) >= 0.005)
+            {
+                _outputCeiling = nextCeiling;
+                InvalidateVisual();
+                OutputCeilingChanged?.Invoke(nextCeiling);
+            }
+            return;
+        }
+
         if (_draggingIndex <= 0 || _draggingIndex >= _editablePoints.Count - 1)
             return;
 
-        Rect plot = GetPlotRect(ActualWidth, ActualHeight);
-        var (dx, dy) = ScreenToData(e.GetPosition(this), plot);
+        var (dx, dyScreen2) = ScreenToData(e.GetPosition(this), plot);
+        double dy = Math.Clamp(dyScreen2 / Math.Max(0.15, _outputCeiling), 0.0, 1.0);
 
         // Clamp strictly between neighbor X and neighbor Y so monotonicity is visual and tactile!
         double minX = _editablePoints[_draggingIndex - 1].X + 0.03;
@@ -240,6 +307,12 @@ public sealed class CurveEditorCanvas : FrameworkElement
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonUp(e);
+        if (_draggingCeiling)
+        {
+            _draggingCeiling = false;
+            ReleaseMouseCapture();
+            InvalidateVisual();
+        }
         if (_draggingIndex >= 0)
         {
             _draggingIndex = -1;
@@ -280,7 +353,7 @@ public sealed class CurveEditorCanvas : FrameworkElement
     {
         for (int i = 0; i < _editablePoints.Count; i++)
         {
-            Point sp = DataToScreen(_editablePoints[i].X, _editablePoints[i].Y, plot);
+            Point sp = DataToScreen(_editablePoints[i].X, _editablePoints[i].Y * _outputCeiling, plot);
             if ((sp - mousePos).Length <= HitRadius)
                 return i;
         }

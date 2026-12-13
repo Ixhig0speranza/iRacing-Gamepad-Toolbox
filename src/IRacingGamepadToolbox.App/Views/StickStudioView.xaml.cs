@@ -21,6 +21,7 @@ public partial class StickStudioView : UserControl
     {
         InitializeComponent();
         CurveCanvas.CurveChanged += OnCurveEdited;
+        CurveCanvas.OutputCeilingChanged += OnCanvasCeilingEdited;
     }
 
     public void Attach(ToolboxRuntimeEngine engine)
@@ -42,11 +43,15 @@ public partial class StickStudioView : UserControl
         if (isStick)
         {
             var s = _axis == SelectedAxis.LeftStick ? profile.Input.LeftStick : profile.Input.RightStick;
+            float maxOutX = s.MaxOutputX <= 0.01f ? 1.0f : Math.Clamp(s.MaxOutputX, 0.15f, 1.0f);
+            MaxOutXTitle.Text = _axis == SelectedAxis.LeftStick ? "最大转向输出上限" : "X 轴最大输出上限";
             CurveCanvas.SetCurve(s.Curve);
-            StickRadar.UpdateTuning(s.InnerDeadzone, s.OuterSaturation, s.DeadzoneMode);
+            CurveCanvas.SetOutputCeiling(maxOutX, allowEdit: true);
+            StickRadar.UpdateTuning(s.InnerDeadzone, s.OuterSaturation, s.DeadzoneMode, maxOutX);
             InnerDzSlider.Value = s.InnerDeadzone * 100.0;
             OuterSatSlider.Value = s.OuterSaturation * 100.0;
             DeadzoneModeCombo.SelectedIndex = s.DeadzoneMode == DeadzoneMode.Radial ? 0 : 1;
+            MaxOutXSlider.Value = Math.Round(maxOutX * 100.0);
             ScaleXSlider.Value = s.SensitivityScaleX * 100.0;
             ScaleYSlider.Value = s.SensitivityScaleY * 100.0;
             AntiDzSlider.Value = s.AntiDeadzone * 100.0;
@@ -60,6 +65,7 @@ public partial class StickStudioView : UserControl
         {
             var t = _axis == SelectedAxis.LeftTrigger ? profile.Input.LeftTrigger : profile.Input.RightTrigger;
             CurveCanvas.SetCurve(t.Curve);
+            CurveCanvas.SetOutputCeiling(1.0, allowEdit: false);
             InnerDzSlider.Value = t.InnerDeadzone * 100.0;
             OuterSatSlider.Value = t.OuterSaturation * 100.0;
             AntiDzSlider.Value = t.AntiDeadzone * 100.0;
@@ -76,6 +82,8 @@ public partial class StickStudioView : UserControl
         _lastSnapshot = snap;
         _lastRaw = snap.RawInput;
         ApplyRemapperLockState(EnableRemapperCheck.IsChecked == true, snap);
+        if (_axis == SelectedAxis.LeftStick)
+            UpdateMaxOutputAngleHint();
         switch (_axis)
         {
             case SelectedAxis.LeftStick:
@@ -225,6 +233,7 @@ public partial class StickStudioView : UserControl
         if (_axis is SelectedAxis.LeftStick or SelectedAxis.RightStick)
         {
             var cur = _axis == SelectedAxis.LeftStick ? p.Input.LeftStick : p.Input.RightStick;
+            float maxOutX = Math.Clamp((float)(MaxOutXSlider.Value / 100.0), 0.15f, 1.0f);
             var nextStick = cur with
             {
                 InnerDeadzone = inner,
@@ -234,12 +243,14 @@ public partial class StickStudioView : UserControl
                 Smoothing = smooth,
                 SensitivityScaleX = (float)(ScaleXSlider.Value / 100.0),
                 SensitivityScaleY = (float)(ScaleYSlider.Value / 100.0),
+                MaxOutputX = maxOutX,
                 SpeedSensitivity = _axis == SelectedAxis.LeftStick ? (float)(SpeedSensSlider.Value / 100.0) : cur.SpeedSensitivity,
                 SteeringRateLimit = _axis == SelectedAxis.LeftStick ? (float)RateLimitSlider.Value : cur.SteeringRateLimit,
                 SteeringReturnRateMultiplier = _axis == SelectedAxis.LeftStick ? (float)ReturnMultSlider.Value : cur.SteeringReturnRateMultiplier,
                 Curve = overrideCurve ?? cur.Curve
             };
-            StickRadar.UpdateTuning(inner, outer, dzMode);
+            CurveCanvas.SetOutputCeiling(maxOutX, allowEdit: true);
+            StickRadar.UpdateTuning(inner, outer, dzMode, maxOutX);
             nextInput = _axis == SelectedAxis.LeftStick
                 ? p.Input with { LeftStick = nextStick }
                 : p.Input with { RightStick = nextStick };
@@ -264,6 +275,22 @@ public partial class StickStudioView : UserControl
     }
 
     private void OnCurveEdited(AxisCurveSettings updatedCurve) => CommitCurrentAxisSettings(updatedCurve);
+
+    private void OnCanvasCeilingEdited(double ceiling01)
+    {
+        if (_loading || _axis is SelectedAxis.LeftTrigger or SelectedAxis.RightTrigger)
+            return;
+        double pct = Math.Round(Math.Clamp(ceiling01 * 100.0, 15.0, 100.0));
+        if (Math.Abs(MaxOutXSlider.Value - pct) >= 0.5)
+            MaxOutXSlider.Value = pct;
+        else
+            CommitCurrentAxisSettings();
+    }
+
+    private void QuickMaxOut50_Click(object sender, RoutedEventArgs e) => MaxOutXSlider.Value = 50;
+    private void QuickMaxOut60_Click(object sender, RoutedEventArgs e) => MaxOutXSlider.Value = 60;
+    private void QuickMaxOut75_Click(object sender, RoutedEventArgs e) => MaxOutXSlider.Value = 75;
+    private void QuickMaxOut100_Click(object sender, RoutedEventArgs e) => MaxOutXSlider.Value = 100;
 
     private void CalibrateCenter_Click(object sender, RoutedEventArgs e)
     {
@@ -317,7 +344,8 @@ public partial class StickStudioView : UserControl
             var nextStick = tuned with
             {
                 CenterOffsetX = p.Input.LeftStick.CenterOffsetX,
-                CenterOffsetY = p.Input.LeftStick.CenterOffsetY
+                CenterOffsetY = p.Input.LeftStick.CenterOffsetY,
+                MaxOutputX = p.Input.LeftStick.MaxOutputX <= 0.01f ? 1.0f : p.Input.LeftStick.MaxOutputX
             };
             _engine.ApplyProfileHot(p with { Input = p.Input with { LeftStick = nextStick } });
             LoadFromProfile(_engine.CurrentProfile);
@@ -343,6 +371,7 @@ public partial class StickStudioView : UserControl
     {
         InnerDzVal.Text = $"{InnerDzSlider.Value:F1}%";
         OuterSatVal.Text = $"{OuterSatSlider.Value:F0}%";
+        MaxOutXVal.Text = $"{MaxOutXSlider.Value:F0}%";
         ScaleXVal.Text = $"{ScaleXSlider.Value:F0}%";
         ScaleYVal.Text = $"{ScaleYSlider.Value:F0}%";
         AntiDzVal.Text = $"{AntiDzSlider.Value:F1}%";
@@ -350,5 +379,35 @@ public partial class StickStudioView : UserControl
         SpeedSensVal.Text = $"{SpeedSensSlider.Value:F0}%";
         RateLimitVal.Text = RateLimitSlider.Value < 0.1 ? "关闭" : $"{RateLimitSlider.Value:F1} /s";
         ReturnMultVal.Text = $"{ReturnMultSlider.Value:F2}x";
+        UpdateMaxOutputAngleHint();
+    }
+
+    private void UpdateMaxOutputAngleHint()
+    {
+        double pct = Math.Clamp(MaxOutXSlider.Value, 15.0, 100.0);
+        double ratio = pct / 100.0;
+        string nextHint;
+        if (_axis == SelectedAxis.RightStick)
+        {
+            nextHint = $"右摇杆 X 轴推到底最高输出 {pct:F0}% · 也可直接拖拽左侧曲线最右端黄点上下调节。";
+        }
+        else
+        {
+            float maxRad = _lastSnapshot.Telemetry.SteeringWheelAngleMaxRad;
+            if (_lastSnapshot.TelemetryConnected && maxRad > 0.2f)
+            {
+                double halfLockDeg = maxRad * 0.5 * (180.0 / Math.PI);
+                double cappedDeg = halfLockDeg * ratio;
+                nextHint = $"当前车单边满舵约 ±{halfLockDeg:F0}° → 推到底约 ±{cappedDeg:F0}° · 先按 100% 在 iRacing 校准转向后再调低上限即可生效。";
+            }
+            else
+            {
+                double refDeg = 180.0 * ratio;
+                nextHint = $"按单边 180° 满舵参考 · 推到底约 ±{refDeg:F0}°；可拖左图右端黄点调节，请先在 100% 下完成一次 iRacing 校准后再调低上限。";
+            }
+        }
+
+        if (!string.Equals(MaxOutAngleHintText.Text, nextHint, StringComparison.Ordinal))
+            MaxOutAngleHintText.Text = nextHint;
     }
 }

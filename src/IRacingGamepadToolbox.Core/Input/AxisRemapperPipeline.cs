@@ -208,6 +208,10 @@ public sealed class AxisRemapperPipeline
         ox *= Math.Clamp(cfg.SensitivityScaleX, 0.1f, 2.0f);
         oy *= Math.Clamp(cfg.SensitivityScaleY, 0.1f, 2.0f);
 
+        // Pure manual X-axis maximum output cap (lets players define custom max steering angle, e.g. 60%)
+        double maxOutX = cfg.MaxOutputX <= 0.01f ? 1.0 : Math.Clamp(cfg.MaxOutputX, 0.15, 1.0);
+        ox = Math.Clamp(ox, -1.0, 1.0) * maxOutX;
+
         // Pure manual speed-proportional steering gain scaling (LMU-style high-speed steadiness)
         if (cfg.SpeedSensitivity > 1e-4f && speedKph > 1.0f)
         {
@@ -218,7 +222,7 @@ public sealed class AxisRemapperPipeline
             ox *= speedGain;
         }
 
-        return ((float)Math.Clamp(ox, -1.0, 1.0), (float)Math.Clamp(oy, -1.0, 1.0));
+        return ((float)Math.Clamp(ox, -maxOutX, maxOutX), (float)Math.Clamp(oy, -1.0, 1.0));
     }
 
     private static float MapTrigger(

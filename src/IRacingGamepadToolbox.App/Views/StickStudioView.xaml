@@ -116,15 +116,38 @@
                         </DockPanel>
                         <Slider x:Name="OuterSatSlider" Minimum="65" Maximum="100" TickFrequency="1" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
 
-                        <!-- Deadzone Type & X/Y Scale (sticks only) -->
+                        <!-- Deadzone Type, Max Steering Output Ceiling & X/Y Scale (sticks only) -->
                         <StackPanel x:Name="StickOnlyPanel">
-                            <DockPanel Margin="0,0,0,16">
+                            <DockPanel Margin="0,0,0,14">
                                 <TextBlock Text="死区模式" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                 <ComboBox x:Name="DeadzoneModeCombo" DockPanel.Dock="Right" Width="180" SelectionChanged="DeadzoneModeCombo_Changed">
                                     <ComboBoxItem Content="圆形径向死区" />
                                     <ComboBoxItem Content="轴向独立死区" />
                                 </ComboBox>
                             </DockPanel>
+
+                            <!-- Custom Maximum X Output Ceiling (Steering Max Angle Limiter) -->
+                            <Border Style="{StaticResource InnerPanel}" Margin="0,0,0,14" Padding="12,10">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock x:Name="MaxOutXTitle" Text="最大转向输出上限" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
+                                        <TextBlock x:Name="MaxOutXVal" DockPanel.Dock="Right" Text="100%" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" />
+                                    </DockPanel>
+                                    <Slider x:Name="MaxOutXSlider" Minimum="15" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,0,8" ValueChanged="ParamSlider_Changed" />
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <Button Content="50%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" Click="QuickMaxOut50_Click" />
+                                        <Button Content="60%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" Click="QuickMaxOut60_Click" />
+                                        <Button Content="75%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" Click="QuickMaxOut75_Click" />
+                                        <Button Content="100%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Click="QuickMaxOut100_Click" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="MaxOutAngleHintText"
+                                               Text="推到底最高输出 100% · 可拖左图右端黄点调节；请先按 100% 在 iRacing 校准一次转向后再调低上限。"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               TextWrapping="Wrap"
+                                               LineHeight="17" />
+                                </StackPanel>
+                            </Border>
 
                             <DockPanel Margin="0,0,0,4">
                                 <TextBlock Text="X 轴敏感度倍率" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />

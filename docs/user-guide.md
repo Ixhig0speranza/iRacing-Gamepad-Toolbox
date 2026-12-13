@@ -1,13 +1,13 @@
-# iRacing 手柄工具箱 使用与配置指南 (v0.2)
+# iRacing 手柄工具箱 使用与配置指南 (v0.3)
 
 > **iRacing 手柄工具箱** 是一款基于 **C# / .NET 8 + WPF** 从零洁净室原创打造的 iRacing 多手柄触觉与自定义摇杆曲线调校台。
 > 100% 合规于 iRacing Sporting Code：**严禁且不包含任何自动反打 / 自动修方向闭环辅助**，全部摇杆曲线与车速敏感衰减均为纯手动输入调理。
 
 ---
 
-## 一、快速上手（直接运行 v0.2 单文件绿色版）
+## 一、快速上手（直接运行 v0.3 单文件绿色版）
 
-从 GitHub Releases 下载 `iRacing-Gamepad-Toolbox_v0.2_win-x64.zip` 并解压，包含以下文件：
+从 GitHub Releases 下载 `iRacing-Gamepad-Toolbox_v0.3_win-x64.zip` 并解压，包含以下文件：
 - **桌面图形化主程序（单文件）**：`IRacingGamepadToolbox.exe`
 - **硬件与遥测诊断工具（单文件）**：`IRacingGamepadToolbox.Probe.exe`
 
@@ -52,7 +52,9 @@
    - 在总览页点击 **「一键加入 HidHide 白名单」**（自动写入 `\\.\HidHide`）。
    - 打开 HidHide Configuration Client，在 Devices 页勾选隐藏你的物理手柄，使 iRacing **只能看到工具箱虚拟出来的 Xbox 360 手柄**，而工具箱自己同时拥有读取物理摇杆 + 写入物理扳机震动的双权限。
 3. **开启重映射**：进入「摇杆与曲线调校」，勾选右上角 **「启用虚拟手柄重映射」**（未勾选时摇杆与曲线编辑区会自动置灰锁定，避免误以为调节已生效）。
-4. **iRacing 内校准**：进入 iRacing → Options → Drive → 重新校准 Steering / Throttle / Brake 轴，同时关闭 iRacing 内置手柄震动，由工具箱全权输出触觉反馈。
+4. **iRacing 内校准与自定义最大转向角**：
+   - 先保持「最大转向输出上限」为 `100%`，进入 iRacing → Options → Drive → 重新校准 Steering / Throttle / Brake 轴，并关闭 iRacing 内置手柄震动。
+   - 校准完成后，如需限制推摇杆到底的最大方向盘角度（例如从单边 180° 限制到 90° 或 108°），在「摇杆与曲线调校」中将 **「最大转向输出上限」** 调至 `50%`、`60%` 或直接拖动左侧曲线最右端黄点即可，全程保留 100% 摇杆物理行程精度且绝不超出上限。
 
 ---
 

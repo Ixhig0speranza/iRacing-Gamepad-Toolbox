@@ -13,7 +13,7 @@
 
 ```text
 iRacingGamepadToolbox/
-├── Directory.Build.props                       # 统一 C# 12 / Nullable / Deterministic / v0.2.0 配置
+├── Directory.Build.props                       # 统一 C# 12 / Nullable / Deterministic / v0.3.0 配置
 ├── IRacingGamepadToolbox.sln                   # 解决方案入口
 ├── LICENSE                                     # GNU GPL-3.0 开源许可证
 ├── README.md                                   # 项目说明与快速上手

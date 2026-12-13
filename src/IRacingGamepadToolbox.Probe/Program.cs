@@ -20,7 +20,7 @@ internal static class Program
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
-            Console.Title = "iRacing 手柄工具箱 硬件与遥测诊断工具 v0.2";
+            Console.Title = "iRacing 手柄工具箱 硬件与遥测诊断工具 v0.3";
         }
         catch
         {
@@ -68,7 +68,7 @@ internal static class Program
         {
             Console.WriteLine();
             Console.WriteLine("============================================================");
-            Console.WriteLine("       iRacing 手柄工具箱 硬件与 iRacing 实时诊断工具 v0.2       ");
+            Console.WriteLine("       iRacing 手柄工具箱 硬件与 iRacing 实时诊断工具 v0.3       ");
             Console.WriteLine("============================================================");
             Console.WriteLine("  [1] 实时监视 iRacing 遥测与 360Hz 避震 (10秒，自动保存日志)");
             Console.WriteLine("  [2] 硬件与驱动环境体检 (DS5 / Xbox / XInput / ViGEmBus / iRacing)");
@@ -117,7 +117,7 @@ internal static class Program
 
     private static int PrintHelp()
     {
-        Console.WriteLine("iRacing 手柄工具箱 CLI Hardware & Unfocused Self-Test Probe v0.2");
+        Console.WriteLine("iRacing 手柄工具箱 CLI Hardware & Unfocused Self-Test Probe v0.3");
         Console.WriteLine("直接双击运行可进入交互式中文菜单，或传入以下命令行参数:");
         Console.WriteLine("  IRacingGamepadToolbox.Probe --list                 列出所有检测到的 DS5 / Xbox / XInput / ViGEmBus / HidHide 状态");
         Console.WriteLine("  IRacingGamepadToolbox.Probe --test-ds5-hid         原生 USB/BT HID 测试 DualSense 阻尼 + ABS + 打滑 + 左右握把");

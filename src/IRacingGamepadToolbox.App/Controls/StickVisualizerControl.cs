@@ -12,13 +12,15 @@ public sealed class StickVisualizerControl : FrameworkElement
 {
     private float _innerDeadzone = 0.04f;
     private float _outerSaturation = 0.98f;
+    private float _maxOutputX = 1.0f;
     private DeadzoneMode _deadzoneMode = DeadzoneMode.Radial;
     private float _rawX, _rawY, _mappedX, _mappedY;
 
-    public void UpdateTuning(float innerDeadzone, float outerSaturation, DeadzoneMode mode)
+    public void UpdateTuning(float innerDeadzone, float outerSaturation, DeadzoneMode mode, float maxOutputX = 1.0f)
     {
         _innerDeadzone = Math.Clamp(innerDeadzone, 0f, 0.45f);
         _outerSaturation = Math.Clamp(outerSaturation, 0.5f, 1.0f);
+        _maxOutputX = maxOutputX <= 0.01f ? 1.0f : Math.Clamp(maxOutputX, 0.15f, 1.0f);
         _deadzoneMode = mode;
         InvalidateVisual();
     }
@@ -71,6 +73,16 @@ public sealed class StickVisualizerControl : FrameworkElement
         {
             dc.DrawRectangle(innerFill, innerPen, new Rect(c.X - innerR, c.Y - r, innerR * 2, r * 2));
             dc.DrawRectangle(innerFill, innerPen, new Rect(c.X - r, c.Y - innerR, r * 2, innerR * 2));
+        }
+
+        // Optional X max-output ceiling vertical guide rails
+        if (_maxOutputX < 0.995f)
+        {
+            double maxXOffset = r * _maxOutputX;
+            var capPen = new Pen(new SolidColorBrush(Color.FromArgb(165, 255, 176, 32)), 1.2) { DashStyle = DashStyles.Dash };
+            double yHalf = Math.Sqrt(Math.Max(0.0, (r * r) - (maxXOffset * maxXOffset)));
+            dc.DrawLine(capPen, new Point(c.X - maxXOffset, c.Y - yHalf), new Point(c.X - maxXOffset, c.Y + yHalf));
+            dc.DrawLine(capPen, new Point(c.X + maxXOffset, c.Y - yHalf), new Point(c.X + maxXOffset, c.Y + yHalf));
         }
 
         // Raw point (white ring)
