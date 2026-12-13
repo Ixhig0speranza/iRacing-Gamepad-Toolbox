@@ -4,10 +4,15 @@
              Foreground="{StaticResource TextPrimaryBrush}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
         <StackPanel Margin="0,0,0,20">
-            <!-- Top Unified Global Controls Bar (Auto-adapts between DS5 and XBOX) -->
+            <!-- Top Unified Controls Bar (Auto-adapts between DS5 and XBOX) -->
             <Border Style="{StaticResource StudioCard}" Margin="0,0,0,16" Padding="20,14">
-                <DockPanel>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <CheckBox x:Name="MasterEnabledCheck" Content="启用扳机力反馈" FontSize="14" FontWeight="SemiBold" Margin="0,0,20,0" Checked="Global_Changed" Unchecked="Global_Changed" />
                         <CheckBox x:Name="PureVibCheck" Content="纯振动模式（仅DS5）" FontSize="13" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,18,0" Checked="Global_Changed" Unchecked="Global_Changed" />
                         <Border x:Name="ActiveModePill" Background="#0D262E" BorderBrush="#1C5A6B" BorderThickness="1" CornerRadius="10" Padding="10,3" VerticalAlignment="Center">
@@ -15,12 +20,12 @@
                         </Border>
                     </StackPanel>
 
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0">
                         <TextBlock Text="扳机总增益" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource TextSecondaryBrush}" />
                         <Slider x:Name="MasterGainSlider" Minimum="0" Maximum="250" Width="170" ValueChanged="MasterGain_Changed" />
                         <TextBlock x:Name="MasterGainVal" Text="100%" Width="50" FontSize="13" TextAlignment="Right" Foreground="{StaticResource AccentCyanBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </StackPanel>
-                </DockPanel>
+                </Grid>
             </Border>
 
             <!-- Two-Column Brake & Throttle Trigger Cards -->
@@ -32,12 +37,12 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0">
-                    <TextBlock x:Name="LeftColumnHeader" Text="L2 刹车扳机效果" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentRedBrush}" Margin="2,0,0,12" />
+                    <TextBlock x:Name="LeftColumnHeader" Text="L2 刹车调节" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentRedBrush}" Margin="2,0,0,12" />
                     <StackPanel x:Name="LeftTriggerCardsHost" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="2">
-                    <TextBlock x:Name="RightColumnHeader" Text="R2 油门扳机效果" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="2,0,0,12" />
+                    <TextBlock x:Name="RightColumnHeader" Text="R2 油门调节" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="2,0,0,12" />
                     <StackPanel x:Name="RightTriggerCardsHost" />
                 </StackPanel>
             </Grid>

@@ -67,16 +67,16 @@ public partial class BodyRumbleView : UserControl
 
     private void BuildAllMixerChannels()
     {
-        AddChannel(EffectIds.BodyGripTension, "1. 轮胎抓地极限张力", "弯中渐进载荷与摩擦圆利用率", b => b.GripTension, (b, v) => b with { GripTension = v });
-        AddChannel(EffectIds.BodyUndersteer, "2. 前轮转向不足 / 推头", "前轮打角超限与侧向抓地饱和", b => b.Understeer, (b, v) => b with { Understeer = v });
-        AddChannel(EffectIds.BodyOversteer, "3. 后轮转向过度 / 甩尾", "横摆角速度发散与车尾滑移", b => b.Oversteer, (b, v) => b with { Oversteer = v });
-        AddChannel(EffectIds.BodyBrakeLockupAbs, "4. 刹车抱死 / ABS 联动", "车身同步感受重刹锁死与 ABS 介入", b => b.BrakeLockupAbs, (b, v) => b with { BrakeLockupAbs = v });
-        AddChannel(EffectIds.BodyWheelspin, "5. 驱动轮加速空转", "出弯给油过多导致驱动轮打滑", b => b.Wheelspin, (b, v) => b with { Wheelspin = v });
-        AddChannel(EffectIds.BodyTireScrub, "6. 轮胎偏航拖拽 / 磨胎", "高速侧偏磨胎纹理", b => b.TireScrub, (b, v) => b with { TireScrub = v });
-        AddChannel(EffectIds.BodyKerbAndOffTrack, "7. 路肩波纹与压草 / 砂石", "四轮避震精确左右独立定位", b => b.KerbAndOffTrack, (b, v) => b with { KerbAndOffTrack = v });
-        AddChannel(EffectIds.BodySuspensionImpact, "8. 悬架垂向冲击与颠簸", "过坑、落地与起伏垂向冲击能量", b => b.SuspensionImpact, (b, v) => b with { SuspensionImpact = v });
-        AddChannel(EffectIds.BodyEngineRpm, "9. 引擎转速质感", "随转速渐变的引擎脉动底感", b => b.EngineRpm, (b, v) => b with { EngineRpm = v });
-        AddChannel(EffectIds.BodyBrakePitchLoad, "10. 重刹车身俯仰载荷", "大力减速重心前移厚重体感", b => b.BrakePitchLoad, (b, v) => b with { BrakePitchLoad = v });
+        AddChannel(EffectIds.BodyGripTension, "1. 抓地载荷反馈", "弯中渐进载荷与摩擦圆利用率", b => b.GripTension, (b, v) => b with { GripTension = v });
+        AddChannel(EffectIds.BodyUndersteer, "2. 前轮推头反馈", "前轮打角超限与侧向抓地饱和", b => b.Understeer, (b, v) => b with { Understeer = v });
+        AddChannel(EffectIds.BodyOversteer, "3. 后轮甩尾反馈", "横摆角速度发散与车尾滑移", b => b.Oversteer, (b, v) => b with { Oversteer = v });
+        AddChannel(EffectIds.BodyBrakeLockupAbs, "4. 刹车抱死联动", "车身同步感受重刹锁死与 ABS 介入", b => b.BrakeLockupAbs, (b, v) => b with { BrakeLockupAbs = v });
+        AddChannel(EffectIds.BodyWheelspin, "5. 驱动轮空转", "出弯给油过多导致驱动轮打滑", b => b.Wheelspin, (b, v) => b with { Wheelspin = v });
+        AddChannel(EffectIds.BodyTireScrub, "6. 轮胎磨胎反馈", "高速侧偏磨胎纹理", b => b.TireScrub, (b, v) => b with { TireScrub = v });
+        AddChannel(EffectIds.BodyKerbAndOffTrack, "7. 路肩压草反馈", "四轮避震精确左右独立定位", b => b.KerbAndOffTrack, (b, v) => b with { KerbAndOffTrack = v });
+        AddChannel(EffectIds.BodySuspensionImpact, "8. 悬架冲击反馈", "过坑、落地与起伏垂向冲击能量", b => b.SuspensionImpact, (b, v) => b with { SuspensionImpact = v });
+        AddChannel(EffectIds.BodyEngineRpm, "9. 引擎转速反馈", "随转速渐变的引擎脉动底感", b => b.EngineRpm, (b, v) => b with { EngineRpm = v });
+        AddChannel(EffectIds.BodyBrakePitchLoad, "10. 刹车俯仰反馈", "大力减速重心前移厚重体感", b => b.BrakePitchLoad, (b, v) => b with { BrakePitchLoad = v });
     }
 
     private void AddChannel(

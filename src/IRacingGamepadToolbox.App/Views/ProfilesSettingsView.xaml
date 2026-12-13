@@ -11,10 +11,10 @@
                     <ColumnDefinition Width="1.0*" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Left: Preset Library & Car Auto-Switch -->
+                <!-- Left: Preset Management & Car Auto-Switch -->
                 <Border Grid.Column="0" Style="{StaticResource StudioCard}">
                     <StackPanel>
-                        <TextBlock Text="配置预设库" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12" />
+                        <TextBlock Text="预设管理" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12" />
 
                         <ListBox x:Name="ProfileListBox"
                                  Height="225"
@@ -23,25 +23,25 @@
                         <TextBlock x:Name="ProfileDescriptionText" Text="" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,12,0,6" />
                         <TextBlock x:Name="ProfileKeywordsText" Text="" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
 
-                        <CheckBox x:Name="AutoSwitchCarCheck" Content="按 iRacing 车型自动切换匹配预设" Margin="0,0,0,14" Checked="Settings_Changed" Unchecked="Settings_Changed" />
+                        <CheckBox x:Name="AutoSwitchCarCheck" Content="按 iRacing 车型自动切换预设" Margin="0,0,0,14" Checked="Settings_Changed" Unchecked="Settings_Changed" />
 
                         <WrapPanel>
-                            <Button Content="复制为新预设" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Click="DuplicateProfile_Click" />
+                            <Button Content="复制预设" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Click="DuplicateProfile_Click" />
                             <Button Content="导入 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="ImportJson_Click" />
                             <Button Content="导出 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="ExportJson_Click" />
-                            <Button Content="恢复默认参数" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="ResetBuiltIn_Click" />
+                            <Button Content="恢复默认" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="ResetBuiltIn_Click" />
                         </WrapPanel>
                     </StackPanel>
                 </Border>
 
-                <!-- Right: System Settings & DSX v3 UDP Parameters (Icon Picker Removed) -->
+                <!-- Right: System Settings & DSX Connection -->
                 <Border Grid.Column="2" Style="{StaticResource StudioCard}">
                     <StackPanel>
-                        <TextBlock Text="系统设置与 DSX v3 参数" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,16" />
+                        <TextBlock Text="系统设置" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,16" />
 
                         <Border Style="{StaticResource InnerPanel}" Margin="0,0,0,16">
                             <StackPanel>
-                                <TextBlock Text="常规行为" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12" />
+                                <TextBlock Text="运行设置" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12" />
                                 <CheckBox x:Name="MinimizeTrayCheck" Content="关闭窗口时最小化到系统托盘" Margin="0,0,0,12" Checked="Settings_Changed" Unchecked="Settings_Changed" />
                                 <CheckBox x:Name="StartWithWinCheck" Content="Windows 开机自动启动" Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
                             </StackPanel>
@@ -49,7 +49,7 @@
 
                         <Border Style="{StaticResource InnerPanel}">
                             <StackPanel>
-                                <TextBlock Text="DSX v3 UDP 协同连接参数（仅DS5）" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,12" />
+                                <TextBlock Text="DSX 连接设置（仅DS5）" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,12" />
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
@@ -71,20 +71,24 @@
                                         <TextBox x:Name="DsxIndexBox" />
                                     </StackPanel>
                                 </Grid>
-                                <Button Content="应用配置并重连" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="ApplyDsx_Click" />
+                                <Button Content="应用并重连" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="ApplyDsx_Click" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
                 </Border>
             </Grid>
 
-            <!-- Live Diagnostic Log Viewer -->
+            <!-- Diagnostic Log Viewer -->
             <Border Style="{StaticResource StudioCard}">
                 <StackPanel>
-                    <DockPanel Margin="0,0,0,12">
-                        <TextBlock Text="实时诊断日志" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                        <Button DockPanel.Dock="Right" Content="一键导出日志" Style="{StaticResource SubtleButton}" Click="ExportLog_Click" />
-                    </DockPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="日志查看" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Content="导出日志" Style="{StaticResource SubtleButton}" HorizontalAlignment="Right" Click="ExportLog_Click" />
+                    </Grid>
                     <TextBox x:Name="LogTextBox"
                              Height="200"
                              IsReadOnly="True"

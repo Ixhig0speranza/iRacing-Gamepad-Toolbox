@@ -7,8 +7,12 @@
         <StackPanel Margin="0,0,0,20">
             <!-- Top Bar: Axis Selector Tabs + Virtual Remapper Toggle -->
             <Border Style="{StaticResource StudioCard}" Margin="0,0,0,12" Padding="14,12">
-                <DockPanel>
-                    <StackPanel Orientation="Horizontal">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal">
                         <RadioButton x:Name="AxisLeftStickTab" Content="左摇杆" IsChecked="True" Style="{StaticResource SegmentedTab}" Checked="AxisTab_Checked" />
                         <RadioButton x:Name="AxisRightStickTab" Content="右摇杆" Style="{StaticResource SegmentedTab}" Checked="AxisTab_Checked" />
                         <RadioButton x:Name="AxisL2Tab" Content="L2 / LT 刹车轴" Style="{StaticResource SegmentedTab}" Checked="AxisTab_Checked" />
@@ -16,13 +20,15 @@
                     </StackPanel>
 
                     <CheckBox x:Name="EnableRemapperCheck"
-                              DockPanel.Dock="Right"
+                              Grid.Column="1"
                               Content="启用虚拟手柄重映射"
                               FontWeight="SemiBold"
+                              HorizontalAlignment="Right"
                               VerticalAlignment="Center"
+                              Margin="12,0,0,0"
                               Checked="RemapperToggle_Changed"
                               Unchecked="RemapperToggle_Changed" />
-                </DockPanel>
+                </Grid>
             </Border>
 
             <!-- Live Remapper Requirement / Status Banner -->
@@ -32,7 +38,7 @@
                     BorderThickness="1"
                     CornerRadius="10"
                     Padding="16,12"
-                    Margin="0,0,0,16">
+                    Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock x:Name="RemapperBannerTitle"
                                Text="虚拟手柄重映射未开启 · 摇杆与曲线调节已锁定"
@@ -49,163 +55,18 @@
                 </StackPanel>
             </Border>
 
-            <!-- Main Two-Column Editor (Disabled & Dimmed When Virtual Remapper Is Off) -->
-            <Grid x:Name="EditorBodyGrid">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.18*" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="1.0*" />
-                </Grid.ColumnDefinitions>
-
-                <!-- Left: Interactive PCHIP Curve Canvas + 2D Stick Radar -->
-                <StackPanel Grid.Column="0">
-                    <Border Style="{StaticResource StudioCard}" Margin="0,0,0,16">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,12">
-                                <TextBlock Text="自定义灵敏度曲线" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock x:Name="LiveAxisReadoutText" DockPanel.Dock="Right" Text="原始 0.00 → 输出 0.00" FontSize="12.5" FontFamily="Consolas" Foreground="{StaticResource AccentAmberBrush}" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <ctrl:CurveEditorCanvas x:Name="CurveCanvas" Height="325" />
-                            <WrapPanel Margin="0,14,0,0">
-                                <Button Content="线性输出" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetLinear_Click" />
-                                <Button Content="前顶摇杆转向" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Click="PresetForwardRimCurve_Click" />
-                                <Button Content="LMU" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetLmuCurve_Click" />
-                                <Button Content="极限竞速 8" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="PresetForzaCurve_Click" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 2D Stick Radar (hidden for triggers) -->
-                    <Border x:Name="StickRadarCard" Style="{StaticResource StudioCard}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="196" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <ctrl:StickVisualizerControl x:Name="StickRadar" Width="178" Height="178" />
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0">
-                                <TextBlock Text="2D 摇杆死区与输出预览" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,10" />
-                                <TextBlock Text="• 红色虚线：内死区范围" FontSize="12.5" Foreground="{StaticResource AccentRedBrush}" Margin="0,0,0,5" />
-                                <TextBlock Text="• 琥珀虚线：外饱和与最大输出上限" FontSize="12.5" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,5" />
-                                <TextBlock Text="• 白点 / 青点：物理输入 / 曲线输出" FontSize="12.5" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,14" />
-                                <Button Content="校准当前摇杆中心零点" Style="{StaticResource SubtleButton}" HorizontalAlignment="Left" Click="CalibrateCenter_Click" />
-                                <TextBlock x:Name="CenterOffsetText" Text="中心偏移: X=0.000, Y=0.000" FontSize="11.5" FontFamily="Consolas" Foreground="{StaticResource TextMutedBrush}" Margin="0,8,0,0" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-
-                <!-- Right: Deadzone, Smoothing, Decoupled X/Y & Steering Conditioning -->
-                <Border Grid.Column="2" Style="{StaticResource StudioCard}">
-                    <StackPanel>
-                        <TextBlock Text="死区、平滑与转向手感参数" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,16" />
-
-                        <!-- Inner Deadzone -->
-                        <DockPanel Margin="0,0,0,4">
-                            <TextBlock Text="内死区" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
-                            <TextBlock x:Name="InnerDzVal" DockPanel.Dock="Right" Text="2.0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                        </DockPanel>
-                        <Slider x:Name="InnerDzSlider" Minimum="0" Maximum="35" TickFrequency="1" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
-
-                        <!-- Outer Saturation -->
-                        <DockPanel Margin="0,0,0,4">
-                            <TextBlock Text="外饱和点" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
-                            <TextBlock x:Name="OuterSatVal" DockPanel.Dock="Right" Text="98%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                        </DockPanel>
-                        <Slider x:Name="OuterSatSlider" Minimum="65" Maximum="100" TickFrequency="1" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
-
-                        <!-- Deadzone Type, Max Steering Output Ceiling & X/Y Scale (sticks only) -->
-                        <StackPanel x:Name="StickOnlyPanel">
-                            <DockPanel Margin="0,0,0,14">
-                                <TextBlock Text="死区模式" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                                <ComboBox x:Name="DeadzoneModeCombo" DockPanel.Dock="Right" Width="180" SelectionChanged="DeadzoneModeCombo_Changed">
-                                    <ComboBoxItem Content="圆形径向死区" />
-                                    <ComboBoxItem Content="轴向独立死区" />
-                                </ComboBox>
-                            </DockPanel>
-
-                            <!-- Custom Maximum X Output Ceiling (Steering Max Angle Limiter) -->
-                            <Border Style="{StaticResource InnerPanel}" Margin="0,0,0,14" Padding="12,10">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,4">
-                                        <TextBlock x:Name="MaxOutXTitle" Text="最大转向输出上限" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
-                                        <TextBlock x:Name="MaxOutXVal" DockPanel.Dock="Right" Text="100%" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" />
-                                    </DockPanel>
-                                    <Slider x:Name="MaxOutXSlider" Minimum="15" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,0,8" ValueChanged="ParamSlider_Changed" />
-                                    <WrapPanel Margin="0,0,0,6">
-                                        <Button Content="50%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" Click="QuickMaxOut50_Click" />
-                                        <Button Content="60%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" Click="QuickMaxOut60_Click" />
-                                        <Button Content="75%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" Click="QuickMaxOut75_Click" />
-                                        <Button Content="100%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Click="QuickMaxOut100_Click" />
-                                    </WrapPanel>
-                                    <TextBlock x:Name="MaxOutAngleHintText"
-                                               Text="推到底最高输出 100% · 可拖左图右端黄点调节；请先按 100% 在 iRacing 校准一次转向后再调低上限。"
-                                               FontSize="11.5"
-                                               Foreground="{StaticResource TextMutedBrush}"
-                                               TextWrapping="Wrap"
-                                               LineHeight="17" />
-                                </StackPanel>
-                            </Border>
-
-                            <DockPanel Margin="0,0,0,4">
-                                <TextBlock Text="X 轴敏感度倍率" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
-                                <TextBlock x:Name="ScaleXVal" DockPanel.Dock="Right" Text="100%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                            </DockPanel>
-                            <Slider x:Name="ScaleXSlider" Minimum="20" Maximum="150" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
-
-                            <DockPanel Margin="0,0,0,4">
-                                <TextBlock Text="Y 轴敏感度倍率" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
-                                <TextBlock x:Name="ScaleYVal" DockPanel.Dock="Right" Text="100%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                            </DockPanel>
-                            <Slider x:Name="ScaleYSlider" Minimum="20" Maximum="150" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
-                        </StackPanel>
-
-                        <!-- Anti-Deadzone -->
-                        <DockPanel Margin="0,0,0,4">
-                            <TextBlock Text="反死区补偿" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
-                            <TextBlock x:Name="AntiDzVal" DockPanel.Dock="Right" Text="0.0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                        </DockPanel>
-                        <Slider x:Name="AntiDzSlider" Minimum="0" Maximum="25" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
-
-                        <!-- Smoothing -->
-                        <DockPanel Margin="0,0,0,4">
-                            <TextBlock Text="One-Euro 低通平滑滤波" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
-                            <TextBlock x:Name="SmoothVal" DockPanel.Dock="Right" Text="0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                        </DockPanel>
-                        <Slider x:Name="SmoothSlider" Minimum="0" Maximum="100" Margin="0,0,0,16" ValueChanged="ParamSlider_Changed" />
-
-                        <!-- Left Stick High-Speed Steering Conditioning -->
-                        <Border x:Name="SteeringConditioningCard" Style="{StaticResource InnerPanel}" Margin="0,4,0,0">
-                            <StackPanel>
-                                <TextBlock Text="高速转向稳健调理" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,12" />
-
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="车速敏感转向衰减" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock x:Name="SpeedSensVal" DockPanel.Dock="Right" Text="0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
-                                </DockPanel>
-                                <Slider x:Name="SpeedSensSlider" Minimum="0" Maximum="75" Margin="0,0,0,12" ValueChanged="ParamSlider_Changed" />
-
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="转向速率平滑限幅" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock x:Name="RateLimitVal" DockPanel.Dock="Right" Text="关闭" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
-                                </DockPanel>
-                                <Slider x:Name="RateLimitSlider" Minimum="0" Maximum="12" TickFrequency="0.2" Margin="0,0,0,12" ValueChanged="ParamSlider_Changed" />
-
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock Text="松手回正速率倍率" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock x:Name="ReturnMultVal" DockPanel.Dock="Right" Text="1.00x" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
-                                </DockPanel>
-                                <Slider x:Name="ReturnMultSlider" Minimum="0.3" Maximum="2.0" TickFrequency="0.05" ValueChanged="ParamSlider_Changed" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <!-- Always-Readable Built-in iRacing Steering Calibration Guide -->
-            <Border Style="{StaticResource StudioCard}" Margin="0,16,0,0">
+            <!-- Always-Readable Built-in iRacing Steering Calibration Guide (Below Status Banner, Above Curve Editor) -->
+            <Border Style="{StaticResource StudioCard}" Margin="0,0,0,16" Padding="18,14">
                 <StackPanel>
-                    <TextBlock Text="iRacing 转向完美校准指南" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,12" />
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="转向校准" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="首次启用重映射后按步骤操作" FontSize="12" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    </Grid>
+
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -217,30 +78,304 @@
 
                         <Border Grid.Column="0" Style="{StaticResource InnerPanel}" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="步骤 1 · 先切 1:1 满量程" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,5" />
-                                <TextBlock Text="勾选「启用虚拟手柄重映射」，临时切到「默认」预设，或将最大转向输出上限拉到 100%、点「线性输出」并将转向速率平滑限幅归零。"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+                                <TextBlock Text="步骤 1 · 切换线性输出" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,4" />
+                                <TextBlock Text="勾选「启用虚拟手柄重映射」，临时切到「默认」预设，或将转向输出上限拉到 100%、点「线性输出」并将转向限速归零。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="17" />
                             </StackPanel>
                         </Border>
 
                         <Border Grid.Column="2" Style="{StaticResource InnerPanel}" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="步骤 2 · 纯水平推杆防串轴" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,5" />
-                                <TextBlock Text="在 iRacing 的 Configure Controls 转向校准中，切勿向前顶或画圆，纯水平向左顶死停半秒读到 0，再纯水平向右顶死停半秒读到 65535，松手回中读到 32767 后完成。"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+                                <TextBlock Text="步骤 2 · 水平推杆校准" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,4" />
+                                <TextBlock Text="在 iRacing 的 Configure Controls 转向校准中，切勿向前顶或画圆，水平向左顶死停半秒读到 0，再水平向右顶死停半秒读到 65535，松手回中读到 32767 后完成。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="17" />
                             </StackPanel>
                         </Border>
 
                         <Border Grid.Column="4" Style="{StaticResource InnerPanel}" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="步骤 3 · 切回曲线与转角上限" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,0,5" />
-                                <TextBlock Text="校准点 Done 完成后，再切回你的个人曲线如「LMU」或「前顶摇杆转向」，把最大转向输出上限调至 50% 或 60% 等目标比例，死区、曲线与最大转角即刻精准生效。"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+                                <TextBlock Text="步骤 3 · 恢复曲线设置" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,0,4" />
+                                <TextBlock Text="校准点 Done 完成后，再切回「LMU」或「前顶摇杆转向」等曲线，将转向输出上限调至 50% 或 60% 等目标比例，死区、曲线与转角上限即刻生效。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="17" />
                             </StackPanel>
                         </Border>
                     </Grid>
                 </StackPanel>
             </Border>
+
+            <!-- Main Editor Body (Disabled & Dimmed When Virtual Remapper Is Off) -->
+            <StackPanel x:Name="EditorBodyGrid">
+                <!-- Row 1: Curve Editor (Left) + Output Preview (Right) -->
+                <Grid Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.3*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="1.0*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: Sensitivity Curve Editor -->
+                    <Border Grid.Column="0" Style="{StaticResource StudioCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="灵敏度曲线调节" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="LiveAxisReadoutText"
+                                           Grid.Column="1"
+                                           Text="原始 X=+0.00 → 映射 X=+0.00"
+                                           FontSize="12"
+                                           FontFamily="Consolas"
+                                           Foreground="{StaticResource AccentAmberBrush}"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           Margin="12,0,0,0" />
+                            </Grid>
+
+                            <ctrl:CurveEditorCanvas x:Name="CurveCanvas" Height="295" />
+
+                            <WrapPanel Margin="0,14,0,0">
+                                <Button Content="线性输出" Style="{StaticResource SubtleButton}" Margin="0,0,8,0" Click="PresetLinear_Click" />
+                                <Button Content="前顶摇杆转向" Style="{StaticResource AccentButton}" Margin="0,0,8,0" Click="PresetForwardRimCurve_Click" />
+                                <Button Content="LMU" Style="{StaticResource SubtleButton}" Margin="0,0,8,0" Click="PresetLmuCurve_Click" />
+                                <Button Content="极限竞速 8" Style="{StaticResource SubtleButton}" Click="PresetForzaCurve_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Right: Output Preview -->
+                    <Border x:Name="OutputPreviewCard" Grid.Column="2" Style="{StaticResource StudioCard}">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="输出预览" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="CenterOffsetText"
+                                           Grid.Column="1"
+                                           Text="偏移 X=0.000, Y=0.000"
+                                           FontSize="11.5"
+                                           FontFamily="Consolas"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           Margin="12,0,0,0" />
+                            </Grid>
+
+                            <!-- Stick 2D Output Preview -->
+                            <StackPanel x:Name="StickPreviewPanel" VerticalAlignment="Center">
+                                <ctrl:StickVisualizerControl x:Name="StickRadar" Width="212" Height="212" HorizontalAlignment="Center" Margin="0,2,0,14" />
+
+                                <WrapPanel HorizontalAlignment="Center" Margin="0,0,0,12">
+                                    <TextBlock Text="● 红色虚线：内死区" FontSize="11.5" Foreground="{StaticResource AccentRedBrush}" Margin="0,0,12,4" />
+                                    <TextBlock Text="● 琥珀虚线：外饱和与上限" FontSize="11.5" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,12,4" />
+                                    <TextBlock Text="● 白点/青点：原始/输出" FontSize="11.5" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,4" />
+                                </WrapPanel>
+
+                                <Button Content="校准中心零点" Style="{StaticResource SubtleButton}" HorizontalAlignment="Center" Padding="16,7" Click="CalibrateCenter_Click" />
+                            </StackPanel>
+
+                            <!-- Trigger 1D Output Preview (Shown for L2/R2 tabs) -->
+                            <StackPanel x:Name="TriggerPreviewPanel" Visibility="Collapsed" VerticalAlignment="Center" Margin="4,0,4,0">
+                                <Border Style="{StaticResource InnerPanel}" Padding="16,16" Margin="0,0,0,14">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="物理行程输入" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock x:Name="TriggerRawVal" Grid.Column="1" Text="0%" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <ProgressBar x:Name="TriggerRawBar" Height="10" Maximum="100" Foreground="{StaticResource AccentCyanBrush}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource InnerPanel}" Padding="16,16">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="曲线映射输出" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock x:Name="TriggerMappedVal" Grid.Column="1" Text="0%" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" HorizontalAlignment="Right" />
+                                        </Grid>
+                                        <ProgressBar x:Name="TriggerMappedBar" Height="10" Maximum="100" Foreground="{StaticResource AccentAmberBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Row 2: Deadzone (Left) + Steering Sensitivity (Right) -->
+                <Grid x:Name="LowerTuningGrid" Margin="0,0,0,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.0*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="1.0*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: Deadzone & Filtering -->
+                    <Border x:Name="DeadzoneCard" Grid.Column="0" Style="{StaticResource StudioCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="死区调节" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="行程范围与平滑设置" FontSize="12" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                            </Grid>
+
+                            <Grid x:Name="DeadzoneModeRow" Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="死区模式" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                <ComboBox x:Name="DeadzoneModeCombo" Grid.Column="1" Width="176" HorizontalAlignment="Right" SelectionChanged="DeadzoneModeCombo_Changed">
+                                    <ComboBoxItem Content="圆形径向死区" />
+                                    <ComboBoxItem Content="轴向独立死区" />
+                                </ComboBox>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="内死区" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="InnerDzVal" Grid.Column="1" Text="2.0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
+                            </Grid>
+                            <Slider x:Name="InnerDzSlider" Minimum="0" Maximum="35" TickFrequency="1" Margin="0,0,0,12" ValueChanged="ParamSlider_Changed" />
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="外饱和点" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="OuterSatVal" Grid.Column="1" Text="98%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
+                            </Grid>
+                            <Slider x:Name="OuterSatSlider" Minimum="65" Maximum="100" TickFrequency="1" Margin="0,0,0,12" ValueChanged="ParamSlider_Changed" />
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="反死区补偿" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="AntiDzVal" Grid.Column="1" Text="0.0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
+                            </Grid>
+                            <Slider x:Name="AntiDzSlider" Minimum="0" Maximum="25" Margin="0,0,0,12" ValueChanged="ParamSlider_Changed" />
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="平滑滤波" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="SmoothVal" Grid.Column="1" Text="0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
+                            </Grid>
+                            <Slider x:Name="SmoothSlider" Minimum="0" Maximum="100" ValueChanged="ParamSlider_Changed" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Right: Steering Sensitivity & Output Ceiling (Sticks Only) -->
+                    <Border x:Name="SensitivityCard" Grid.Column="2" Style="{StaticResource StudioCard}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="SensitivityCardTitle" Grid.Column="0" Text="转向灵敏度调节" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="转角上限与轴向倍率" FontSize="12" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                            </Grid>
+
+                            <Border Style="{StaticResource InnerPanel}" Margin="0,0,0,14" Padding="12,10">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,4">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="MaxOutXTitle" Grid.Column="0" Text="转向输出上限" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
+                                        <TextBlock x:Name="MaxOutXVal" Grid.Column="1" Text="100%" FontSize="13" FontWeight="Bold" Foreground="{StaticResource AccentAmberBrush}" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <Slider x:Name="MaxOutXSlider" Minimum="15" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" Margin="0,0,0,8" ValueChanged="ParamSlider_Changed" />
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <Button Content="50%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" Click="QuickMaxOut50_Click" />
+                                        <Button Content="60%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" Click="QuickMaxOut60_Click" />
+                                        <Button Content="75%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Margin="0,0,6,0" Click="QuickMaxOut75_Click" />
+                                        <Button Content="100%" Style="{StaticResource SubtleButton}" Padding="10,4" FontSize="11.5" Click="QuickMaxOut100_Click" />
+                                    </WrapPanel>
+                                    <TextBlock x:Name="MaxOutAngleHintText"
+                                               Text="推到底最高输出 100% · 可拖上方曲线右端黄点调节；请先按 100% 在 iRacing 校准一次转向后再调低上限。"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               TextWrapping="Wrap"
+                                               LineHeight="17" />
+                                </StackPanel>
+                            </Border>
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="X 轴灵敏度倍率" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="ScaleXVal" Grid.Column="1" Text="100%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
+                            </Grid>
+                            <Slider x:Name="ScaleXSlider" Minimum="20" Maximum="150" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
+
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Y 轴灵敏度倍率" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="ScaleYVal" Grid.Column="1" Text="100%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
+                            </Grid>
+                            <Slider x:Name="ScaleYSlider" Minimum="20" Maximum="150" ValueChanged="ParamSlider_Changed" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Row 3: High-Speed Steering Adjustment (Left Stick Only, Clean 3-Column Strip) -->
+                <Border x:Name="SteeringConditioningCard" Style="{StaticResource StudioCard}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="高速转向调节" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="仅作用于左摇杆转向轴" FontSize="12" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0">
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="车速转向衰减" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="SpeedSensVal" Grid.Column="1" Text="0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Slider x:Name="SpeedSensSlider" Minimum="0" Maximum="75" ValueChanged="ParamSlider_Changed" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2">
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="转向限速" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="RateLimitVal" Grid.Column="1" Text="关闭" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Slider x:Name="RateLimitSlider" Minimum="0" Maximum="12" TickFrequency="0.2" ValueChanged="ParamSlider_Changed" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="4">
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="回正倍率" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="ReturnMultVal" Grid.Column="1" Text="1.00x" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Slider x:Name="ReturnMultSlider" Minimum="0.3" Maximum="2.0" TickFrequency="0.05" ValueChanged="ParamSlider_Changed" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

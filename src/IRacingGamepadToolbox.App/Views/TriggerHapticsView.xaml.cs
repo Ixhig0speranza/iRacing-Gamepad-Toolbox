@@ -85,8 +85,8 @@ public partial class TriggerHapticsView : UserControl
         ActiveModeText.Foreground = (Brush)FindResource(isXbox ? "AccentGreenBrush" : "AccentCyanBrush");
         ActiveModeText.Text = isXbox ? "自动切换：XBOX 参数" : "自动切换：DS5 参数";
 
-        LeftColumnHeader.Text = isXbox ? "LT 刹车扳机效果" : "L2 刹车扳机效果";
-        RightColumnHeader.Text = isXbox ? "RT 油门扳机效果" : "R2 油门扳机效果";
+        LeftColumnHeader.Text = isXbox ? "LT 刹车调节" : "L2 刹车调节";
+        RightColumnHeader.Text = isXbox ? "RT 油门调节" : "R2 油门调节";
 
         // Hide DS5-only options automatically when an Xbox controller is active
         PureVibCheck.Visibility = isXbox ? Visibility.Collapsed : Visibility.Visible;
@@ -112,27 +112,27 @@ public partial class TriggerHapticsView : UserControl
     private void BuildAllCards()
     {
         // Left Brake Trigger Cards
-        AddVibrationCard(LeftTriggerCardsHost, EffectIds.L2Abs, "1. 原生 ABS 激活弹脚", "读取 iRacing 原生 ABS 介入信号输出脉冲弹脚",
+        AddVibrationCard(LeftTriggerCardsHost, EffectIds.L2Abs, "1. ABS 激活弹脚", "读取 iRacing 原生 ABS 介入信号输出脉冲弹脚",
             t => t.LeftTrigger.AbsPulse, (t, v) => t with { LeftTrigger = t.LeftTrigger with { AbsPulse = v } }, showPulseMs: false);
-        AddVibrationCard(LeftTriggerCardsHost, EffectIds.L2NonAbsLockup, "2. 非 ABS 轮胎抱死抖动", "适配方程式与无 ABS 车型重刹抱死预警",
+        AddVibrationCard(LeftTriggerCardsHost, EffectIds.L2NonAbsLockup, "2. 轮胎抱死抖动", "适配方程式与无 ABS 车型重刹抱死预警",
             t => t.LeftTrigger.NonAbsLockup, (t, v) => t with { LeftTrigger = t.LeftTrigger with { NonAbsLockup = v } }, showPulseMs: false);
-        AddVibrationCard(LeftTriggerCardsHost, EffectIds.L2BrakeOnKerb, "3. 制动压路肩抖动", "踩刹车压过路肩时叠加四轮高频冲击",
+        AddVibrationCard(LeftTriggerCardsHost, EffectIds.L2BrakeOnKerb, "3. 压路肩抖动", "踩刹车压过路肩时叠加四轮高频冲击",
             t => t.LeftTrigger.BrakeOnKerb, (t, v) => t with { LeftTrigger = t.LeftTrigger with { BrakeOnKerb = v } }, showPulseMs: false);
-        AddDampingCard(LeftTriggerCardsHost, EffectIds.L2ProgressiveDamping, "4. 渐进式刹车基础阻尼（仅DS5）", "随制动压力渐进变硬模拟真实刹车脚感",
+        AddDampingCard(LeftTriggerCardsHost, EffectIds.L2ProgressiveDamping, "4. 刹车阻尼调节（仅DS5）", "随制动压力渐进变硬模拟真实刹车脚感",
             t => t.LeftTrigger.ProgressiveDamping, (t, v) => t with { LeftTrigger = t.LeftTrigger with { ProgressiveDamping = v } });
 
         // Right Throttle Trigger Cards
-        AddVibrationCard(RightTriggerCardsHost, EffectIds.R2TractionControl, "1. TC 牵引力控制介入", "电子牵引力限扭介入时触发清晰脉冲",
+        AddVibrationCard(RightTriggerCardsHost, EffectIds.R2TractionControl, "1. TC 介入提示", "电子牵引力限扭介入时触发清晰脉冲",
             t => t.RightTrigger.TractionControl, (t, v) => t with { RightTrigger = t.RightTrigger with { TractionControl = v } }, showPulseMs: false);
-        AddVibrationCard(RightTriggerCardsHost, EffectIds.R2Wheelspin, "2. 驱动轮空转打滑", "后轮转速超前或抓地丧失时即时提醒收油",
+        AddVibrationCard(RightTriggerCardsHost, EffectIds.R2Wheelspin, "2. 驱动轮打滑", "后轮转速超前或抓地丧失时即时提醒收油",
             t => t.RightTrigger.Wheelspin, (t, v) => t with { RightTrigger = t.RightTrigger with { Wheelspin = v } }, showPulseMs: false);
-        AddVibrationCard(RightTriggerCardsHost, EffectIds.R2PowerOversteer, "3. 出弯动力甩尾警示", "出弯给油伴随车尾横摆发散时提示修正",
+        AddVibrationCard(RightTriggerCardsHost, EffectIds.R2PowerOversteer, "3. 出弯甩尾警示", "出弯给油伴随车尾横摆发散时提示修正",
             t => t.RightTrigger.PowerOversteer, (t, v) => t with { RightTrigger = t.RightTrigger with { PowerOversteer = v } }, showPulseMs: false);
-        AddVibrationCard(RightTriggerCardsHost, EffectIds.R2GearShiftKick, "4. 换挡瞬间机械顿挫脉冲", "升降挡瞬间触发干脆利落的机械换挡反馈",
+        AddVibrationCard(RightTriggerCardsHost, EffectIds.R2GearShiftKick, "4. 换挡顿挫触发", "升降挡瞬间触发干脆利落的机械换挡反馈",
             t => t.RightTrigger.GearShiftKick, (t, v) => t with { RightTrigger = t.RightTrigger with { GearShiftKick = v } }, showPulseMs: true);
-        AddVibrationCard(RightTriggerCardsHost, EffectIds.R2RedlineCue, "5. 接近红线换挡提示", "临近最佳换挡转速时触发高频换挡提示",
+        AddVibrationCard(RightTriggerCardsHost, EffectIds.R2RedlineCue, "5. 红线换挡提示", "临近最佳换挡转速时触发高频换挡提示",
             t => t.RightTrigger.RedlineCue, (t, v) => t with { RightTrigger = t.RightTrigger with { RedlineCue = v } }, showPulseMs: false);
-        AddDampingCard(RightTriggerCardsHost, EffectIds.R2ThrottleDamping, "6. 油门基础阻尼与抓地极限变重（仅DS5）", "弯中临近轮胎抓地极限时油门变重提醒控制油门",
+        AddDampingCard(RightTriggerCardsHost, EffectIds.R2ThrottleDamping, "6. 油门阻尼调节（仅DS5）", "弯中临近轮胎抓地极限时油门变重提醒控制油门",
             t => t.RightTrigger.ThrottleDamping, (t, v) => t with { RightTrigger = t.RightTrigger with { ThrottleDamping = v } });
     }
 

@@ -36,15 +36,19 @@ public partial class StickStudioView : UserControl
         EnableRemapperCheck.IsChecked = profile.Input.EnableVirtualRemapper;
 
         bool isStick = _axis is SelectedAxis.LeftStick or SelectedAxis.RightStick;
-        StickRadarCard.Visibility = isStick ? Visibility.Visible : Visibility.Collapsed;
-        StickOnlyPanel.Visibility = isStick ? Visibility.Visible : Visibility.Collapsed;
+        StickPreviewPanel.Visibility = isStick ? Visibility.Visible : Visibility.Collapsed;
+        TriggerPreviewPanel.Visibility = isStick ? Visibility.Collapsed : Visibility.Visible;
+        DeadzoneModeRow.Visibility = isStick ? Visibility.Visible : Visibility.Collapsed;
+        SensitivityCard.Visibility = isStick ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumnSpan(DeadzoneCard, isStick ? 1 : 3);
         SteeringConditioningCard.Visibility = _axis == SelectedAxis.LeftStick ? Visibility.Visible : Visibility.Collapsed;
 
         if (isStick)
         {
             var s = _axis == SelectedAxis.LeftStick ? profile.Input.LeftStick : profile.Input.RightStick;
             float maxOutX = s.MaxOutputX <= 0.01f ? 1.0f : Math.Clamp(s.MaxOutputX, 0.15f, 1.0f);
-            MaxOutXTitle.Text = _axis == SelectedAxis.LeftStick ? "最大转向输出上限" : "X 轴最大输出上限";
+            SensitivityCardTitle.Text = _axis == SelectedAxis.LeftStick ? "转向灵敏度调节" : "摇杆灵敏度调节";
+            MaxOutXTitle.Text = _axis == SelectedAxis.LeftStick ? "转向输出上限" : "X 轴输出上限";
             CurveCanvas.SetCurve(s.Curve);
             CurveCanvas.SetOutputCeiling(maxOutX, allowEdit: true);
             StickRadar.UpdateTuning(s.InnerDeadzone, s.OuterSaturation, s.DeadzoneMode, maxOutX);
@@ -59,11 +63,12 @@ public partial class StickStudioView : UserControl
             SpeedSensSlider.Value = s.SpeedSensitivity * 100.0;
             RateLimitSlider.Value = s.SteeringRateLimit;
             ReturnMultSlider.Value = s.SteeringReturnRateMultiplier;
-            CenterOffsetText.Text = $"中心偏移: X={s.CenterOffsetX:+0.000;-0.000}, Y={s.CenterOffsetY:+0.000;-0.000}";
+            CenterOffsetText.Text = $"偏移 X={s.CenterOffsetX:+0.000;-0.000}, Y={s.CenterOffsetY:+0.000;-0.000}";
         }
         else
         {
             var t = _axis == SelectedAxis.LeftTrigger ? profile.Input.LeftTrigger : profile.Input.RightTrigger;
+            CenterOffsetText.Text = _axis == SelectedAxis.LeftTrigger ? "L2 / LT 刹车行程" : "R2 / RT 油门行程";
             CurveCanvas.SetCurve(t.Curve);
             CurveCanvas.SetOutputCeiling(1.0, allowEdit: false);
             InnerDzSlider.Value = t.InnerDeadzone * 100.0;
@@ -99,10 +104,18 @@ public partial class StickStudioView : UserControl
             case SelectedAxis.LeftTrigger:
                 CurveCanvas.SetLivePoint(snap.RawInput.LeftTrigger, snap.RemappedInput.LeftTrigger);
                 LiveAxisReadoutText.Text = $"原始 LT={snap.RawInput.LeftTrigger * 100f:F0}% → 映射 LT={snap.RemappedInput.LeftTrigger * 100f:F0}%";
+                TriggerRawBar.Value = snap.RawInput.LeftTrigger * 100.0;
+                TriggerRawVal.Text = $"{snap.RawInput.LeftTrigger * 100f:F0}%";
+                TriggerMappedBar.Value = snap.RemappedInput.LeftTrigger * 100.0;
+                TriggerMappedVal.Text = $"{snap.RemappedInput.LeftTrigger * 100f:F0}%";
                 break;
             case SelectedAxis.RightTrigger:
                 CurveCanvas.SetLivePoint(snap.RawInput.RightTrigger, snap.RemappedInput.RightTrigger);
                 LiveAxisReadoutText.Text = $"原始 RT={snap.RawInput.RightTrigger * 100f:F0}% → 映射 RT={snap.RemappedInput.RightTrigger * 100f:F0}%";
+                TriggerRawBar.Value = snap.RawInput.RightTrigger * 100.0;
+                TriggerRawVal.Text = $"{snap.RawInput.RightTrigger * 100f:F0}%";
+                TriggerMappedBar.Value = snap.RemappedInput.RightTrigger * 100.0;
+                TriggerMappedVal.Text = $"{snap.RemappedInput.RightTrigger * 100f:F0}%";
                 break;
         }
     }
@@ -158,7 +171,7 @@ public partial class StickStudioView : UserControl
                 border: Color.FromRgb(127, 29, 29),
                 titleColor: Color.FromRgb(248, 113, 113),
                 title: "未检测到 ViGEmBus 驱动 · 虚拟重映射无法生效",
-                detail: "调节摇杆死区与曲线必须依赖 ViGEmBus 虚拟手柄驱动。请先安装 ViGEmBus 驱动，再到「总览与设备通道」点击刷新驱动状态。");
+                detail: "调节摇杆死区与曲线必须依赖 ViGEmBus 虚拟手柄驱动。请先安装 ViGEmBus 驱动，再到「设备总览」点击刷新驱动。");
             return;
         }
 
@@ -192,7 +205,7 @@ public partial class StickStudioView : UserControl
                 border: Color.FromRgb(107, 76, 18),
                 titleColor: Color.FromRgb(251, 191, 36),
                 title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · 需加入 HidHide 白名单",
-                detail: "检测到已安装 HidHide，但本程序尚未加入白名单。请回到「总览与设备通道」点击「一键加入 HidHide 白名单」，确保工具箱可读取并自动隔离物理手柄。");
+                detail: "检测到已安装 HidHide，但本程序尚未加入白名单。请回到「设备总览」点击「加入白名单」，确保工具箱可读取并自动隔离物理手柄。");
         }
         else if (snap.HidHideDetected)
         {
@@ -399,7 +412,7 @@ public partial class StickStudioView : UserControl
         string nextHint;
         if (_axis == SelectedAxis.RightStick)
         {
-            nextHint = $"右摇杆 X 轴推到底最高输出 {pct:F0}% · 也可直接拖拽左侧曲线最右端黄点上下调节。";
+            nextHint = $"右摇杆 X 轴推到底最高输出 {pct:F0}% · 也可直接拖拽上方曲线最右端黄点上下调节。";
         }
         else
         {
@@ -413,7 +426,7 @@ public partial class StickStudioView : UserControl
             else
             {
                 double refDeg = 180.0 * ratio;
-                nextHint = $"按单边 180° 满舵参考 · 推到底约 ±{refDeg:F0}°；可拖左图右端黄点调节，请先在 100% 下完成一次 iRacing 校准后再调低上限。";
+                nextHint = $"按单边 180° 满舵参考 · 推到底约 ±{refDeg:F0}°；可拖上方曲线右端黄点调节，请先在 100% 下完成一次 iRacing 校准后再调低上限。";
             }
         }
 

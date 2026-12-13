@@ -63,9 +63,9 @@ public partial class DashboardView : UserControl
         AutoModeBadgeText.Text = isXboxMode ? "自动参数：XBOX" : "自动参数：DS5";
 
         SetBadge(CapBodyBadge, CapBodyText, caps.HasBodyMotors, "机身双马达");
-        SetBadge(CapTrigVibBadge, CapTrigVibText, caps.HasTriggerRumble, "独立扳机振动");
+        SetBadge(CapTrigVibBadge, CapTrigVibText, caps.HasTriggerRumble, "扳机振动");
         SetBadge(CapDampBadge, CapDampText, caps.HasAdaptiveResistance, "物理阻尼（仅DS5）");
-        SetBadge(CapBgBadge, CapBgText, caps.SupportsBackgroundTriggerHaptics, "后台无焦点稳定");
+        SetBadge(CapBgBadge, CapBgText, caps.SupportsBackgroundTriggerHaptics, "后台稳定");
 
         bool canDamp = snap.BackendConnected && caps.HasAdaptiveResistance;
         TestL2DampBtn.IsEnabled = canDamp;
@@ -99,13 +99,13 @@ public partial class DashboardView : UserControl
         if (snap.RemapperActive)
         {
             string slotInfo = snap.VirtualXInputSlot >= 0 ? $" · XInput #{snap.VirtualXInputSlot}" : string.Empty;
-            string cloakInfo = snap.HidHidePhysicalCloaked ? $" · 已自动隐藏 {snap.HidHideCloakedCount} 个物理接口" : string.Empty;
-            RemapperRuntimeText.Text = $"虚拟重映射：运行中 · 虚拟 Xbox 360{slotInfo}{cloakInfo}";
+            string cloakInfo = snap.HidHidePhysicalCloaked ? $" · 已隐藏 {snap.HidHideCloakedCount} 个物理接口" : string.Empty;
+            RemapperRuntimeText.Text = $"运行中 · 虚拟 Xbox 360{slotInfo}{cloakInfo}";
             RemapperRuntimeText.Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153));
         }
         else
         {
-            RemapperRuntimeText.Text = $"虚拟重映射：{snap.RemapperStatusMessage}";
+            RemapperRuntimeText.Text = snap.RemapperStatusMessage;
             RemapperRuntimeText.Foreground = new SolidColorBrush(Color.FromRgb(161, 161, 170));
         }
 

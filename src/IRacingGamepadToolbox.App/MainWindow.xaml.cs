@@ -215,11 +215,11 @@ public partial class MainWindow : Window, IDisposable
         BodyRumblePage.Visibility = sender == NavBodyRumble ? Visibility.Visible : Visibility.Collapsed;
         ProfilesPage.Visibility = sender == NavProfiles ? Visibility.Visible : Visibility.Collapsed;
 
-        PageHeaderTitle.Text = sender == NavDashboard ? "总览与设备通道"
-            : sender == NavStickStudio ? "摇杆与曲线调校"
-            : sender == NavTriggerHaptics ? "扳机振动与阻尼"
-            : sender == NavBodyRumble ? "手柄机身震动"
-            : "配置预设与设置";
+        PageHeaderTitle.Text = sender == NavDashboard ? "设备总览"
+            : sender == NavStickStudio ? "摇杆调校"
+            : sender == NavTriggerHaptics ? "扳机调节"
+            : sender == NavBodyRumble ? "机身震动"
+            : "预设设置";
     }
 
     private void MinimizeWindow_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
