@@ -3,14 +3,20 @@ using IRacingGamepadToolbox.Core.Models;
 namespace IRacingGamepadToolbox.Hardware.XboxOne;
 
 /// <summary>
-/// Clean-room encoder for Xbox One S / Xbox Series X|S Bluetooth/HID Output Report 0x03
+/// Clean-room encoder for Xbox One S / Xbox Series X|S & compatible 3rd-party Bluetooth/HID Output Report 0x03
 /// driving all 4 independent rumble motors (Left Trigger, Right Trigger, Left Grip, Right Grip).
 /// </summary>
 public static class XboxOneProtocol
 {
     public const int OutputReportLength = 9;
+    public const ushort HidUsagePageGenericDesktop = 0x0001;
+    public const ushort HidUsageGamepad = 0x0005;
+    public const ushort HidUsageJoystick = 0x0004;
 
-    // Known Microsoft Xbox One / Series X|S USB & Bluetooth PIDs
+    /// <summary>
+    /// Known Microsoft Xbox One / Series X|S Bluetooth & native HID PIDs that accept Report 0x03
+    /// (intentionally omits virtual xboxgip XInput shim 0x02FF which does not accept BT HID 0x03).
+    /// </summary>
     public static readonly ushort[] KnownProductIds =
     [
         0x02E0, // Xbox One S (BT old FW)
@@ -22,10 +28,42 @@ public static class XboxOneProtocol
         0x0B22, // Xbox Elite Series 2 (BT BLE)
         0x02EA, // Xbox One S (USB)
         0x02DD, // Xbox One (USB)
-        0x02FF, // Xbox One (GIP)
         0x0B00, // Xbox Elite Series 2 (USB)
         0x0B12  // Xbox Series X|S (USB)
     ];
+
+    /// <summary>
+    /// Known 3rd-party Xbox-protocol controller vendors (Flydigi, GameSir, 8BitDo, PowerA, PDP, Razer, Turtle Beach, Hori)
+    /// that expose standard Xbox Bluetooth HID Report 0x03 impulse triggers.
+    /// </summary>
+    public static readonly ushort[] KnownThirdPartyXboxVendorIds =
+    [
+        0x37D7, // Flydigi (飞智)
+        0x3537, // GameSir (盖世小鸡)
+        0x2DC8, // 8BitDo (八位堂)
+        0x20D6, // PowerA
+        0x0E6F, // PDP / Victrix
+        0x1532, // Razer
+        0x10F5, // Turtle Beach
+        0x0F0D, // Hori
+        0x24C6  // PowerA / BDA
+    ];
+
+    /// <summary>
+    /// Resolves final LT/RT impulse trigger intensities [0, 1] for Xbox One hardware.
+    /// Uses the independently shaped <see cref="HapticFrame.LeftTriggerImpulse"/> / <see cref="HapticFrame.RightTriggerImpulse"/>
+    /// whenever provided by <c>XboxOneTriggerShaper</c> (>= 0), and falls back cleanly for direct synthetic frames.
+    /// </summary>
+    public static (float LeftTrigger, float RightTrigger) ResolveTriggerImpulseLevels(in HapticFrame frame, double timeSeconds)
+    {
+        float lt = frame.LeftTriggerImpulse >= 0f
+            ? Math.Clamp(frame.LeftTriggerImpulse, 0f, 1f)
+            : EvaluateImpulseTriggerIntensity(frame.LeftTrigger.Vibration, timeSeconds);
+        float rt = frame.RightTriggerImpulse >= 0f
+            ? Math.Clamp(frame.RightTriggerImpulse, 0f, 1f)
+            : EvaluateImpulseTriggerIntensity(frame.RightTrigger.Vibration, timeSeconds);
+        return (lt, rt);
+    }
 
     /// <summary>
     /// Converts a <see cref="TriggerVibrationCommand"/> into a continuous/pulsed [0, 1] motor duty level

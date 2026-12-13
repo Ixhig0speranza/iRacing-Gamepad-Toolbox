@@ -20,7 +20,7 @@ internal static class Program
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
-            Console.Title = "iRacing 手柄工具箱 硬件与遥测诊断工具 v0.1";
+            Console.Title = "iRacing 手柄工具箱 硬件与遥测诊断工具 v0.2";
         }
         catch
         {
@@ -68,7 +68,7 @@ internal static class Program
         {
             Console.WriteLine();
             Console.WriteLine("============================================================");
-            Console.WriteLine("       iRacing 手柄工具箱 硬件与 iRacing 实时诊断工具 v0.1       ");
+            Console.WriteLine("       iRacing 手柄工具箱 硬件与 iRacing 实时诊断工具 v0.2       ");
             Console.WriteLine("============================================================");
             Console.WriteLine("  [1] 实时监视 iRacing 遥测与 360Hz 避震 (10秒，自动保存日志)");
             Console.WriteLine("  [2] 硬件与驱动环境体检 (DS5 / Xbox / XInput / ViGEmBus / iRacing)");
@@ -117,7 +117,7 @@ internal static class Program
 
     private static int PrintHelp()
     {
-        Console.WriteLine("iRacing 手柄工具箱 CLI Hardware & Unfocused Self-Test Probe v0.1");
+        Console.WriteLine("iRacing 手柄工具箱 CLI Hardware & Unfocused Self-Test Probe v0.2");
         Console.WriteLine("直接双击运行可进入交互式中文菜单，或传入以下命令行参数:");
         Console.WriteLine("  IRacingGamepadToolbox.Probe --list                 列出所有检测到的 DS5 / Xbox / XInput / ViGEmBus / HidHide 状态");
         Console.WriteLine("  IRacingGamepadToolbox.Probe --test-ds5-hid         原生 USB/BT HID 测试 DualSense 阻尼 + ABS + 打滑 + 左右握把");
@@ -138,10 +138,15 @@ internal static class Program
         foreach (var d in ds5s)
             Console.WriteLine($"  - PID=0x{d.ProductId:X4} | {(d.IsBluetooth ? "Bluetooth" : "USB")} | OutLen={d.OutputReportByteLength} | {d.ProductName}");
 
-        var xboxs = Win32Hid.EnumerateHidDevices(HardwareModuleInfo.MicrosoftVendorId, XboxOneProtocol.KnownProductIds);
-        Console.WriteLine($"[Xbox One HID ] 检测到 {xboxs.Count} 个接口:");
-        foreach (var d in xboxs)
-            Console.WriteLine($"  - PID=0x{d.ProductId:X4} | {(d.IsBluetooth ? "Bluetooth" : "USB/GIP")} | OutLen={d.OutputReportByteLength} | {d.ProductName}");
+        var xboxHid = XboxOneHidBackend.EnumerateCompatibleDevices();
+        Console.WriteLine($"[Xbox 蓝牙 HID] 检测到 {xboxHid.Count} 个兼容 0x03 接口:");
+        foreach (var d in xboxHid)
+            Console.WriteLine($"  - VID=0x{d.VendorId:X4} PID=0x{d.ProductId:X4} | {(d.IsBluetooth ? "Bluetooth" : "USB")} | OutLen={d.OutputReportByteLength} | {d.ProductName}");
+
+        var xboxGi = GameInputBackend.ProbeConnectedDevices();
+        Console.WriteLine($"[Xbox GameInput] 检测到 {xboxGi.Count} 个 Gamepad 设备:");
+        foreach (var g in xboxGi)
+            Console.WriteLine($"  - VID=0x{g.VendorId:X4} PID=0x{g.ProductId:X4} | Family={g.DeviceFamily} | RumbleMask=0x{g.SupportedRumbleMotors:X} ({(g.HasImpulseTriggers ? "4马达含LT/RT ✅" : "仅机身双马达")})");
 
         int xslot = XInputNative.FindFirstConnectedSlot();
         string batText = xslot >= 0 && XInputNative.TryGetBatteryPercent(xslot) is int bat ? bat.ToString(System.Globalization.CultureInfo.InvariantCulture) : "有线/未知";
@@ -159,22 +164,32 @@ internal static class Program
 
     private static int RunXboxUnfocusedTest()
     {
-        Console.WriteLine("=== Xbox One 无焦点后台 4 马达实测 ===");
+        Console.WriteLine("=== Xbox One 独立路线四马达实测（前台验证 + 无焦点后台实测）===");
         IHapticBackend? backend = new XboxOneHidBackend();
         if (!backend.TryConnect())
         {
             backend.Dispose();
-            Console.WriteLine("[Tier 1] 未检测到蓝牙/原生 HID Report 0x03，尝试 Tier 2 Microsoft GameInput...");
+            Console.WriteLine("[Tier 1] 未检测到蓝牙 HID Report 0x03，正在连接 Tier 2 Microsoft GameInput (USB/2.4G GIP)...");
             backend = new GameInputBackend();
             if (!backend.TryConnect())
             {
                 backend.Dispose();
-                Console.WriteLine("[FAIL] 未检测到可用的 Xbox One HID 或 GameInput 4 马达设备。");
+                Console.WriteLine("[FAIL] 未检测到可用的 Xbox One 蓝牙 HID 或 GameInput 4 马达设备。");
                 return 1;
             }
         }
 
-        return RunBackendSequence(backend, backend.DisplayName, unfocusedCountdown: true);
+        Console.WriteLine($"[OK] 已连接: {backend.DisplayName}");
+        Console.WriteLine("\n[步骤 A · 前台验证] 先在当前窗口前台点振 LT + RT 各 0.8 秒，确认手柄硬件扳机马达正常响应...");
+        RunStage(backend, "前台预检: LT 左扳机脉冲 (90%)", 800,
+            new HapticFrame(0f, 0f, TriggerCommand.Released, TriggerCommand.Released, LeftTriggerImpulse: 0.90f, RightTriggerImpulse: 0f));
+        RunStage(backend, "前台预检: RT 右扳机脉冲 (90%)", 800,
+            new HapticFrame(0f, 0f, TriggerCommand.Released, TriggerCommand.Released, LeftTriggerImpulse: 0f, RightTriggerImpulse: 0.90f));
+
+        Console.WriteLine("\n[步骤 B · 失焦后台实测] 接下来请切走窗口焦点，验证玩全屏 iRacing 时后台扳机是否持续震动：");
+        int code = RunBackendSequence(backend, backend.DisplayName, unfocusedCountdown: true);
+        Console.WriteLine("提示：若【步骤 A 前台会震】但【步骤 B 切走焦点后不震】，说明当前 Windows 11 的 GameInputSvc 限制了 USB/2.4G 后台震动；将手柄切换为蓝牙连接后会自动命中 HID 0x03 通道，可 100% 绕过焦点限制。");
+        return code;
     }
 
     private static int RunBackendSequence(IHapticBackend backend, string label, bool unfocusedCountdown)
@@ -289,7 +304,7 @@ internal static class Program
         {
             est.Reset();
             graph.Reset();
-            float maxL = 0f, maxH = 0f, sumL = 0f, sumH = 0f, maxL2 = 0f, maxR2 = 0f;
+            float maxL = 0f, maxH = 0f, sumL = 0f, sumH = 0f, maxL2 = 0f, maxR2 = 0f, maxXlt = 0f, maxXrt = 0f;
             var peaks = new Dictionary<string, float>(StringComparer.Ordinal);
 
             for (int i = 1; i <= steps; i++)
@@ -303,6 +318,8 @@ internal static class Program
                 sumH += r.Frame.BodyHighMotor;
                 maxL2 = Math.Max(maxL2, r.Frame.LeftTrigger.Vibration.Amplitude);
                 maxR2 = Math.Max(maxR2, r.Frame.RightTrigger.Vibration.Amplitude);
+                maxXlt = Math.Max(maxXlt, Math.Max(0f, r.Frame.LeftTriggerImpulse));
+                maxXrt = Math.Max(maxXrt, Math.Max(0f, r.Frame.RightTriggerImpulse));
                 foreach (var kv in r.NodeMeters)
                 {
                     if (!peaks.TryGetValue(kv.Key, out float prev) || kv.Value > prev)
@@ -316,7 +333,7 @@ internal static class Program
                 .Take(4)
                 .Select(kv => $"{kv.Key["body.".Length..]}={kv.Value * 100f:F0}%"));
 
-            Console.WriteLine($"{name,-22} | Avg L/H={sumL / steps * 100f,3:F0}%/{sumH / steps * 100f,3:F0}% | Peak L/H={maxL * 100f,3:F0}%/{maxH * 100f,3:F0}% | L2/R2={maxL2 * 100f,3:F0}%/{maxR2 * 100f,3:F0}% | {top}");
+            Console.WriteLine($"{name,-22} | Avg L/H={sumL / steps * 100f,3:F0}%/{sumH / steps * 100f,3:F0}% | Peak L/H={maxL * 100f,3:F0}%/{maxH * 100f,3:F0}% | XLT/XRT={maxXlt * 100f,3:F0}%/{maxXrt * 100f,3:F0}% | {top}");
         }
 
         Console.WriteLine("=== iRacing 手柄工具箱 10 通道全工况动力学与动态余量体检 (60 Hz 同步) ===");
@@ -371,6 +388,8 @@ internal static class Program
             bool hit = i is >= 10 and <= 11;
             return new TelemetryFrame { TickCount = i, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1, SpeedMetersPerSecond = 44f, Gear = 4, Rpm = 5600f, Throttle = 0.7f, ThrottleRaw = 0.7f, Clutch = 1.0f, VerticalAccel = hit ? 12.1f : 9.81f, PitchRateRadPerSec = hit ? 0.22f : 0f };
         });
+        EvalScenario("12.三挡升四挡换挡顿挫", i =>
+            new TelemetryFrame { TickCount = i, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1, SpeedMetersPerSecond = 48f, Gear = i < 12 ? 3 : 4, Rpm = i < 12 ? 7100f : 5600f, Throttle = 0.95f, ThrottleRaw = 0.95f, Clutch = 1.0f, LongitudinalAccel = 4.2f, VerticalAccel = 9.81f });
         return 0;
     }
 
@@ -408,7 +427,7 @@ internal static class Program
                 {
                     float svL = f.HasSubTickShock ? Math.Max(Math.Abs(f.ShockVelPeakLF), Math.Abs(f.ShockVelPeakLR)) : Math.Max(Math.Abs(f.ShockVelLF), Math.Abs(f.ShockVelLR));
                     float svR = f.HasSubTickShock ? Math.Max(Math.Abs(f.ShockVelPeakRF), Math.Abs(f.ShockVelPeakRR)) : Math.Max(Math.Abs(f.ShockVelRF), Math.Abs(f.ShockVelRR));
-                    string line = $"v={f.SpeedKph,5:F1} Mat={f.TrackSurfaceMaterial,2} | Vz={f.VerticalAccel,5:F1} RollR={f.RollRateRadPerSec,+5:F2} PitR={f.PitchRateRadPerSec,+5:F2} TqSp={f.SteerTorqueSpanNm,4:F1} SV={svL:F2}/{svR:F2} | Kerb={d.KerbEnergy:F2}({d.KerbSideBias:+0.0;-0.0}) Imp={d.SuspensionImpact:F2}({d.ImpactSideBias:+0.0;-0.0}) | L/H={r.Frame.BodyLowMotor:F2}/{r.Frame.BodyHighMotor:F2}";
+                    string line = $"v={f.SpeedKph,5:F1} Mat={f.TrackSurfaceMaterial,2} Brk={f.Brake:F2} Thr={f.Throttle:F2} ABS={(f.BrakeAbsActive ? 1 : 0)} | SV={svL:F2}/{svR:F2} Kerb={d.KerbEnergy:F2} Imp={d.SuspensionImpact:F2} | L/H={r.Frame.BodyLowMotor:F2}/{r.Frame.BodyHighMotor:F2} XLT/XRT={r.Frame.LeftTriggerImpulse:F2}/{r.Frame.RightTriggerImpulse:F2}";
                     Console.WriteLine(line);
                     logLines.Add(line);
                 }

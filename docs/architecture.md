@@ -13,7 +13,7 @@
 
 ```text
 iRacingGamepadToolbox/
-├── Directory.Build.props                       # 统一 C# 12 / Nullable / Deterministic / v0.1.0 配置
+├── Directory.Build.props                       # 统一 C# 12 / Nullable / Deterministic / v0.2.0 配置
 ├── IRacingGamepadToolbox.sln                   # 解决方案入口
 ├── LICENSE                                     # GNU GPL-3.0 开源许可证
 ├── README.md                                   # 项目说明与快速上手
@@ -21,7 +21,7 @@ iRacingGamepadToolbox/
 │   ├── architecture.md                         # 本文档：架构、契约、线程模型与依赖清单
 │   └── user-guide.md                           # 安装、HidHide/ViGEmBus/DSX/Xbox One 配置指南
 ├── src/
-│   ├── IRacingGamepadToolbox.Core/             # 纯平台无关核心（契约、数据模型、PCHIP/死区数学、动力学、Effect Graph、预设）
+│   ├── IRacingGamepadToolbox.Core/             # 纯平台无关核心（契约、数据模型、PCHIP/死区数学、动力学、Effect Graph、XboxOneTriggerShaper、预设）
 │   │   ├── Contracts/
 │   │   │   ├── ITelemetrySource.cs
 │   │   │   ├── IEffectNode.cs
@@ -40,7 +40,7 @@ iRacingGamepadToolbox/
 │   ├── IRacingGamepadToolbox.Hardware/         # DS5 USB/BT HID、DSX v3 UDP、Xbox One (HID 0x03 + GameInput + XInput)、ViGEmBus、HidHide
 │   ├── IRacingGamepadToolbox.Runtime/          # 三线程调度引擎、无锁原子快照、异常/断连归零守卫、按车切预设
 │   ├── IRacingGamepadToolbox.Probe/            # 独立命令行硬件与无焦点后台扳机自测工具
-│   └── IRacingGamepadToolbox.App/              # WPF 深色赛车遥测 5 页面 GUI 与系统托盘
+│   └── IRacingGamepadToolbox.App/              # WPF 纯黑无边框 5 页面 GUI、DS5/XBOX 参数自动切换与系统托盘
 └── tests/
     └── IRacingGamepadToolbox.Core.Tests/       # 零依赖自动化单元测试宿主
 ```
@@ -85,7 +85,7 @@ flowchart LR
     CFG -. "Millisecond Hot-Reload" .-> G
     P -. "Raw/Mapped Crosshair" .-> SNAP
     G -. "20-Channel Live Meters" .-> SNAP
-    B -. "Capabilities & Battery" .-> SNAP
+    B -. "Capabilities & Auto Mode" .-> SNAP
     SNAP -. "Zero-Lock Read" .-> UI
     UI -. "Atomic Publish" .-> CFG
 ```
@@ -105,8 +105,8 @@ flowchart LR
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | `dualsense-hid` | PS5 DualSense / Edge（USB `0x02` / BT `0x31`+CRC32） | ✅ | ✅ (`0x26`) | ✅ (`0x21`) | ✅ 完全支持 |
 | `dsx-udp` | PS5 DualSense + DSX v3（UDP `6969` + 机身 XInput） | ✅ | ✅ (`AutomaticGun`) | ✅ (`Resistance`) | ✅ 完全支持 |
-| `xbox-hid` | Xbox One S / Series X\|S（蓝牙原生 HID `0x03`） | ✅ | ✅ (4 马达独立) | ❌ 硬件无齿轮 | ✅ 完全支持 |
-| `xbox-gameinput` | Xbox One / Series X\|S（2.4G / USB GIP `GameInput`） | ✅ | ⚠️ 取决于系统焦点策略 | ❌ 硬件无齿轮 | ⚠️ 建议用 Probe 实测 |
+| `xbox-hid` | Xbox One S / Series X\|S 与兼容蓝牙手柄（原生 HID `0x03`） | ✅ | ✅ (4 马达硬脉冲) | ❌ 硬件无齿轮 | ✅ 完全支持 |
+| `xbox-gameinput` | Xbox One / Series X\|S 与兼容 GIP 手柄（2.4G / USB `GameInput`） | ✅ | ✅ (4 马达硬脉冲) | ❌ 硬件无齿轮 | ⚠️ 取决于系统策略，建议用 Probe 实测 |
 | `xinput` | 通用 XInput 手柄 / 降级兜底 | ✅ | ❌ 无扳机通道 | ❌ 无阻尼 | ✅ 完全支持 |
 
 ---

@@ -69,12 +69,12 @@ public sealed class CurveEditorCanvas : FrameworkElement
             return;
 
         // Background
-        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(14, 18, 28)), new Pen(new SolidColorBrush(Color.FromRgb(39, 49, 70)), 1), new Rect(0, 0, w, h), 8, 8);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromRgb(6, 6, 8)), new Pen(new SolidColorBrush(Color.FromRgb(35, 35, 43)), 1), new Rect(0, 0, w, h), 10, 10);
 
         Rect plot = GetPlotRect(w, h);
-        var gridPen = new Pen(new SolidColorBrush(Color.FromArgb(70, 148, 163, 184)), 1);
-        var diagPen = new Pen(new SolidColorBrush(Color.FromArgb(95, 148, 163, 184)), 1) { DashStyle = DashStyles.Dash };
-        var labelBrush = new SolidColorBrush(Color.FromRgb(148, 163, 184));
+        var gridPen = new Pen(new SolidColorBrush(Color.FromArgb(65, 161, 161, 170)), 1);
+        var diagPen = new Pen(new SolidColorBrush(Color.FromArgb(95, 161, 161, 170)), 1) { DashStyle = DashStyles.Dash };
+        var labelBrush = new SolidColorBrush(Color.FromRgb(161, 161, 170));
         var typeface = new Typeface("Segoe UI");
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
@@ -149,12 +149,12 @@ public sealed class CurveEditorCanvas : FrameworkElement
                         ? new SolidColorBrush(Color.FromRgb(255, 71, 87))
                         : new SolidColorBrush(Color.FromRgb(0, 212, 255));
 
-            dc.DrawEllipse(fill, new Pen(new SolidColorBrush(Color.FromRgb(13, 16, 23)), 2), sp, isEnd ? 5 : 6.5, isEnd ? 5 : 6.5);
+            dc.DrawEllipse(fill, new Pen(new SolidColorBrush(Color.FromRgb(6, 6, 8)), 2), sp, isEnd ? 5 : 6.5, isEnd ? 5 : 6.5);
         }
 
         // Corner hint
-        string hint = interactive ? "左键加点/拖拽 · 右键删点 (PCHIP 严格保单调)" : $"参数模式 ({_settings.Mode}) · 点击画布自动切为自定义 PCHIP";
-        var hintFt = new FormattedText(hint, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 10.5, new SolidColorBrush(Color.FromRgb(130, 148, 174)), dpi);
+        string hint = interactive ? "左键加点/拖拽 · 右键删点" : $"参数模式 · 点击画布自动切换为自由多点";
+        var hintFt = new FormattedText(hint, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 10.5, new SolidColorBrush(Color.FromRgb(138, 138, 150)), dpi);
         dc.DrawText(hintFt, new Point(plot.Left + 6, plot.Top + 4));
     }
 

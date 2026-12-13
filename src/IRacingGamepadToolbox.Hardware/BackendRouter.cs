@@ -57,7 +57,14 @@ public static class BackendRouter
             [
                 () => new DsxUdpBackend(settings.DsxHost, settings.DsxPort, settings.DsxControllerIndex)
             ],
+            // Independent Xbox One 4-Motor Route: Bluetooth HID 0x03 (background-safe) -> USB/2.4G GIP GameInput -> XInput fallback
             PreferredTriggerRoute.XboxOneAuto =>
+            [
+                () => new XboxOneHidBackend(),
+                () => new GameInputBackend(),
+                () => new XInputFallbackBackend()
+            ],
+            PreferredTriggerRoute.XboxOneBluetoothHid =>
             [
                 () => new XboxOneHidBackend(),
                 () => new XInputFallbackBackend()
@@ -72,10 +79,11 @@ public static class BackendRouter
             [
                 () => new XInputFallbackBackend()
             ],
-            _ => // Auto: safe DS5 HID -> safe Xbox Bluetooth/HID 0x03 -> safe XInput fallback
+            _ => // Auto: DS5 HID -> Xbox BT HID 0x03 -> Xbox USB/2.4G GIP GameInput -> XInput fallback
             [
                 () => new DualSenseHidBackend(),
                 () => new XboxOneHidBackend(),
+                () => new GameInputBackend(),
                 () => new XInputFallbackBackend()
             ]
         };

@@ -6,7 +6,7 @@ namespace IRacingGamepadToolbox.Core.Profiles;
 
 public sealed record ToolboxConfigurationFile
 {
-    public const int CurrentSchemaVersion = 7;
+    public const int CurrentSchemaVersion = 10;
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public AppSettings Settings { get; init; } = new();
     public List<AppProfile> Profiles { get; init; } = [];
@@ -54,7 +54,7 @@ public sealed class ProfileStore
                 Settings = parsed.Settings ?? new AppSettings();
                 Profiles = parsed.Profiles is { Count: > 0 } ? parsed.Profiles : [];
 
-                // Migrate older built-in profiles cleanly to latest calibrated body dynamics & cleaned display names
+                // Migrate older built-in profiles cleanly to latest calibrated body/Xbox-trigger defaults
                 if (parsed.SchemaVersion < ToolboxConfigurationFile.CurrentSchemaVersion)
                 {
                     var freshBuiltIns = BuiltInProfiles.CreateAll().ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
@@ -62,11 +62,22 @@ public sealed class ProfileStore
                     {
                         if (freshBuiltIns.TryGetValue(Profiles[i].Id, out var updated))
                         {
-                            Profiles[i] = Profiles[i] with
+                            var migratedProfile = Profiles[i] with
                             {
                                 Name = updated.Name,
                                 Description = updated.Description,
-                                Body = updated.Body
+                                Triggers = Profiles[i].Triggers with { XboxOne = updated.Triggers.XboxOne },
+                                XboxTriggers = Profiles[i].XboxTriggers ?? AppProfile.BuildDefaultXboxTriggers(Profiles[i].Triggers with { XboxOne = updated.Triggers.XboxOne })
+                            };
+                            if (parsed.SchemaVersion < 7)
+                                migratedProfile = migratedProfile with { Body = updated.Body };
+                            Profiles[i] = migratedProfile;
+                        }
+                        else if (Profiles[i].XboxTriggers is null)
+                        {
+                            Profiles[i] = Profiles[i] with
+                            {
+                                XboxTriggers = AppProfile.BuildDefaultXboxTriggers(Profiles[i].Triggers)
                             };
                         }
                     }

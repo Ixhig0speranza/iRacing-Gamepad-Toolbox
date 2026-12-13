@@ -7,7 +7,8 @@ public enum PreferredTriggerRoute
     DsxUdp = 2,
     XboxOneAuto = 3,
     XboxOneGameInput = 4,
-    XInputFallback = 5
+    XInputFallback = 5,
+    XboxOneBluetoothHid = 6
 }
 
 /// <summary>
@@ -22,7 +23,54 @@ public sealed record AppProfile
     public IReadOnlyList<string> CarMatchKeywords { get; init; } = [];
     public InputRemapperConfig Input { get; init; } = new();
     public TriggerHapticsConfig Triggers { get; init; } = new();
+    /// <summary>
+    /// Dedicated trigger parameters auto-selected whenever an Xbox One / XInput controller is detected.
+    /// When null (older JSON files), automatically derived from <see cref="Triggers"/> with Xbox-calibrated defaults.
+    /// </summary>
+    public TriggerHapticsConfig? XboxTriggers { get; init; }
     public BodyRumbleConfig Body { get; init; } = new();
+
+    public TriggerHapticsConfig GetEffectiveTriggers(ControllerFamily family)
+    {
+        if (family is ControllerFamily.XboxOne or ControllerFamily.GenericXInput)
+            return XboxTriggers ?? BuildDefaultXboxTriggers(Triggers);
+        return Triggers;
+    }
+
+    public AppProfile WithTriggersForFamily(ControllerFamily family, TriggerHapticsConfig updated)
+    {
+        if (family is ControllerFamily.XboxOne or ControllerFamily.GenericXInput)
+            return this with { XboxTriggers = updated };
+        return this with { Triggers = updated };
+    }
+
+    public static TriggerHapticsConfig BuildDefaultXboxTriggers(TriggerHapticsConfig ds5Base) => new()
+    {
+        MasterEnabled = ds5Base.MasterEnabled,
+        MasterGain = Math.Clamp(Math.Max(ds5Base.MasterGain, 1.35f), 0f, 2.5f),
+        PureVibrationMode = true,
+        LeftTrigger = new LeftTriggerEffectsConfig
+        {
+            AbsPulse = ds5Base.LeftTrigger.AbsPulse with { Gain = Math.Clamp(Math.Max(ds5Base.LeftTrigger.AbsPulse.Gain, 1.25f), 0f, 2f) },
+            NonAbsLockup = ds5Base.LeftTrigger.NonAbsLockup with { Gain = Math.Clamp(Math.Max(ds5Base.LeftTrigger.NonAbsLockup.Gain, 1.25f), 0f, 2f) },
+            BrakeOnKerb = ds5Base.LeftTrigger.BrakeOnKerb with { Gain = Math.Clamp(Math.Max(ds5Base.LeftTrigger.BrakeOnKerb.Gain, 0.95f), 0f, 2f) },
+            ProgressiveDamping = ds5Base.LeftTrigger.ProgressiveDamping with { Enabled = false }
+        },
+        RightTrigger = new RightTriggerEffectsConfig
+        {
+            TractionControl = ds5Base.RightTrigger.TractionControl with { Gain = Math.Clamp(Math.Max(ds5Base.RightTrigger.TractionControl.Gain, 1.25f), 0f, 2f) },
+            Wheelspin = ds5Base.RightTrigger.Wheelspin with { Gain = Math.Clamp(Math.Max(ds5Base.RightTrigger.Wheelspin.Gain, 1.20f), 0f, 2f) },
+            PowerOversteer = ds5Base.RightTrigger.PowerOversteer with { Gain = Math.Clamp(Math.Max(ds5Base.RightTrigger.PowerOversteer.Gain, 1.20f), 0f, 2f) },
+            GearShiftKick = ds5Base.RightTrigger.GearShiftKick with
+            {
+                Gain = Math.Clamp(Math.Max(ds5Base.RightTrigger.GearShiftKick.Gain, 1.25f), 0f, 2f),
+                PulseDurationMs = Math.Max(ds5Base.RightTrigger.GearShiftKick.PulseDurationMs, 140f)
+            },
+            RedlineCue = ds5Base.RightTrigger.RedlineCue with { Gain = Math.Clamp(Math.Max(ds5Base.RightTrigger.RedlineCue.Gain, 0.75f), 0f, 2f) },
+            ThrottleDamping = ds5Base.RightTrigger.ThrottleDamping with { Enabled = false }
+        },
+        XboxOne = ds5Base.XboxOne ?? new XboxOneTriggerConfig()
+    };
 }
 
 /// <summary>
@@ -59,6 +107,10 @@ public sealed record RuntimeSnapshot
     public string ActiveBackendName { get; init; } = "未连接";
     public bool BackendConnected { get; init; }
     public HapticCapabilities BackendCapabilities { get; init; } = HapticCapabilities.None;
+    /// <summary>
+    /// Controller parameter family currently active (automatically switched between DualSense and XboxOne).
+    /// </summary>
+    public ControllerFamily ActiveParameterFamily { get; init; } = ControllerFamily.DualSense;
 
     public bool RemapperActive { get; init; }
     public bool ViGEmAvailable { get; init; }

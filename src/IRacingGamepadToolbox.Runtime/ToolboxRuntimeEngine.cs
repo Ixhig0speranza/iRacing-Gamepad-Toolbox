@@ -42,10 +42,12 @@ public sealed class ToolboxRuntimeEngine : IDisposable
     private readonly object _backendLock = new();
     private IHapticBackend? _backend;
     private volatile bool _reconnectRequested = true;
+    private int _backendConnectInFlight;
 
     private volatile AppSettings _settings;
     private volatile AppProfile _activeProfile;
     private volatile RuntimeSnapshot _snapshot = RuntimeSnapshot.Empty;
+    private int _activeParameterFamily = (int)ControllerFamily.DualSense;
 
     // Cross-thread lock-free telemetry/input telemetry exchange
     private float _latestSpeedKph;
@@ -71,6 +73,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
     public ProfileStore Store => _profileStore;
     public AppSettings CurrentSettings => _settings;
     public AppProfile CurrentProfile => _activeProfile;
+    public ControllerFamily ActiveParameterFamily => (ControllerFamily)Volatile.Read(ref _activeParameterFamily);
     public RuntimeSnapshot LatestSnapshot => _snapshot;
 
     public TrackSimScenario OfflineScenario
@@ -86,6 +89,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
     }
 
     public event Action<AppProfile>? ActiveProfileAutoSwitched;
+    public event Action<ControllerFamily>? ActiveParameterFamilyChanged;
 
     public ToolboxRuntimeEngine(ProfileStore profileStore, DiagnosticLog? log = null)
     {
@@ -93,6 +97,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         _log = log ?? new DiagnosticLog();
         _settings = profileStore.Settings;
         _activeProfile = profileStore.GetActiveProfile();
+        _activeParameterFamily = (int)InferParameterFamilyFromRoute(_settings.TriggerRoute);
 
         ApplyProfileHot(_activeProfile, persist: false);
         RefreshDriverDiagnostics();
@@ -148,7 +153,8 @@ public sealed class ToolboxRuntimeEngine : IDisposable
     {
         _activeProfile = profile;
         _remapper.UpdateConfig(profile.Input);
-        _effectGraph.UpdateConfig(profile.Triggers, profile.Body);
+        var effectiveTriggers = profile.GetEffectiveTriggers(ActiveParameterFamily);
+        _effectGraph.UpdateConfig(effectiveTriggers, profile.Body);
 
         if (persist)
         {
@@ -170,6 +176,12 @@ public sealed class ToolboxRuntimeEngine : IDisposable
 
         _settings = settings;
         _profileStore.UpdateSettings(settings);
+
+        if (routeChanged)
+        {
+            var routeFamily = InferParameterFamilyFromRoute(settings.TriggerRoute);
+            SwitchParameterFamilyIfNeeded(routeFamily, $"通道切换至 {settings.TriggerRoute}");
+        }
 
         if (reconnectBackend || routeChanged)
         {
@@ -363,7 +375,8 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     }
                 }
 
-                float shiftDurMs = _activeProfile.Triggers.RightTrigger.GearShiftKick.PulseDurationMs;
+                var activeTriggers = _activeProfile.GetEffectiveTriggers(ActiveParameterFamily);
+                float shiftDurMs = activeTriggers.RightTrigger.GearShiftKick.PulseDurationMs;
                 DynamicsState dyn = hasFrame ? _dynamics.Update(in tel, session, dt, shiftDurMs) : default;
                 Volatile.Write(ref _latestSpeedKph, dyn.IsActive ? dyn.SpeedKph : 0f);
 
@@ -429,6 +442,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     ActiveBackendName = backendName,
                     BackendConnected = backendConn,
                     BackendCapabilities = caps,
+                    ActiveParameterFamily = ActiveParameterFamily,
                     RemapperActive = _remapperActive,
                     ViGEmAvailable = _vigemInstalled,
                     HidHideDetected = _hidHideDetected,
@@ -478,38 +492,85 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         if (!_reconnectRequested && ((now - lastProbe) / (double)Stopwatch.Frequency) < 2.0)
             return;
 
+        // Run slow HID / GameInput enumeration asynchronously so the 60 Hz telemetry & UI snapshot loop NEVER stalls!
+        if (Interlocked.CompareExchange(ref _backendConnectInFlight, 1, 0) != 0)
+            return;
+
         lastProbe = now;
         _reconnectRequested = false;
+        AppSettings settingsSnapshot = _settings;
 
-        IHapticBackend? next = BackendRouter.ConnectBest(_settings);
-        lock (_backendLock)
+        _ = Task.Run(() =>
         {
-            _backend?.Dispose();
-            _backend = next;
-        }
+            IHapticBackend? next = null;
+            try
+            {
+                if (_disposed || _cts is null || _cts.IsCancellationRequested)
+                    return;
 
-        if (next is not null)
-            _log.Info("Backend", $"已连接输出后端: {next.DisplayName}");
+                next = BackendRouter.ConnectBest(settingsSnapshot);
+
+                lock (_backendLock)
+                {
+                    if (_disposed || _cts is null || _cts.IsCancellationRequested)
+                    {
+                        next?.Dispose();
+                        return;
+                    }
+
+                    _backend?.Dispose();
+                    _backend = next;
+                    next = null;
+                }
+
+                IHapticBackend? active;
+                lock (_backendLock)
+                    active = _backend;
+
+                if (active is not null)
+                {
+                    _log.Info("Backend", $"已连接输出后端: {active.DisplayName}");
+                    var detectedFamily = NormalizeParameterFamily(active.Capabilities.Family);
+                    SwitchParameterFamilyIfNeeded(detectedFamily, $"检测到 {active.DisplayName}");
+                }
+            }
+            catch (Exception ex)
+            {
+                _log.Warn("Backend", $"探测输出后端异常: {ex.Message}");
+                next?.Dispose();
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _backendConnectInFlight, 0);
+            }
+        });
     }
 
-    private static HapticFrame BuildQuickTestFrame(HardwareQuickTestKind kind) => kind switch
+    private static HapticFrame BuildQuickTestFrame(HardwareQuickTestKind kind)
     {
-        HardwareQuickTestKind.LeftGrip => new HapticFrame(0.85f, 0f, TriggerCommand.Released, TriggerCommand.Released),
-        HardwareQuickTestKind.RightGrip => new HapticFrame(0f, 0.85f, TriggerCommand.Released, TriggerCommand.Released),
-        HardwareQuickTestKind.LeftTriggerDamping => new HapticFrame(0f, 0f,
-            new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.08f, 0.45f, 0.90f), default),
-            TriggerCommand.Released),
-        HardwareQuickTestKind.LeftTriggerVibration => new HapticFrame(0f, 0f,
-            new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(0.95f, 22f, 0.0f, 0.55f)),
-            TriggerCommand.Released),
-        HardwareQuickTestKind.RightTriggerDamping => new HapticFrame(0f, 0f,
-            TriggerCommand.Released,
-            new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.06f, 0.50f, 0.95f), default)),
-        HardwareQuickTestKind.RightTriggerVibration => new HapticFrame(0f, 0f,
-            TriggerCommand.Released,
-            new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(0.95f, 24f, 0.0f, 0.55f))),
-        _ => HapticFrame.Zero
-    };
+        double tSec = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+        bool absOn = ((tSec * 7.5) % 1.0) < 0.56;
+        bool tcOn = ((tSec * 9.5) % 1.0) < 0.56;
+        return kind switch
+        {
+            HardwareQuickTestKind.LeftGrip => new HapticFrame(0.85f, 0f, TriggerCommand.Released, TriggerCommand.Released, 0f, 0f),
+            HardwareQuickTestKind.RightGrip => new HapticFrame(0f, 0.85f, TriggerCommand.Released, TriggerCommand.Released, 0f, 0f),
+            HardwareQuickTestKind.LeftTriggerDamping => new HapticFrame(0f, 0f,
+                new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.08f, 0.45f, 0.90f), default),
+                TriggerCommand.Released, 0f, 0f),
+            HardwareQuickTestKind.LeftTriggerVibration => new HapticFrame(0f, 0f,
+                new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(1.0f, 22f, 0.0f, 0.55f)),
+                TriggerCommand.Released, LeftTriggerImpulse: absOn ? 1.0f : 0f, RightTriggerImpulse: 0f),
+            HardwareQuickTestKind.RightTriggerDamping => new HapticFrame(0f, 0f,
+                TriggerCommand.Released,
+                new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.06f, 0.50f, 0.95f), default), 0f, 0f),
+            HardwareQuickTestKind.RightTriggerVibration => new HapticFrame(0f, 0f,
+                TriggerCommand.Released,
+                new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(1.0f, 24f, 0.0f, 0.55f)),
+                LeftTriggerImpulse: 0f, RightTriggerImpulse: tcOn ? 1.0f : 0f),
+            _ => HapticFrame.Zero
+        };
+    }
 
     private static void PreciseWait(long loopStartTicks, double periodSec, CancellationToken ct)
     {
@@ -527,6 +588,33 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                 Thread.SpinWait(64);
         }
     }
+
+    private void SwitchParameterFamilyIfNeeded(ControllerFamily nextFamily, string reason)
+    {
+        var normalized = NormalizeParameterFamily(nextFamily);
+        int prev = Interlocked.Exchange(ref _activeParameterFamily, (int)normalized);
+        if (prev == (int)normalized)
+            return;
+
+        var profile = _activeProfile;
+        _effectGraph.UpdateConfig(profile.GetEffectiveTriggers(normalized), profile.Body);
+        string modeLabel = normalized == ControllerFamily.XboxOne ? "XBOX" : "DS5";
+        _log.Info("Profile", $"{reason}，已自动切换为 {modeLabel} 扳机参数");
+        ActiveParameterFamilyChanged?.Invoke(normalized);
+    }
+
+    private static ControllerFamily NormalizeParameterFamily(ControllerFamily family) =>
+        family is ControllerFamily.XboxOne or ControllerFamily.GenericXInput
+            ? ControllerFamily.XboxOne
+            : ControllerFamily.DualSense;
+
+    private static ControllerFamily InferParameterFamilyFromRoute(PreferredTriggerRoute route) =>
+        route is PreferredTriggerRoute.XboxOneAuto
+            or PreferredTriggerRoute.XboxOneBluetoothHid
+            or PreferredTriggerRoute.XboxOneGameInput
+            or PreferredTriggerRoute.XInputFallback
+            ? ControllerFamily.XboxOne
+            : ControllerFamily.DualSense;
 
     private void OnProcessExit(object? sender, EventArgs e) => SafeReleaseHardware();
 

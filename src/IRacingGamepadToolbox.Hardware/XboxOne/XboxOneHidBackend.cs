@@ -7,11 +7,13 @@ using IRacingGamepadToolbox.Hardware.Native;
 namespace IRacingGamepadToolbox.Hardware.XboxOne;
 
 /// <summary>
-/// Tier 1 Xbox One / Series X|S 4-motor backend via native HID Output Report 0x03.
-/// Works 100% reliably over Bluetooth even when iRacing 手柄工具箱 is completely unfocused/backgrounded.
+/// Tier 1 Xbox One / Series X|S & compatible 3rd-party 4-motor backend via native Bluetooth HID Output Report 0x03.
+/// Completely independent of DualSense routes and bypasses Windows focus restrictions while iRacing is fullscreen.
 /// </summary>
 public sealed class XboxOneHidBackend : IHapticBackend
 {
+    private const ushort NintendoVendorId = 0x057E;
+
     private SafeFileHandle? _handle;
     private HidDeviceInfo? _deviceInfo;
     private readonly byte[] _buf = new byte[XboxOneProtocol.OutputReportLength];
@@ -23,8 +25,8 @@ public sealed class XboxOneHidBackend : IHapticBackend
     public bool IsConnected => _handle is { IsInvalid: false, IsClosed: false };
 
     public string DisplayName => _deviceInfo is null
-        ? "Xbox One / Series 原生 HID (未连接)"
-        : $"{(string.IsNullOrWhiteSpace(_deviceInfo.ProductName) ? "Xbox Wireless Controller" : _deviceInfo.ProductName)} ({(_deviceInfo.IsBluetooth ? "蓝牙 HID 4马达" : "USB HID 4马达")})";
+        ? "Xbox One 原生蓝牙 HID (未连接)"
+        : $"{(string.IsNullOrWhiteSpace(_deviceInfo.ProductName) ? $"Xbox Controller {_deviceInfo.VendorId:X4}:{_deviceInfo.ProductId:X4}" : _deviceInfo.ProductName)} · {(_deviceInfo.IsBluetooth ? "蓝牙 HID 0x03 四马达" : "USB HID 四马达")}";
 
     public HapticCapabilities Capabilities => new()
     {
@@ -34,20 +36,64 @@ public sealed class XboxOneHidBackend : IHapticBackend
         HasTriggerRumble = true,
         HasAdaptiveResistance = false,
         SupportsBackgroundTriggerHaptics = true,
-        CapabilityNote = "Xbox 蓝牙/原生 HID Report 0x03 四马达独立驱动（后台无焦点完全生效；硬件无齿轮阻尼机构，阻尼项已自动置灰）。"
+        CapabilityNote = "XBOX · 原生蓝牙 HID Report 0x03 四马达直驱，绕过 Windows 前台焦点限制，全屏玩 iRacing 时 LT/RT 扳机振动稳定生效。"
     };
+
+    /// <summary>
+    /// Enumerates candidate official Microsoft and 3rd-party Xbox-protocol Bluetooth HID gamepad collections
+    /// that expose >= 9-byte Output Reports (for Report 0x03).
+    /// </summary>
+    public static List<HidDeviceInfo> EnumerateCompatibleDevices()
+    {
+        var allHid = Win32Hid.EnumerateHidDevices();
+        var candidates = new List<(int Priority, HidDeviceInfo Dev)>();
+
+        foreach (var dev in allHid)
+        {
+            if (dev.OutputReportByteLength < XboxOneProtocol.OutputReportLength)
+                continue;
+
+            // Never touch DualSense or Nintendo HID devices from the Xbox route
+            if (dev.VendorId is HardwareModuleInfo.SonyVendorId or NintendoVendorId)
+                continue;
+
+            // Skip virtual xboxgip XInput shim (PID 0x02FF) which does not accept BT HID 0x03
+            if (dev.VendorId == HardwareModuleInfo.MicrosoftVendorId && dev.ProductId == 0x02FF)
+                continue;
+
+            if (dev.VendorId == HardwareModuleInfo.MicrosoftVendorId && XboxOneProtocol.KnownProductIds.Contains(dev.ProductId))
+            {
+                candidates.Add((dev.IsBluetooth ? 100 : 80, dev));
+                continue;
+            }
+
+            bool isGamepadUsage = dev.UsagePage == XboxOneProtocol.HidUsagePageGenericDesktop
+                                  && dev.Usage is XboxOneProtocol.HidUsageGamepad or XboxOneProtocol.HidUsageJoystick;
+            if (!isGamepadUsage || !dev.IsBluetooth)
+                continue;
+
+            if (XboxOneProtocol.KnownThirdPartyXboxVendorIds.Contains(dev.VendorId))
+            {
+                candidates.Add((70, dev));
+            }
+            else if (dev.OutputReportByteLength == XboxOneProtocol.OutputReportLength)
+            {
+                // Generic Bluetooth HID gamepad with exact 9-byte Xbox PID output report length
+                candidates.Add((50, dev));
+            }
+        }
+
+        return candidates
+            .OrderByDescending(x => x.Priority)
+            .Select(x => x.Dev)
+            .ToList();
+    }
 
     public bool TryConnect()
     {
         Disconnect();
 
-        var devices = Win32Hid.EnumerateHidDevices(HardwareModuleInfo.MicrosoftVendorId, XboxOneProtocol.KnownProductIds);
-        // Only target HID collections that explicitly expose >=9 byte Output Reports (Report 0x03)
-        // so we NEVER open/probe unrelated audio or vendor HID endpoints!
-        var ordered = devices
-            .Where(d => d.OutputReportByteLength >= XboxOneProtocol.OutputReportLength)
-            .OrderByDescending(d => d.IsBluetooth);
-
+        var ordered = EnumerateCompatibleDevices();
         foreach (var dev in ordered)
         {
             var handle = Win32Hid.OpenDevice(dev.DevicePath, read: false, write: true);
@@ -56,7 +102,7 @@ public sealed class XboxOneHidBackend : IHapticBackend
             if (handle.IsInvalid)
                 continue;
 
-            // Probe write a silent zero-motor Report 0x03 to verify this HID collection accepts motor output
+            // Probe write a silent zero-motor Report 0x03 to verify this HID collection accepts 4-motor output
             XboxOneProtocol.BuildHidRumbleReport(_buf, 0f, 0f, 0f, 0f, durationTenMs: 1);
             bool accepted = Win32Hid.WriteBytes(handle, _buf, out _)
                             || Win32Hid.SetOutputReport(handle, _buf);
@@ -86,16 +132,13 @@ public sealed class XboxOneHidBackend : IHapticBackend
             return;
 
         double tSec = (now - _startTimestamp) / (double)Stopwatch.Frequency;
-        float lt = XboxOneProtocol.EvaluateImpulseTriggerIntensity(frame.LeftTrigger.Vibration, tSec);
-        float rt = XboxOneProtocol.EvaluateImpulseTriggerIntensity(frame.RightTrigger.Vibration, tSec);
+        var (lt, rt) = XboxOneProtocol.ResolveTriggerImpulseLevels(in frame, tSec);
 
         XboxOneProtocol.BuildHidRumbleReport(_buf, frame.BodyLowMotor, frame.BodyHighMotor, lt, rt, durationTenMs: 35);
 
         bool ok = Win32Hid.WriteBytes(_handle, _buf, out _);
         if (!ok)
-        {
             ok = Win32Hid.SetOutputReport(_handle, _buf);
-        }
 
         if (!ok)
         {

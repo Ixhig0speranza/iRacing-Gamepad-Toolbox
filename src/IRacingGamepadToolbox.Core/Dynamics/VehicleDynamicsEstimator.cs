@@ -795,16 +795,25 @@ public sealed class VehicleDynamicsEstimator
         if (frame.Throttle > 0.35f && frame.Gear > 0 && speedKph > 12f && clutchEngaged)
             spinTarget = Math.Max(spinTarget, Clamp01((normRpmSurge - (expectedAccelRatio * 0.65f)) * 1.75f));
 
+        // Live iRacing corner-exit / hard-acceleration rear-axle traction saturation (works even when WheelSpeed_LR/RR is absent)
+        if (frame.Throttle > 0.42f && frame.Gear > 0 && speedKph > 15f && clutchEngaged)
+        {
+            float rearMaxUtil = Math.Max(util[2], util[3]);
+            float rearTractionSat = SmoothStep(0.84f, 1.08f, rearMaxUtil) * SmoothStep(0.42f, 0.95f, frame.Throttle);
+            spinTarget = Math.Max(spinTarget, Math.Max(rearTractionSat * 0.78f, rearSlideTire * frame.Throttle * 0.90f));
+        }
+
         _spinSignal = Ema(_spinSignal, Clamp01(spinTarget), dt, 0.060f);
         float drivenWheelspin = _spinSignal > 0.04f ? _spinSignal : 0f;
         float powerOversteer = Clamp01(oversteer * Clamp01((frame.Throttle - 0.12f) / 0.88f) * 1.30f);
 
-        // 11. Gear shift mechanical kick decay
+        // 11. Gear shift mechanical kick decay (flat-top spin-up plateau for first 50%, then crisp decay)
         float shiftKick = 0f;
         if (_shiftPulseRemainingSec > 0f)
         {
             float progress = 1f - (_shiftPulseRemainingSec / Math.Max(0.01f, _shiftPulseDurationSec));
-            shiftKick = Clamp01(_shiftPulseIntensity * MathF.Exp(-1.8f * progress));
+            float env = progress < 0.50f ? 1.0f : MathF.Exp(-3.2f * (progress - 0.50f));
+            shiftKick = Clamp01(_shiftPulseIntensity * env);
             _shiftPulseRemainingSec = Math.Max(0f, _shiftPulseRemainingSec - dt);
         }
 

@@ -215,6 +215,25 @@ public partial class StickStudioView : UserControl
         ControlPoints = [new(0, 0), new(0.25, 0.14), new(0.50, 0.50), new(0.75, 0.86), new(1, 1)]
     });
 
+    private void PresetForwardRimCurve_Click(object sender, RoutedEventArgs e)
+    {
+        var tuned = Core.Profiles.BuiltInProfiles.CreateForwardRimLeftStickTuning();
+        if (_axis == SelectedAxis.LeftStick && _engine is not null)
+        {
+            var p = _engine.CurrentProfile;
+            var nextStick = tuned with
+            {
+                CenterOffsetX = p.Input.LeftStick.CenterOffsetX,
+                CenterOffsetY = p.Input.LeftStick.CenterOffsetY
+            };
+            _engine.ApplyProfileHot(p with { Input = p.Input with { LeftStick = nextStick } });
+            LoadFromProfile(_engine.CurrentProfile);
+            return;
+        }
+
+        ApplyPresetCurve(tuned.Curve);
+    }
+
     private void PresetLmuCurve_Click(object sender, RoutedEventArgs e) => ApplyPresetCurve(new AxisCurveSettings
     {
         Mode = CurveMode.CustomPchip,

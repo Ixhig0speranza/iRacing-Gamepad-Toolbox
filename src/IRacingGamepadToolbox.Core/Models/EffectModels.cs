@@ -103,6 +103,32 @@ public sealed record RightTriggerEffectsConfig
     public TriggerDampingConfig ThrottleDamping { get; init; } = new() { BaseStrength = 0.16f, StartPosition = 0.12f, DynamicStiffening = 0.45f };
 }
 
+/// <summary>
+/// Independent Xbox One / Series X|S Impulse Trigger eccentric-motor shaping and pedal-load mapping settings.
+/// Completely decoupled from DualSense adaptive-gear damping parameters.
+/// </summary>
+public sealed record XboxOneTriggerConfig
+{
+    /// <summary>Independent LT brake trigger motor master gain [0.0, 3.0] (0% - 300%).</summary>
+    public float LeftTriggerGain { get; init; } = 1.50f;
+    /// <summary>Independent RT throttle trigger motor master gain [0.0, 3.0] (0% - 300%).</summary>
+    public float RightTriggerGain { get; init; } = 1.45f;
+    /// <summary>Eccentric motor startup deadzone compensation [0.0, 0.45] so tiny Xbox trigger motors spin up crisply.</summary>
+    public float MotorStartupFloor { get; init; } = 0.30f;
+    /// <summary>Nonlinear motor response curve exponent [0.4, 2.0] (<1 punchier, >1 progressive).</summary>
+    public float ResponseGamma { get; init; } = 0.80f;
+    /// <summary>Pulse contrast [0.0, 1.0] for ABS/TC/lockup hard-gated beat (>=0.70 drops trough to true 0%).</summary>
+    public float PulseContrast { get; init; } = 0.85f;
+    /// <summary>Maps heavy braking pedal load/decel into smooth progressive LT rumble (independent of DS5 PureVibrationMode).</summary>
+    public bool EnableBrakeLoadRumble { get; init; } = true;
+    /// <summary>Brake pedal load rumble gain [0.0, 1.5].</summary>
+    public float BrakeLoadGain { get; init; } = 0.75f;
+    /// <summary>Maps cornering grip limit while on throttle into progressive RT rumble.</summary>
+    public bool EnableThrottleGripLimitRumble { get; init; } = true;
+    /// <summary>Throttle grip limit rumble gain [0.0, 1.5].</summary>
+    public float ThrottleGripLimitGain { get; init; } = 0.70f;
+}
+
 public sealed record TriggerHapticsConfig
 {
     public bool MasterEnabled { get; init; } = true;
@@ -111,6 +137,8 @@ public sealed record TriggerHapticsConfig
     public bool PureVibrationMode { get; init; }
     public LeftTriggerEffectsConfig LeftTrigger { get; init; } = new();
     public RightTriggerEffectsConfig RightTrigger { get; init; } = new();
+    /// <summary>Independent Xbox One impulse trigger motor shaper & pedal-load rumble configuration.</summary>
+    public XboxOneTriggerConfig XboxOne { get; init; } = new();
 }
 
 public sealed record BodyRumbleConfig

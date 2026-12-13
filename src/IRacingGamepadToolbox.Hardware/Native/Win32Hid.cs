@@ -12,7 +12,9 @@ public sealed record HidDeviceInfo(
     string ProductName,
     int InputReportByteLength,
     int OutputReportByteLength,
-    int FeatureReportByteLength);
+    int FeatureReportByteLength,
+    ushort UsagePage = 0,
+    ushort Usage = 0);
 
 /// <summary>
 /// Clean-room Win32 SetupAPI / HID / Kernel32 P/Invoke utilities for direct controller I/O.
@@ -227,6 +229,7 @@ public static class Win32Hid
                 continue;
 
             int inLen = 0, outLen = 0, featLen = 0;
+            ushort usagePage = 0, usage = 0;
             if (HidD_GetPreparsedData(handle, out IntPtr preparsed))
             {
                 try
@@ -236,6 +239,8 @@ public static class Win32Hid
                         inLen = caps.InputReportByteLength;
                         outLen = caps.OutputReportByteLength;
                         featLen = caps.FeatureReportByteLength;
+                        usagePage = caps.UsagePage;
+                        usage = caps.Usage;
                     }
                 }
                 finally
@@ -250,7 +255,7 @@ public static class Win32Hid
                         || path.Contains("BTHLEDEVICE", StringComparison.OrdinalIgnoreCase)
                         || outLen >= 78;
 
-            results.Add(new HidDeviceInfo(path, attrs.VendorId, attrs.ProductId, isBt, productName, inLen, outLen, featLen));
+            results.Add(new HidDeviceInfo(path, attrs.VendorId, attrs.ProductId, isBt, productName, inLen, outLen, featLen, usagePage, usage));
         }
 
         return results;

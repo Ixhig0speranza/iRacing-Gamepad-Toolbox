@@ -145,7 +145,7 @@ public sealed class XInputFallbackBackend : IHapticBackend
         HasTriggerRumble = false,
         HasAdaptiveResistance = false,
         SupportsBackgroundTriggerHaptics = false,
-        BatteryPercent = _slot >= 0 ? XInputNative.TryGetBatteryPercent(_slot) : null,
+        BatteryPercent = null,
         CapabilityNote = "XInput 仅支持左右握把双马达，无独立扳机通道。"
     };
 

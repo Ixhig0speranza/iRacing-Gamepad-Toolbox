@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using IRacingGamepadToolbox.App.Services;
@@ -13,6 +15,15 @@ namespace IRacingGamepadToolbox.App;
 
 public partial class MainWindow : Window, IDisposable
 {
+    private const int DwmwaUseImmersiveDarkMode = 20;
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwaBorderColor = 34;
+    private const int DwmwaCaptionColor = 35;
+    private const int DwmwcpRound = 2;
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
     private readonly ToolboxRuntimeEngine _engine;
     private readonly DispatcherTimer _uiTimer;
     private TrayIconHost? _trayHost;
@@ -31,28 +42,27 @@ public partial class MainWindow : Window, IDisposable
         App.EmergencyReleaseRequested += () => _engine.SafeReleaseHardware();
         App.ShowMainWindowRequested += RestoreFromTray;
 
-        // Load bundled static iRacing app.ico directly (zero runtime scraping!)
-        var resolvedIcon = RefreshApplicationIcon();
+        // Load bundled monochrome white-on-black iRacing icon directly
+        RefreshApplicationIcon();
 
         // Wire all 5 views
         DashboardPage.Attach(_engine);
         StickStudioPage.Attach(_engine);
         TriggerHapticsPage.Attach(_engine);
         BodyRumblePage.Attach(_engine);
-        ProfilesPage.Attach(_engine, resolvedIcon.SourceDescription);
+        ProfilesPage.Attach(_engine);
 
         SidebarPresetName.Text = _engine.CurrentProfile.Name;
 
         ProfilesPage.ProfileSelectionChanged += OnProfileChanged;
-        ProfilesPage.IconSettingsUpdated += () =>
-        {
-            var icon = RefreshApplicationIcon();
-            ProfilesPage.SetIconStatus(icon.SourceDescription);
-        };
 
         _engine.ActiveProfileAutoSwitched += profile =>
             Dispatcher.BeginInvoke(() => OnProfileChanged(profile));
+        _engine.ActiveParameterFamilyChanged += family =>
+            Dispatcher.BeginInvoke(() => TriggerHapticsPage.SetActiveParameterFamily(family));
 
+        SourceInitialized += MainWindow_SourceInitialized;
+        StateChanged += MainWindow_StateChanged;
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
 
@@ -65,6 +75,46 @@ public partial class MainWindow : Window, IDisposable
 
         _engine.Start();
         _uiTimer.Start();
+    }
+
+    private void MainWindow_SourceInitialized(object? sender, EventArgs e)
+    {
+        ApplyDarkWindowFrame();
+    }
+
+    private void ApplyDarkWindowFrame()
+    {
+        try
+        {
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero)
+                return;
+
+            int darkMode = 1;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref darkMode, sizeof(int));
+
+            int roundCorners = DwmwcpRound;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref roundCorners, sizeof(int));
+
+            // COLORREF is 0x00BBGGRR: pure black caption, subtle charcoal border
+            int blackCaption = 0x00000000;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref blackCaption, sizeof(int));
+
+            int darkBorder = 0x00262626;
+            _ = DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref darkBorder, sizeof(int));
+        }
+        catch
+        {
+            // Gracefully ignore on older Windows 10 builds lacking newer DWM attributes
+        }
+    }
+
+    private void MainWindow_StateChanged(object? sender, EventArgs e)
+    {
+        bool maximized = WindowState == WindowState.Maximized;
+        RootChromeBorder.Padding = maximized ? new Thickness(7) : new Thickness(0);
+        RootChromeBorder.BorderThickness = maximized ? new Thickness(0) : new Thickness(1);
+        MaximizeBtn.Content = maximized ? "\uE923" : "\uE922";
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
@@ -84,35 +134,33 @@ public partial class MainWindow : Window, IDisposable
 
         _trayHost = new TrayIconHost(this, _currentNativeIcon, trayMenu);
         _trayHost.RestoreRequested += RestoreFromTray;
-        _trayHost.Initialize("iRacing 手柄工具箱 v0.1");
+        _trayHost.Initialize("iRacing 手柄工具箱");
     }
 
-    private ResolvedAppIcon RefreshApplicationIcon()
+    private void RefreshApplicationIcon()
     {
         var prevHIcon = _currentNativeIcon;
-        var resolved = AppIconService.Resolve(_engine.CurrentSettings.CustomIconPath);
+        var resolved = AppIconService.Resolve();
         _currentNativeIcon = resolved.NativeHIcon;
 
         if (resolved.WindowIcon is not null)
         {
             Icon = resolved.WindowIcon;
-            SidebarAppIcon.Source = resolved.WindowIcon;
+            TitleBarAppIcon.Source = resolved.WindowIcon;
         }
 
-        _trayHost?.UpdateIcon(_currentNativeIcon, "iRacing 手柄工具箱 v0.1");
+        _trayHost?.UpdateIcon(_currentNativeIcon, "iRacing 手柄工具箱");
 
         if (prevHIcon != IntPtr.Zero && prevHIcon != _currentNativeIcon)
             AppIconService.ReleaseNativeIcon(prevHIcon);
 
         _engine.Log.Info("Icon", resolved.SourceDescription);
-        return resolved;
     }
 
     private void UiTimer_Tick(object? sender, EventArgs e)
     {
         RuntimeSnapshot snap = _engine.LatestSnapshot;
 
-        // Update Sidebar DS5 vs Xbox Live Controller Icons
         bool isDs5 = snap.BackendConnected && snap.BackendCapabilities.Family == ControllerFamily.DualSense;
         bool isXbox = snap.BackendConnected && snap.BackendCapabilities.Family is ControllerFamily.XboxOne or ControllerFamily.GenericXInput;
 
@@ -125,11 +173,18 @@ public partial class MainWindow : Window, IDisposable
         SidebarXboxIcon.Fill = isXbox ? activeGreen : muted;
         SidebarXboxLabel.Foreground = isXbox ? activeGreen : muted;
 
-        HeaderStatusTicker.Text = snap.BackendConnected
-            ? $"{snap.ActiveBackendName}  ·  {(snap.RemapperActive ? "虚拟手柄重映射 ON" : "仅力反馈模式")}"
-            : "等待连接 DS5 / Xbox One 手柄";
+        if (snap.BackendConnected)
+        {
+            string modeTag = snap.ActiveParameterFamily == ControllerFamily.XboxOne ? "XBOX 参数" : "DS5 参数";
+            TitleStatusDot.Fill = isXbox ? activeGreen : activeCyan;
+            HeaderStatusTicker.Text = $"{snap.ActiveBackendName}  ·  {modeTag}  ·  {(snap.RemapperActive ? "重映射已启用" : "仅力反馈")}";
+        }
+        else
+        {
+            TitleStatusDot.Fill = muted;
+            HeaderStatusTicker.Text = "等待连接 DS5 或 XBOX 手柄";
+        }
 
-        // Only update the currently visible page for zero wasted UI work
         if (DashboardPage.Visibility == Visibility.Visible)
             DashboardPage.UpdateSnapshot(snap);
         else if (StickStudioPage.Visibility == Visibility.Visible)
@@ -161,11 +216,18 @@ public partial class MainWindow : Window, IDisposable
         ProfilesPage.Visibility = sender == NavProfiles ? Visibility.Visible : Visibility.Collapsed;
 
         PageHeaderTitle.Text = sender == NavDashboard ? "总览与设备通道"
-            : sender == NavStickStudio ? "摇杆与扳机输入调校"
-            : sender == NavTriggerHaptics ? "扳机振动与阻尼调节"
-            : sender == NavBodyRumble ? "手柄机身震动调节"
-            : "配置预设与系统设置";
+            : sender == NavStickStudio ? "摇杆与曲线调校"
+            : sender == NavTriggerHaptics ? "扳机振动与阻尼"
+            : sender == NavBodyRumble ? "手柄机身震动"
+            : "配置预设与设置";
     }
+
+    private void MinimizeWindow_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void MaximizeWindow_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void CloseWindow_Click(object sender, RoutedEventArgs e) => Close();
 
     private void EmergencyRelease_Click(object sender, RoutedEventArgs e)
     {

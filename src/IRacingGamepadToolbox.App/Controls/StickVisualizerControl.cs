@@ -47,10 +47,10 @@ public sealed class StickVisualizerControl : FrameworkElement
         Point c = new(ActualWidth / 2.0, ActualHeight / 2.0);
 
         // Outer disc
-        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(14, 18, 28)), new Pen(new SolidColorBrush(Color.FromRgb(45, 58, 82)), 1.5), c, r, r);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(6, 6, 8)), new Pen(new SolidColorBrush(Color.FromRgb(42, 42, 52)), 1.5), c, r, r);
 
         // Crosshairs
-        var crossPen = new Pen(new SolidColorBrush(Color.FromArgb(75, 148, 163, 184)), 1);
+        var crossPen = new Pen(new SolidColorBrush(Color.FromArgb(70, 161, 161, 170)), 1);
         dc.DrawLine(crossPen, new Point(c.X - r, c.Y), new Point(c.X + r, c.Y));
         dc.DrawLine(crossPen, new Point(c.X, c.Y - r), new Point(c.X, c.Y + r));
 

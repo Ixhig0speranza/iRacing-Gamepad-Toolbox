@@ -74,12 +74,17 @@ public readonly record struct TriggerCommand(
 
 /// <summary>
 /// Unified 4-channel haptic output frame submitted to the active <see cref="Contracts.IHapticBackend"/>.
+/// DualSense backends consume <see cref="LeftTrigger"/> / <see cref="RightTrigger"/> (gear damping + Hz vibration);
+/// Xbox One backends consume the independently shaped <see cref="LeftTriggerImpulse"/> / <see cref="RightTriggerImpulse"/>
+/// eccentric motor intensities (when >= 0), keeping DS5 and Xbox One trigger pipelines strictly decoupled.
 /// </summary>
 public readonly record struct HapticFrame(
     float BodyLowMotor,
     float BodyHighMotor,
     TriggerCommand LeftTrigger,
-    TriggerCommand RightTrigger)
+    TriggerCommand RightTrigger,
+    float LeftTriggerImpulse = -1f,
+    float RightTriggerImpulse = -1f)
 {
-    public static HapticFrame Zero { get; } = new(0f, 0f, TriggerCommand.Released, TriggerCommand.Released);
+    public static HapticFrame Zero { get; } = new(0f, 0f, TriggerCommand.Released, TriggerCommand.Released, 0f, 0f);
 }

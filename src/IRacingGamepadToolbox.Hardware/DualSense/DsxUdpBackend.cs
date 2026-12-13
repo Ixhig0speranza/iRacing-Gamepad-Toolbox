@@ -36,7 +36,7 @@ public sealed class DsxUdpBackend : IHapticBackend
     public bool HasServerResponse => _lastResponseTimestamp > 0 && ((Stopwatch.GetTimestamp() - _lastResponseTimestamp) / (double)Stopwatch.Frequency) < 8.0;
 
     public string DisplayName => HasServerResponse
-        ? $"DSX v3 UDP ({_host}:{_port}) [已响应{(_remoteConnected ? " · 手柄在线" : "")}{(_batteryPercent.HasValue ? $" · {_batteryPercent}%" : "")}]"
+        ? $"DSX v3 UDP ({_host}:{_port}) [已响应{(_remoteConnected ? " · 手柄在线" : "")}]"
         : $"DSX v3 UDP ({_host}:{_port}) [等待 DSX UDP 监听]";
 
     public HapticCapabilities Capabilities => new()

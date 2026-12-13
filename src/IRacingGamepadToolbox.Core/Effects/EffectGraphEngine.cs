@@ -56,6 +56,7 @@ public sealed class EffectGraphEngine
     private readonly PhaseOscillator _oscScrub = new();
     private readonly PhaseOscillator _oscKerb = new();
     private readonly PhaseOscillator _oscEngine = new();
+    private readonly XboxOneTriggerShaper _xboxTriggerShaper = new();
 
     private float _smoothedBodyLow;
     private float _smoothedBodyHigh;
@@ -104,6 +105,7 @@ public sealed class EffectGraphEngine
         _oscScrub.Reset();
         _oscKerb.Reset();
         _oscEngine.Reset();
+        _xboxTriggerShaper.Reset();
 
         foreach (var node in _nodes)
             node.Reset();
@@ -211,18 +213,37 @@ public sealed class EffectGraphEngine
             _smoothedBodyHigh = 0f;
         }
 
-        // Trigger mastering
+        // Trigger mastering (DS5 adaptive trigger command + independent Xbox One impulse motor shaper)
         TriggerCommand leftTrigger = TriggerCommand.Released;
         TriggerCommand rightTrigger = TriggerCommand.Released;
-        if (tCfg.MasterEnabled || testNodeId?.StartsWith("l2.", StringComparison.Ordinal) == true || testNodeId?.StartsWith("r2.", StringComparison.Ordinal) == true)
+        float leftXboxImpulse = 0f;
+        float rightXboxImpulse = 0f;
+        bool triggerActive = tCfg.MasterEnabled || testNodeId?.StartsWith("l2.", StringComparison.Ordinal) == true || testNodeId?.StartsWith("r2.", StringComparison.Ordinal) == true;
+        if (triggerActive)
         {
-            float tGain = Math.Clamp(tCfg.MasterGain, 0f, 2f);
+            float tGain = Math.Clamp(tCfg.MasterGain, 0f, 2.5f);
             leftTrigger = FinalizeTrigger(l2Res, l2Vib, tGain, tCfg.PureVibrationMode);
             rightTrigger = FinalizeTrigger(r2Res, r2Vib, tGain, tCfg.PureVibrationMode);
+
+            bool isTriggerNodeTest = testNodeId?.StartsWith("l2.", StringComparison.Ordinal) == true
+                                     || testNodeId?.StartsWith("r2.", StringComparison.Ordinal) == true;
+            var leftFinalVib = leftTrigger.Vibration;
+            var rightFinalVib = rightTrigger.Vibration;
+            (leftXboxImpulse, rightXboxImpulse) = _xboxTriggerShaper.Evaluate(
+                in dynamics,
+                in leftFinalVib,
+                in rightFinalVib,
+                tCfg,
+                dt,
+                allowWhenIdle: isTriggerNodeTest);
+        }
+        else
+        {
+            _xboxTriggerShaper.Reset();
         }
 
         return new EffectEvaluationResult(
-            new HapticFrame(finalLow, finalHigh, leftTrigger, rightTrigger),
+            new HapticFrame(finalLow, finalHigh, leftTrigger, rightTrigger, leftXboxImpulse, rightXboxImpulse),
             meters);
     }
 

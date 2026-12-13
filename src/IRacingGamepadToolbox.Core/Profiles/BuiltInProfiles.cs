@@ -12,6 +12,7 @@ public static class BuiltInProfiles
     public static IReadOnlyList<AppProfile> CreateAll() =>
     [
         CreateIRacingNative(),
+        CreateForwardRimSteering(),
         CreateLmuStyle(),
         CreateForza8Style(),
         CreateGt3Abs(),
@@ -19,6 +20,52 @@ public static class BuiltInProfiles
         CreateOvalNascar(),
         CreateLightPureVibration()
     ];
+
+    public static StickTuningConfig CreateForwardRimLeftStickTuning() => new()
+    {
+        InnerDeadzone = 0.02f,
+        OuterSaturation = 0.98f,
+        DeadzoneMode = DeadzoneMode.Radial,
+        AntiDeadzone = 0f,
+        Smoothing = 0.14f,
+        SensitivityScaleX = 1.0f,
+        SensitivityScaleY = 1.0f,
+        SpeedSensitivity = 0.42f,
+        SpeedSensitivityReferenceKph = 240f,
+        SteeringRateLimit = 4.2f,
+        SteeringReturnRateMultiplier = 0.78f,
+        Curve = new AxisCurveSettings
+        {
+            Mode = CurveMode.CustomPchip,
+            Gamma = 1.0,
+            SCurveStrength = 0.35,
+            ControlPoints =
+            [
+                new CurvePoint(0.000, 0.000),
+                new CurvePoint(0.102, 0.015),
+                new CurvePoint(0.294, 0.049),
+                new CurvePoint(0.544, 0.154),
+                new CurvePoint(0.717, 0.342),
+                new CurvePoint(0.887, 0.688),
+                new CurvePoint(1.000, 1.000)
+            ]
+        }
+    };
+
+    public static AppProfile CreateForwardRimSteering() => new()
+    {
+        Id = "forward-rim-steer",
+        Name = "前顶摇杆转向",
+        Description = "专为左摇杆前顶贴边推转向调校：前中段超细腻 7 点 PCHIP 曲线（0~55% 极精密控角，70~100% 顺滑衔接满舵）+ 车速敏感转向衰减与完整四马达力反馈。",
+        CarMatchKeywords = [],
+        Input = CreateLmuStyle().Input with
+        {
+            EnableVirtualRemapper = false,
+            LeftStick = CreateForwardRimLeftStickTuning()
+        },
+        Triggers = CreateGt3Abs().Triggers,
+        Body = new BodyRumbleConfig()
+    };
 
     public static AppProfile CreateIRacingNative() => new()
     {

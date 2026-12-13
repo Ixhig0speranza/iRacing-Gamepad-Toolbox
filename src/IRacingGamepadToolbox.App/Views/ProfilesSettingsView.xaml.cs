@@ -19,21 +19,17 @@ public partial class ProfilesSettingsView : UserControl
     private int _lastLogCount = -1;
 
     public event Action<AppProfile>? ProfileSelectionChanged;
-    public event Action? IconSettingsUpdated;
 
     public ProfilesSettingsView()
     {
         InitializeComponent();
     }
 
-    public void Attach(ToolboxRuntimeEngine engine, string iconDescription)
+    public void Attach(ToolboxRuntimeEngine engine)
     {
         _engine = engine;
-        IconStatusText.Text = iconDescription;
         ReloadAll();
     }
-
-    public void SetIconStatus(string description) => IconStatusText.Text = description;
 
     public void ReloadAll()
     {
@@ -80,7 +76,7 @@ public partial class ProfilesSettingsView : UserControl
         ProfileDescriptionText.Text = string.IsNullOrWhiteSpace(p.Description) ? "自定义预设" : p.Description;
         ProfileKeywordsText.Text = p.CarMatchKeywords.Count > 0
             ? $"自动匹配车型关键字: {string.Join(", ", p.CarMatchKeywords)}"
-            : "自动匹配车型关键字: 无（需手动选中或作为母版）";
+            : "自动匹配车型关键字: 无";
     }
 
     private void ProfileListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -89,7 +85,6 @@ public partial class ProfilesSettingsView : UserControl
             return;
 
         // Preserve user's explicit virtual remapper toggle when switching presets
-        // so switching presets NEVER silently mounts/unmounts a virtual Xbox 360 controller!
         bool keepRemapperState = _engine.CurrentProfile.Input.EnableVirtualRemapper;
         var chosen = _engine.Store.Profiles[ProfileListBox.SelectedIndex];
         if (chosen.Input.EnableVirtualRemapper != keepRemapperState)
@@ -108,7 +103,7 @@ public partial class ProfilesSettingsView : UserControl
         var copy = cur with
         {
             Id = id,
-            Name = $"{cur.Name} (自定义副本)",
+            Name = $"{cur.Name} · 自定义",
             Description = $"基于「{cur.Name}」复制创建的个人自定义预设。",
             CarMatchKeywords = []
         };
@@ -181,20 +176,6 @@ public partial class ProfilesSettingsView : UserControl
             AutoSwitchProfileByCar = AutoSwitchCarCheck.IsChecked == true,
             MinimizeToTray = MinimizeTrayCheck.IsChecked == true
         });
-    }
-
-    private void BrowseIcon_Click(object sender, RoutedEventArgs e)
-    {
-        if (_engine is null) return;
-        var dlg = new OpenFileDialog
-        {
-            Filter = "Windows 图标文件 (*.ico)|*.ico",
-            Title = "选择自定义 .ico 图标文件"
-        };
-        if (dlg.ShowDialog() != true) return;
-
-        _engine.UpdateSettingsHot(_engine.CurrentSettings with { CustomIconPath = dlg.FileName });
-        IconSettingsUpdated?.Invoke();
     }
 
     private void Autostart_Changed(object sender, RoutedEventArgs e)

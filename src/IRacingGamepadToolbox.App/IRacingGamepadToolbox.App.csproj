@@ -9,6 +9,8 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets\app.ico" LogicalName="IRacingGamepadToolbox.App.Assets.app.ico" />
+    <Resource Include="Assets\xbox_icon_hd.png" />
+    <Resource Include="Assets\ps5_icon_hd.png" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\IRacingGamepadToolbox.Core\IRacingGamepadToolbox.Core.csproj" />

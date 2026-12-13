@@ -2,44 +2,42 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="{StaticResource TextPrimaryBrush}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
-        <StackPanel Margin="0,0,0,18">
-            <!-- Top Global Controls -->
-            <Border Style="{StaticResource StudioCard}" Margin="0,0,0,12" Padding="16,12">
-                <StackPanel>
-                    <DockPanel>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <CheckBox x:Name="MasterEnabledCheck" Content="启用扳机力反馈总开关" FontSize="14" FontWeight="SemiBold" Margin="0,0,18,0" Checked="Global_Changed" Unchecked="Global_Changed" />
-                            <CheckBox x:Name="PureVibCheck" Content="纯振动模式" FontSize="13" Foreground="{StaticResource AccentAmberBrush}" Checked="Global_Changed" Unchecked="Global_Changed" />
-                        </StackPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="扳机总增益:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{StaticResource TextSecondaryBrush}" />
-                            <Slider x:Name="MasterGainSlider" Minimum="0" Maximum="200" Width="150" ValueChanged="MasterGain_Changed" />
-                            <TextBlock x:Name="MasterGainVal" Text="100%" Width="44" TextAlignment="Right" Foreground="{StaticResource AccentCyanBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </DockPanel>
-                    <Border x:Name="XboxCapabilityBanner" Visibility="Collapsed" Background="#2B2118" BorderBrush="#8A5A1E" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="0,10,0,0">
-                        <TextBlock Text="ℹ️ 当前检测到 Xbox One / 通用手柄：硬件扳机仅配备偏心脉冲马达、无齿轮阻尼机构，下方“渐进阻尼”卡片已自动置灰；全部振动效果均自动适配 Xbox 脉冲占空比。"
-                                   FontSize="12" Foreground="{StaticResource AccentAmberBrush}" TextWrapping="Wrap" />
-                    </Border>
-                </StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
+        <StackPanel Margin="0,0,0,20">
+            <!-- Top Unified Global Controls Bar (Auto-adapts between DS5 and XBOX) -->
+            <Border Style="{StaticResource StudioCard}" Margin="0,0,0,16" Padding="20,14">
+                <DockPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <CheckBox x:Name="MasterEnabledCheck" Content="启用扳机力反馈" FontSize="14" FontWeight="SemiBold" Margin="0,0,20,0" Checked="Global_Changed" Unchecked="Global_Changed" />
+                        <CheckBox x:Name="PureVibCheck" Content="纯振动模式（仅DS5）" FontSize="13" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,18,0" Checked="Global_Changed" Unchecked="Global_Changed" />
+                        <Border x:Name="ActiveModePill" Background="#0D262E" BorderBrush="#1C5A6B" BorderThickness="1" CornerRadius="10" Padding="10,3" VerticalAlignment="Center">
+                            <TextBlock x:Name="ActiveModeText" Text="自动切换：DS5 参数" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="扳机总增益" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <Slider x:Name="MasterGainSlider" Minimum="0" Maximum="250" Width="170" ValueChanged="MasterGain_Changed" />
+                        <TextBlock x:Name="MasterGainVal" Text="100%" Width="50" FontSize="13" TextAlignment="Right" Foreground="{StaticResource AccentCyanBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </StackPanel>
+                </DockPanel>
             </Border>
 
-            <!-- Two-Column L2 Brake (4 cards) & R2 Throttle (6 cards) -->
+            <!-- Two-Column Brake & Throttle Trigger Cards -->
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="16" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0">
-                    <TextBlock Text="L2 / LT 刹车扳机效果" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentRedBrush}" Margin="2,0,0,10" />
+                    <TextBlock x:Name="LeftColumnHeader" Text="L2 刹车扳机效果" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentRedBrush}" Margin="2,0,0,12" />
                     <StackPanel x:Name="LeftTriggerCardsHost" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="2">
-                    <TextBlock Text="R2 / RT 油门扳机效果" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="2,0,0,10" />
+                    <TextBlock x:Name="RightColumnHeader" Text="R2 油门扳机效果" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="2,0,0,12" />
                     <StackPanel x:Name="RightTriggerCardsHost" />
                 </StackPanel>
             </Grid>

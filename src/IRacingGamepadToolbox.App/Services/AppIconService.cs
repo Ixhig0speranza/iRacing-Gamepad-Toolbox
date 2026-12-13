@@ -38,20 +38,14 @@ public static class AppIconService
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern uint ExtractIconEx(string lpszFile, int nIconIndex, IntPtr[]? phiconLarge, IntPtr[]? phiconSmall, uint nIcons);
 
-    public static ResolvedAppIcon Resolve(string? customIconPath)
+    public static ResolvedAppIcon Resolve()
     {
-        if (!string.IsNullOrWhiteSpace(customIconPath) && File.Exists(customIconPath))
-        {
-            if (TryLoadIcoFile(customIconPath, out var customIcon))
-                return customIcon with { SourceDescription = $"自定义图标文件: {customIconPath}" };
-        }
+        if (TryLoadEmbeddedIcon(out var embedded))
+            return embedded with { SourceDescription = "已加载内置黑白 iRacing 图标" };
 
         string bundledIco = Path.Combine(AppContext.BaseDirectory, "app.ico");
         if (File.Exists(bundledIco) && TryLoadIcoFile(bundledIco, out var bundled))
             return bundled with { SourceDescription = "已加载同目录图标文件: app.ico" };
-
-        if (TryLoadEmbeddedIcon(out var embedded))
-            return embedded with { SourceDescription = "已加载单文件内置 iRacing 图标" };
 
         return CreateFallbackIcon();
     }

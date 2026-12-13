@@ -3,50 +3,52 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrl="clr-namespace:IRacingGamepadToolbox.App.Controls"
              Foreground="{StaticResource TextPrimaryBrush}">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
-        <StackPanel Margin="0,0,0,18">
-            <!-- Top Bar: Axis Selector + Remapper Enable + Compliance Badge -->
-            <Border Style="{StaticResource StudioCard}" Margin="0,0,0,14" Padding="14,12">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
+        <StackPanel Margin="0,0,0,20">
+            <!-- Top Bar: Axis Selector Tabs + Virtual Remapper Toggle (Compliance Badge Removed) -->
+            <Border Style="{StaticResource StudioCard}" Margin="0,0,0,16" Padding="14,12">
                 <DockPanel>
                     <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="AxisLeftStickTab" Content="左摇杆" IsChecked="True" Style="{StaticResource NavButton}" Padding="12,7" Margin="0,0,6,0" Checked="AxisTab_Checked" />
-                        <RadioButton x:Name="AxisRightStickTab" Content="右摇杆" Style="{StaticResource NavButton}" Padding="12,7" Margin="0,0,6,0" Checked="AxisTab_Checked" />
-                        <RadioButton x:Name="AxisL2Tab" Content="L2 / LT 刹车轴" Style="{StaticResource NavButton}" Padding="12,7" Margin="0,0,6,0" Checked="AxisTab_Checked" />
-                        <RadioButton x:Name="AxisR2Tab" Content="R2 / RT 油门轴" Style="{StaticResource NavButton}" Padding="12,7" Margin="0,0,6,0" Checked="AxisTab_Checked" />
+                        <RadioButton x:Name="AxisLeftStickTab" Content="左摇杆" IsChecked="True" Style="{StaticResource SegmentedTab}" Checked="AxisTab_Checked" />
+                        <RadioButton x:Name="AxisRightStickTab" Content="右摇杆" Style="{StaticResource SegmentedTab}" Checked="AxisTab_Checked" />
+                        <RadioButton x:Name="AxisL2Tab" Content="L2 / LT 刹车轴" Style="{StaticResource SegmentedTab}" Checked="AxisTab_Checked" />
+                        <RadioButton x:Name="AxisR2Tab" Content="R2 / RT 油门轴" Style="{StaticResource SegmentedTab}" Margin="0" Checked="AxisTab_Checked" />
                     </StackPanel>
 
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border CornerRadius="6" Padding="8,4" Background="#163226" Margin="0,0,12,0">
-                            <TextBlock Text="✓ 合规纯手动调理 · 零自动反打" FontSize="11.5" Foreground="{StaticResource AccentGreenBrush}" />
-                        </Border>
-                        <CheckBox x:Name="EnableRemapperCheck" Content="启用虚拟手柄重映射" FontWeight="SemiBold" Checked="RemapperToggle_Changed" Unchecked="RemapperToggle_Changed" />
-                    </StackPanel>
+                    <CheckBox x:Name="EnableRemapperCheck"
+                              DockPanel.Dock="Right"
+                              Content="启用虚拟手柄重映射"
+                              FontWeight="SemiBold"
+                              VerticalAlignment="Center"
+                              Checked="RemapperToggle_Changed"
+                              Unchecked="RemapperToggle_Changed" />
                 </DockPanel>
             </Border>
 
             <!-- Main Two-Column Editor -->
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.15*" />
-                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="1.18*" />
+                    <ColumnDefinition Width="16" />
                     <ColumnDefinition Width="1.0*" />
                 </Grid.ColumnDefinitions>
 
                 <!-- Left: Interactive PCHIP Curve Canvas + 2D Stick Radar -->
                 <StackPanel Grid.Column="0">
-                    <Border Style="{StaticResource StudioCard}" Margin="0,0,0,14">
+                    <Border Style="{StaticResource StudioCard}" Margin="0,0,0,16">
                         <StackPanel>
-                            <DockPanel Margin="0,0,0,8">
-                                <TextBlock Text="自定义灵敏度曲线" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                                <TextBlock x:Name="LiveAxisReadoutText" DockPanel.Dock="Right" Text="原始 0.00 → 输出 0.00" FontSize="12" Foreground="{StaticResource AccentAmberBrush}" />
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="自定义灵敏度曲线" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock x:Name="LiveAxisReadoutText" DockPanel.Dock="Right" Text="原始 0.00 → 输出 0.00" FontSize="12.5" FontFamily="Consolas" Foreground="{StaticResource AccentAmberBrush}" VerticalAlignment="Center" />
                             </DockPanel>
-                            <ctrl:CurveEditorCanvas x:Name="CurveCanvas" Height="310" />
-                            <WrapPanel Margin="0,10,0,0">
-                                <Button Content="线性 1:1" Style="{StaticResource SubtleButton}" Margin="0,0,6,6" Click="PresetLinear_Click" />
-                                <Button Content="精密微调" Style="{StaticResource SubtleButton}" Margin="0,0,6,6" Click="PresetFineCenter_Click" />
-                                <Button Content="渐进 S 曲线" Style="{StaticResource SubtleButton}" Margin="0,0,6,6" Click="PresetSCurve_Click" />
-                                <Button Content="LMU 稳健" Style="{StaticResource AccentButton}" Margin="0,0,6,6" Click="PresetLmuCurve_Click" />
-                                <Button Content="Forza 8 跟手" Style="{StaticResource AccentButton}" Margin="0,0,0,6" Click="PresetForzaCurve_Click" />
+                            <ctrl:CurveEditorCanvas x:Name="CurveCanvas" Height="325" />
+                            <WrapPanel Margin="0,14,0,0">
+                                <Button Content="线性 1:1" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetLinear_Click" />
+                                <Button Content="精密微调" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetFineCenter_Click" />
+                                <Button Content="渐进 S 曲线" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetSCurve_Click" />
+                                <Button Content="前顶摇杆转向" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Click="PresetForwardRimCurve_Click" />
+                                <Button Content="LMU 稳健" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="PresetLmuCurve_Click" />
+                                <Button Content="Forza 8 跟手" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="PresetForzaCurve_Click" />
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -55,99 +57,98 @@
                     <Border x:Name="StickRadarCard" Style="{StaticResource StudioCard}">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="190" />
+                                <ColumnDefinition Width="196" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <ctrl:StickVisualizerControl x:Name="StickRadar" Width="175" Height="175" />
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,0,0">
-                                <TextBlock Text="2D 摇杆死区与输出实时预览" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8" />
-                                <TextBlock Text="• 红色虚线：内死区" FontSize="12" Foreground="{StaticResource AccentRedBrush}" Margin="0,0,0,4" />
-                                <TextBlock Text="• 琥珀虚线：外饱和区" FontSize="12" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,4" />
-                                <TextBlock Text="• 白点 / 青点：物理输入 / 曲线映射输出" FontSize="12" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,10" />
-                                <Button Content="🎯 一键校准当前摇杆中心零点" Style="{StaticResource SubtleButton}" HorizontalAlignment="Left" Click="CalibrateCenter_Click" />
-                                <TextBlock x:Name="CenterOffsetText" Text="中心偏移: X=0.000, Y=0.000" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,6,0,0" />
+                            <ctrl:StickVisualizerControl x:Name="StickRadar" Width="178" Height="178" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,0,0">
+                                <TextBlock Text="2D 摇杆死区与输出预览" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,10" />
+                                <TextBlock Text="• 红色虚线：内死区范围" FontSize="12.5" Foreground="{StaticResource AccentRedBrush}" Margin="0,0,0,5" />
+                                <TextBlock Text="• 琥珀虚线：外饱和边界" FontSize="12.5" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,5" />
+                                <TextBlock Text="• 白点 / 青点：物理输入 / 曲线输出" FontSize="12.5" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,14" />
+                                <Button Content="校准当前摇杆中心零点" Style="{StaticResource SubtleButton}" HorizontalAlignment="Left" Click="CalibrateCenter_Click" />
+                                <TextBlock x:Name="CenterOffsetText" Text="中心偏移: X=0.000, Y=0.000" FontSize="11.5" FontFamily="Consolas" Foreground="{StaticResource TextMutedBrush}" Margin="0,8,0,0" />
                             </StackPanel>
                         </Grid>
                     </Border>
                 </StackPanel>
 
-                <!-- Right: Deadzone, Smoothing, Decoupled X/Y & Manual Speed-Sensitivity Controls -->
+                <!-- Right: Deadzone, Smoothing, Decoupled X/Y & Steering Conditioning -->
                 <Border Grid.Column="2" Style="{StaticResource StudioCard}">
                     <StackPanel>
-                        <TextBlock Text="死区、平滑与高级转向手感参数" FontSize="14.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,12" />
+                        <TextBlock Text="死区、平滑与转向手感参数" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,16" />
 
                         <!-- Inner Deadzone -->
-                        <DockPanel Margin="0,0,0,2">
-                            <TextBlock Text="内死区" FontSize="12.5" />
-                            <TextBlock x:Name="InnerDzVal" DockPanel.Dock="Right" Text="2%" Foreground="{StaticResource AccentCyanBrush}" />
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock Text="内死区" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="InnerDzVal" DockPanel.Dock="Right" Text="2.0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
                         </DockPanel>
-                        <Slider x:Name="InnerDzSlider" Minimum="0" Maximum="35" TickFrequency="1" Margin="0,0,0,10" ValueChanged="ParamSlider_Changed" />
+                        <Slider x:Name="InnerDzSlider" Minimum="0" Maximum="35" TickFrequency="1" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
 
                         <!-- Outer Saturation -->
-                        <DockPanel Margin="0,0,0,2">
-                            <TextBlock Text="外饱和点" FontSize="12.5" />
-                            <TextBlock x:Name="OuterSatVal" DockPanel.Dock="Right" Text="98%" Foreground="{StaticResource AccentCyanBrush}" />
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock Text="外饱和点" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="OuterSatVal" DockPanel.Dock="Right" Text="98%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
                         </DockPanel>
-                        <Slider x:Name="OuterSatSlider" Minimum="65" Maximum="100" TickFrequency="1" Margin="0,0,0,10" ValueChanged="ParamSlider_Changed" />
+                        <Slider x:Name="OuterSatSlider" Minimum="65" Maximum="100" TickFrequency="1" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
 
-                        <!-- Deadzone Type (sticks only) -->
+                        <!-- Deadzone Type & X/Y Scale (sticks only) -->
                         <StackPanel x:Name="StickOnlyPanel">
-                            <DockPanel Margin="0,0,0,10">
-                                <TextBlock Text="死区模式" FontSize="12.5" VerticalAlignment="Center" />
-                                <ComboBox x:Name="DeadzoneModeCombo" DockPanel.Dock="Right" Width="170" SelectionChanged="DeadzoneModeCombo_Changed">
+                            <DockPanel Margin="0,0,0,16">
+                                <TextBlock Text="死区模式" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                <ComboBox x:Name="DeadzoneModeCombo" DockPanel.Dock="Right" Width="180" SelectionChanged="DeadzoneModeCombo_Changed">
                                     <ComboBoxItem Content="圆形径向死区" />
                                     <ComboBoxItem Content="轴向独立死区" />
                                 </ComboBox>
                             </DockPanel>
 
-                            <!-- Decoupled X/Y Sensitivity -->
-                            <DockPanel Margin="0,0,0,2">
-                                <TextBlock Text="X 轴敏感度倍率" FontSize="12.5" />
-                                <TextBlock x:Name="ScaleXVal" DockPanel.Dock="Right" Text="100%" Foreground="{StaticResource AccentCyanBrush}" />
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="X 轴敏感度倍率" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="ScaleXVal" DockPanel.Dock="Right" Text="100%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
                             </DockPanel>
-                            <Slider x:Name="ScaleXSlider" Minimum="20" Maximum="150" Margin="0,0,0,10" ValueChanged="ParamSlider_Changed" />
+                            <Slider x:Name="ScaleXSlider" Minimum="20" Maximum="150" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
 
-                            <DockPanel Margin="0,0,0,2">
-                                <TextBlock Text="Y 轴敏感度倍率" FontSize="12.5" />
-                                <TextBlock x:Name="ScaleYVal" DockPanel.Dock="Right" Text="100%" Foreground="{StaticResource AccentCyanBrush}" />
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="Y 轴敏感度倍率" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                                <TextBlock x:Name="ScaleYVal" DockPanel.Dock="Right" Text="100%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
                             </DockPanel>
-                            <Slider x:Name="ScaleYSlider" Minimum="20" Maximum="150" Margin="0,0,0,10" ValueChanged="ParamSlider_Changed" />
+                            <Slider x:Name="ScaleYSlider" Minimum="20" Maximum="150" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
                         </StackPanel>
 
                         <!-- Anti-Deadzone -->
-                        <DockPanel Margin="0,0,0,2">
-                            <TextBlock Text="反死区补偿" FontSize="12.5" />
-                            <TextBlock x:Name="AntiDzVal" DockPanel.Dock="Right" Text="0%" Foreground="{StaticResource AccentCyanBrush}" />
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock Text="反死区补偿" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="AntiDzVal" DockPanel.Dock="Right" Text="0.0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
                         </DockPanel>
-                        <Slider x:Name="AntiDzSlider" Minimum="0" Maximum="25" Margin="0,0,0,10" ValueChanged="ParamSlider_Changed" />
+                        <Slider x:Name="AntiDzSlider" Minimum="0" Maximum="25" Margin="0,0,0,14" ValueChanged="ParamSlider_Changed" />
 
                         <!-- Smoothing -->
-                        <DockPanel Margin="0,0,0,2">
-                            <TextBlock Text="One-Euro 低通平滑滤波" FontSize="12.5" />
-                            <TextBlock x:Name="SmoothVal" DockPanel.Dock="Right" Text="0%" Foreground="{StaticResource AccentCyanBrush}" />
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock Text="One-Euro 低通平滑滤波" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="SmoothVal" DockPanel.Dock="Right" Text="0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
                         </DockPanel>
-                        <Slider x:Name="SmoothSlider" Minimum="0" Maximum="100" Margin="0,0,0,12" ValueChanged="ParamSlider_Changed" />
+                        <Slider x:Name="SmoothSlider" Minimum="0" Maximum="100" Margin="0,0,0,16" ValueChanged="ParamSlider_Changed" />
 
-                        <!-- Left Stick Exclusive LMU/Forza Speed-Sensitivity & Slew-Rate Conditioning -->
-                        <Border x:Name="SteeringConditioningCard" Background="#121824" BorderBrush="#263248" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,4,0,0">
+                        <!-- Left Stick High-Speed Steering Conditioning -->
+                        <Border x:Name="SteeringConditioningCard" Style="{StaticResource InnerPanel}" Margin="0,4,0,0">
                             <StackPanel>
-                                <TextBlock Text="高速转向稳健调理" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,8" />
+                                <TextBlock Text="高速转向稳健调理" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,12" />
 
-                                <DockPanel Margin="0,0,0,2">
-                                    <TextBlock Text="车速敏感转向衰减" FontSize="12" />
-                                    <TextBlock x:Name="SpeedSensVal" DockPanel.Dock="Right" Text="0%" Foreground="{StaticResource AccentAmberBrush}" />
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="车速敏感转向衰减" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="SpeedSensVal" DockPanel.Dock="Right" Text="0%" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
                                 </DockPanel>
-                                <Slider x:Name="SpeedSensSlider" Minimum="0" Maximum="75" Margin="0,0,0,8" ValueChanged="ParamSlider_Changed" />
+                                <Slider x:Name="SpeedSensSlider" Minimum="0" Maximum="75" Margin="0,0,0,12" ValueChanged="ParamSlider_Changed" />
 
-                                <DockPanel Margin="0,0,0,2">
-                                    <TextBlock Text="转向速率平滑限幅" FontSize="12" />
-                                    <TextBlock x:Name="RateLimitVal" DockPanel.Dock="Right" Text="关闭" Foreground="{StaticResource AccentAmberBrush}" />
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="转向速率平滑限幅" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="RateLimitVal" DockPanel.Dock="Right" Text="关闭" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
                                 </DockPanel>
-                                <Slider x:Name="RateLimitSlider" Minimum="0" Maximum="12" TickFrequency="0.2" Margin="0,0,0,8" ValueChanged="ParamSlider_Changed" />
+                                <Slider x:Name="RateLimitSlider" Minimum="0" Maximum="12" TickFrequency="0.2" Margin="0,0,0,12" ValueChanged="ParamSlider_Changed" />
 
-                                <DockPanel Margin="0,0,0,2">
-                                    <TextBlock Text="松手回正速率倍率" FontSize="12" />
-                                    <TextBlock x:Name="ReturnMultVal" DockPanel.Dock="Right" Text="1.00x" Foreground="{StaticResource AccentAmberBrush}" />
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock Text="松手回正速率倍率" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="ReturnMultVal" DockPanel.Dock="Right" Text="1.00x" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
                                 </DockPanel>
                                 <Slider x:Name="ReturnMultSlider" Minimum="0.3" Maximum="2.0" TickFrequency="0.05" ValueChanged="ParamSlider_Changed" />
                             </StackPanel>
