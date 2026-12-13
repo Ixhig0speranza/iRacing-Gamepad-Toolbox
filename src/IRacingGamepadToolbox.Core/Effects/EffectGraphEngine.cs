@@ -308,7 +308,8 @@ public sealed class EffectGraphEngine
             "驱动轮加速空转",
             (d, dt) =>
             {
-                float sp = Math.Max(d.DrivenWheelspin, d.TractionControlCut * 0.90f);
+                // Keep pure physical wheelspin in body grips; electronic TC cut stays crisp on RT trigger!
+                float sp = d.DrivenWheelspin;
                 if (sp <= 0.01f) return 0f;
                 float wave = _oscSpin.Sample(dt, 20f + (8f * sp), OscillatorWaveShape.Buzz);
                 return sp * (0.50f + (0.50f * wave));

@@ -1,6 +1,6 @@
 # iRacing 手柄工具箱 (iRacing Gamepad Toolbox) v0.2
 
-**iRacing 手柄工具箱 v0.2** 是一款基于 **C# / .NET 8 + WPF** 从零洁净室原创设计的 Windows 赛车遥测触觉与手柄输入调校桌面软件，专为 **iRacing** 玩家打造。支持 **PS5 DualSense / DualSense Edge**（USB/蓝牙原生 HID 与 DSX v3 UDP）以及 **Xbox One / Series X|S 与兼容 GIP 手柄**（原生蓝牙 HID `0x03` 后台四马达与 USB / 2.4G Microsoft GameInput 四马达），并可根据当前连接手柄**自动切换对应的扳机力反馈参数**。
+**iRacing 手柄工具箱 v0.2** 是一款基于 **C# / .NET 8 + WPF** 从零洁净室原创设计的 Windows 赛车遥测触觉与手柄输入调校桌面软件，专为 **iRacing** 玩家打造。支持 **PS5 DualSense / DualSense Edge**（USB/蓝牙原生 HID 与 DSX v3 UDP）以及 **Xbox One / Series X|S 与兼容 GIP 手柄**（有线 / 2.4G / 蓝牙全兼容原生 HID `0x03` 后台四马达直驱 + GameInput 兼容备选），并可根据当前连接手柄**自动切换对应的扳机力反馈参数**。
 
 ## 核心特性
 - **DS5 / XBOX 双生态自动切换**：
@@ -25,7 +25,7 @@
 # 编译整个解决方案
 dotnet build IRacingGamepadToolbox.sln -c Release
 
-# 运行核心单元测试（39 项）
+# 运行核心单元测试（40 项）
 dotnet run --project tests/IRacingGamepadToolbox.Core.Tests -c Release
 ```
 

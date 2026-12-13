@@ -91,7 +91,7 @@ public sealed unsafe class GameInputBackend : IHapticBackend
         HasAdaptiveResistance = false,
         SupportsBackgroundTriggerHaptics = false,
         BatteryPercent = null,
-        CapabilityNote = "XBOX · 经 Microsoft GameInput 驱动完整四马达（LT/RT 独立扳机已就绪；若切全屏后系统限制后台震动，可改用蓝牙直连 HID 0x03 无焦点通道）。"
+        CapabilityNote = "XBOX · 经 Microsoft GameInput 驱动四马达（前台兼容备选；若切全屏后系统限制后台震动，请切换至原生 HID 0x03 通道，有线 / 2.4G / 蓝牙全支持后台无焦点震动）。"
     };
 
     /// <summary>

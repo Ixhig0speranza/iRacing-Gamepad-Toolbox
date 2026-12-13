@@ -5,8 +5,8 @@
              Foreground="{StaticResource TextPrimaryBrush}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
         <StackPanel Margin="0,0,0,20">
-            <!-- Top Bar: Axis Selector Tabs + Virtual Remapper Toggle (Compliance Badge Removed) -->
-            <Border Style="{StaticResource StudioCard}" Margin="0,0,0,16" Padding="14,12">
+            <!-- Top Bar: Axis Selector Tabs + Virtual Remapper Toggle -->
+            <Border Style="{StaticResource StudioCard}" Margin="0,0,0,12" Padding="14,12">
                 <DockPanel>
                     <StackPanel Orientation="Horizontal">
                         <RadioButton x:Name="AxisLeftStickTab" Content="左摇杆" IsChecked="True" Style="{StaticResource SegmentedTab}" Checked="AxisTab_Checked" />
@@ -25,8 +25,32 @@
                 </DockPanel>
             </Border>
 
-            <!-- Main Two-Column Editor -->
-            <Grid>
+            <!-- Live Remapper Requirement / Status Banner -->
+            <Border x:Name="RemapperStatusBanner"
+                    Background="#1F1708"
+                    BorderBrush="#6B4C12"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="16,12"
+                    Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock x:Name="RemapperBannerTitle"
+                               Text="虚拟手柄重映射未开启 · 摇杆与曲线调节已锁定"
+                               FontSize="13.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource AccentAmberBrush}" />
+                    <TextBlock x:Name="RemapperBannerDetail"
+                               Text="未开启虚拟重映射时，游戏直接读取物理手柄，本页调节的死区与曲线不会作用于游戏。请先勾选右上角「启用虚拟手柄重映射」后再进行调校。"
+                               FontSize="12"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               LineHeight="18"
+                               Margin="0,5,0,0" />
+                </StackPanel>
+            </Border>
+
+            <!-- Main Two-Column Editor (Disabled & Dimmed When Virtual Remapper Is Off) -->
+            <Grid x:Name="EditorBodyGrid">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.18*" />
                     <ColumnDefinition Width="16" />

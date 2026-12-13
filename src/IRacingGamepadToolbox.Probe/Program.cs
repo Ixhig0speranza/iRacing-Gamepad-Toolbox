@@ -139,9 +139,9 @@ internal static class Program
             Console.WriteLine($"  - PID=0x{d.ProductId:X4} | {(d.IsBluetooth ? "Bluetooth" : "USB")} | OutLen={d.OutputReportByteLength} | {d.ProductName}");
 
         var xboxHid = XboxOneHidBackend.EnumerateCompatibleDevices();
-        Console.WriteLine($"[Xbox 蓝牙 HID] 检测到 {xboxHid.Count} 个兼容 0x03 接口:");
+        Console.WriteLine($"[Xbox 原生 HID] 检测到 {xboxHid.Count} 个兼容 0x03 接口:");
         foreach (var d in xboxHid)
-            Console.WriteLine($"  - VID=0x{d.VendorId:X4} PID=0x{d.ProductId:X4} | {(d.IsBluetooth ? "Bluetooth" : "USB")} | OutLen={d.OutputReportByteLength} | {d.ProductName}");
+            Console.WriteLine($"  - VID=0x{d.VendorId:X4} PID=0x{d.ProductId:X4} | {(d.IsBluetooth ? "Bluetooth" : "USB/2.4G")} | OutLen={d.OutputReportByteLength} | {d.ProductName}");
 
         var xboxGi = GameInputBackend.ProbeConnectedDevices();
         Console.WriteLine($"[Xbox GameInput] 检测到 {xboxGi.Count} 个 Gamepad 设备:");
@@ -261,15 +261,21 @@ internal static class Program
             return 1;
         }
 
-        Console.WriteLine($"[OK] {sink.StatusMessage} — 执行 2 秒虚拟左摇杆正弦扫频...");
+        Console.WriteLine($"[OK] {sink.StatusMessage} — 执行 2 秒虚拟左摇杆正弦扫频并回读校验...");
+        int vSlot = sink.VirtualXInputSlot;
+        short maxReadBack = 0;
         for (int i = 0; i < 80; i++)
         {
             float x = MathF.Sin(i * 0.15f);
             sink.SubmitState(new RemappedGamepadState(x, 0f, 0f, 0f, 0f, 0f, GamepadButtons.None, i));
             Thread.Sleep(25);
+            if (vSlot >= 0 && XInputNative.TryGetState(vSlot, out var readBack))
+                maxReadBack = Math.Max(maxReadBack, Math.Abs(readBack.Gamepad.ThumbLX));
         }
         sink.ResetNeutral();
-        Console.WriteLine("[OK] 虚拟手柄已回中并卸载。");
+        Console.WriteLine(vSlot >= 0
+            ? $"[OK] XInput #{vSlot} 实测峰值回读 |ThumbLX|={maxReadBack} (满分 32767)，虚拟手柄已回中并卸载。"
+            : "[OK] 虚拟手柄已回中并卸载。");
         return 0;
     }
 

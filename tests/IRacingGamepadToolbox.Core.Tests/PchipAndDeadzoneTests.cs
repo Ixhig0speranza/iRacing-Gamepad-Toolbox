@@ -166,4 +166,25 @@ public sealed class PchipAndDeadzoneTests
             stepOut = filter.Filter(1.0, 0.004, minCutoffHz: 6.0, beta: 1.0);
         Assert.True(stepOut > 0.95, $"Expected rapid step convergence, got {stepOut}.");
     }
+
+    [Fact]
+    public void ForwardRimPreset_UsesAxialDeadzone_SoTopRimSteeringFollowsPchipCurveWithoutJump()
+    {
+        var tuned = IRacingGamepadToolbox.Core.Profiles.BuiltInProfiles.CreateForwardRimLeftStickTuning();
+        Assert.Equal(DeadzoneMode.Axial, tuned.DeadzoneMode);
+
+        // With 14% axial inner deadzone and stick pushed all the way forward (Y = +1.0),
+        // X within +/-14% MUST stay strictly 0 (independent of Y!).
+        var dz14 = tuned with { InnerDeadzone = 0.14f };
+        var (zeroX, fullY) = AxisRemapperPipeline.PreviewStick(0.10f, 1.0f, dz14);
+        Assert.Equal(0f, zeroX, 1e-6f);
+        Assert.Equal(1.0f, fullY, 1e-4f);
+
+        // Rolling along the top rim (Y = 1.0 vs Y = 0.85) at X = 0.544 must output the EXACT same
+        // PCHIP steering angle with zero jump when thumb slips slightly off the rim!
+        var (rimX, _) = AxisRemapperPipeline.PreviewStick(0.544f, 1.0f, tuned);
+        var (offRimX, _) = AxisRemapperPipeline.PreviewStick(0.544f, 0.85f, tuned);
+        Assert.Equal(rimX, offRimX, 1e-6f);
+        Assert.True(rimX > 0.12f && rimX < 0.22f, $"Expected fine PCHIP steering (~0.15) at X=0.544 on top rim, got {rimX:F3}");
+    }
 }

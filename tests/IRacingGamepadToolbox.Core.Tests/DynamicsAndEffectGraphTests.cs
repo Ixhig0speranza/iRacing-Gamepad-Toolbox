@@ -820,6 +820,9 @@ public sealed class DynamicsAndEffectGraphTests
         Assert.Equal(TriggerResistanceMode.Off, res.Frame.RightTrigger.Resistance.Mode);
         Assert.True(res.Frame.LeftTrigger.Vibration.Amplitude > 0.4f);
         Assert.True(res.Frame.RightTrigger.Vibration.Amplitude > 0.4f);
+        Assert.True(res.Frame.LeftTriggerImpulse > 0.8f, "Xbox LT impulse must fire strongly on ABS.");
+        Assert.True(res.Frame.RightTriggerImpulse > 0.7f, "Xbox RT impulse must fire strongly on TC.");
+        Assert.Equal(0f, res.NodeMeters[EffectIds.BodyWheelspin], 1e-4f);
     }
 
     [Fact]

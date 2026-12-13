@@ -39,7 +39,7 @@ public static class HidHideManager
                 SelfWhitelisted: false,
                 WhitelistedApps: [],
                 HiddenDeviceInstances: [],
-                Summary: "未检测到 HidHide 驱动（仅力反馈模式无需 HidHide；启用虚拟重映射建议安装防双重输入）");
+                Summary: "未检测到 HidHide 驱动 · 仅力反馈模式无需安装，启用虚拟重映射建议安装以隐藏物理手柄防双重输入");
         }
 
         bool active = ReadBoolIoctl(handle, IoctlGetActive);

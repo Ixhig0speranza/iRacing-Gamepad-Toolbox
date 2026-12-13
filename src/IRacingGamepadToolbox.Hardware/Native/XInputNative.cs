@@ -104,10 +104,23 @@ public static class XInputNative
         }
     }
 
-    public static int FindFirstConnectedSlot()
+    public static uint GetConnectedSlotsMask()
+    {
+        uint mask = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            if (TryGetState(i, out _))
+                mask |= (1u << i);
+        }
+        return mask;
+    }
+
+    public static int FindFirstConnectedSlot(int excludedSlot = -1)
     {
         for (int i = 0; i < 4; i++)
         {
+            if (i == excludedSlot)
+                continue;
             if (TryGetState(i, out _))
                 return i;
         }
@@ -183,10 +196,13 @@ public sealed class XInputPhysicalReader : IPhysicalInputReader
     public string ReaderId => "xinput-reader";
     public string DeviceName => _slot >= 0 ? $"XInput Controller #{_slot}" : "未连接";
     public bool IsConnected => _slot >= 0;
+    public int ConnectedSlot => _slot;
 
-    public bool TryOpen()
+    public bool TryOpen() => TryOpen(excludedSlot: -1);
+
+    public bool TryOpen(int excludedSlot)
     {
-        _slot = XInputNative.FindFirstConnectedSlot();
+        _slot = XInputNative.FindFirstConnectedSlot(excludedSlot);
         return _slot >= 0;
     }
 

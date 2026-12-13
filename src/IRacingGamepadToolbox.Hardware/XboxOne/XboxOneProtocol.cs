@@ -3,19 +3,23 @@ using IRacingGamepadToolbox.Core.Models;
 namespace IRacingGamepadToolbox.Hardware.XboxOne;
 
 /// <summary>
-/// Clean-room encoder for Xbox One S / Xbox Series X|S & compatible 3rd-party Bluetooth/HID Output Report 0x03
+/// Clean-room encoder for Xbox One / Xbox Series X|S &amp; compatible 3rd-party HID Output Report 0x03
 /// driving all 4 independent rumble motors (Left Trigger, Right Trigger, Left Grip, Right Grip).
+/// Works identically over native Bluetooth HID and Windows xinputhid (VID_045E&amp;PID_02FF) USB/2.4G GIP,
+/// completely bypassing Windows foreground-focus restrictions while iRacing runs fullscreen.
 /// </summary>
 public static class XboxOneProtocol
 {
     public const int OutputReportLength = 9;
+    public const ushort MicrosoftXboxGipHidProductId = 0x02FF;
     public const ushort HidUsagePageGenericDesktop = 0x0001;
     public const ushort HidUsageGamepad = 0x0005;
     public const ushort HidUsageJoystick = 0x0004;
 
     /// <summary>
-    /// Known Microsoft Xbox One / Series X|S Bluetooth & native HID PIDs that accept Report 0x03
-    /// (intentionally omits virtual xboxgip XInput shim 0x02FF which does not accept BT HID 0x03).
+    /// Known Microsoft Xbox One / Series X|S Bluetooth &amp; native HID PIDs that accept Report 0x03.
+    /// Windows xinputhid USB/2.4G GIP child HID (PID 0x02FF) is also accepted explicitly even though
+    /// its HID descriptor reports OutputReportByteLength == 0.
     /// </summary>
     public static readonly ushort[] KnownProductIds =
     [

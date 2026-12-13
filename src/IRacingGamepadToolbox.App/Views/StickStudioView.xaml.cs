@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using IRacingGamepadToolbox.Core.Models;
 using IRacingGamepadToolbox.Runtime;
 
@@ -13,6 +14,8 @@ public partial class StickStudioView : UserControl
     private SelectedAxis _axis = SelectedAxis.LeftStick;
     private bool _loading;
     private RawGamepadState _lastRaw;
+    private RuntimeSnapshot _lastSnapshot = RuntimeSnapshot.Empty;
+    private string _lastBannerKey = string.Empty;
 
     public StickStudioView()
     {
@@ -64,12 +67,15 @@ public partial class StickStudioView : UserControl
         }
 
         UpdateValueLabels();
+        ApplyRemapperLockState(profile.Input.EnableVirtualRemapper, _lastSnapshot);
         _loading = false;
     }
 
     public void UpdateSnapshot(RuntimeSnapshot snap)
     {
+        _lastSnapshot = snap;
         _lastRaw = snap.RawInput;
+        ApplyRemapperLockState(EnableRemapperCheck.IsChecked == true, snap);
         switch (_axis)
         {
             case SelectedAxis.LeftStick:
@@ -108,9 +114,96 @@ public partial class StickStudioView : UserControl
     private void RemapperToggle_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading || _engine is null) return;
+        bool enabled = EnableRemapperCheck.IsChecked == true;
         var p = _engine.CurrentProfile;
-        var updated = p with { Input = p.Input with { EnableVirtualRemapper = EnableRemapperCheck.IsChecked == true } };
+        var updated = p with { Input = p.Input with { EnableVirtualRemapper = enabled } };
         _engine.ApplyProfileHot(updated);
+        ApplyRemapperLockState(enabled, _lastSnapshot);
+    }
+
+    private void ApplyRemapperLockState(bool enabled, RuntimeSnapshot snap)
+    {
+        string key = $"{enabled}|{snap.ViGEmAvailable}|{snap.RemapperActive}|{snap.VirtualXInputSlot}|{snap.HidHideDetected}|{snap.HidHideSelfWhitelisted}|{snap.RemapperStatusMessage}";
+        if (string.Equals(key, _lastBannerKey, StringComparison.Ordinal))
+            return;
+        _lastBannerKey = key;
+
+        EditorBodyGrid.IsEnabled = enabled;
+        EditorBodyGrid.Opacity = enabled ? 1.0 : 0.36;
+        CurveCanvas.InvalidateVisual();
+
+        if (!enabled)
+        {
+            SetBanner(
+                bg: Color.FromRgb(31, 23, 8),
+                border: Color.FromRgb(107, 76, 18),
+                titleColor: Color.FromRgb(251, 191, 36),
+                title: "虚拟手柄重映射未开启 · 摇杆与曲线调节已锁定",
+                detail: "仅力反馈模式下，游戏直接读取物理手柄，本页调节的死区与灵敏度曲线不会传入游戏。请先勾选右上角「启用虚拟手柄重映射」后再进行调校。");
+            return;
+        }
+
+        if (!snap.ViGEmAvailable)
+        {
+            SetBanner(
+                bg: Color.FromRgb(38, 12, 16),
+                border: Color.FromRgb(127, 29, 29),
+                titleColor: Color.FromRgb(248, 113, 113),
+                title: "未检测到 ViGEmBus 驱动 · 虚拟重映射无法生效",
+                detail: "调节摇杆死区与曲线必须依赖 ViGEmBus 虚拟手柄驱动。请先安装 ViGEmBus 驱动，再到「总览与设备通道」点击刷新驱动状态。");
+            return;
+        }
+
+        if (!snap.RemapperActive)
+        {
+            SetBanner(
+                bg: Color.FromRgb(13, 30, 38),
+                border: Color.FromRgb(28, 90, 107),
+                titleColor: Color.FromRgb(34, 211, 238),
+                title: "正在挂载虚拟 Xbox 360 手柄...",
+                detail: string.IsNullOrWhiteSpace(snap.RemapperStatusMessage)
+                    ? "正在通过 ViGEmBus 初始化虚拟手柄输出通道。"
+                    : snap.RemapperStatusMessage);
+            return;
+        }
+
+        string slotTag = snap.VirtualXInputSlot >= 0 ? $"XInput #{snap.VirtualXInputSlot}" : "ViGEmBus";
+        if (snap.HidHideDetected && snap.HidHideSelfWhitelisted)
+        {
+            SetBanner(
+                bg: Color.FromRgb(11, 31, 22),
+                border: Color.FromRgb(29, 98, 67),
+                titleColor: Color.FromRgb(52, 211, 153),
+                title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · HidHide 白名单已就绪",
+                detail: "当前死区模式、曲线与高速衰减已实时输出至虚拟 Xbox 360 手柄，物理手柄已被隔离，游戏将稳定读取调校后的输入。");
+        }
+        else if (snap.HidHideDetected)
+        {
+            SetBanner(
+                bg: Color.FromRgb(31, 23, 8),
+                border: Color.FromRgb(107, 76, 18),
+                titleColor: Color.FromRgb(251, 191, 36),
+                title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · 需加入 HidHide 白名单",
+                detail: "检测到已安装 HidHide，但本程序尚未加入白名单。请回到「总览与设备通道」点击「一键加入 HidHide 白名单」，确保工具箱可读取物理手柄。");
+        }
+        else
+        {
+            SetBanner(
+                bg: Color.FromRgb(31, 23, 8),
+                border: Color.FromRgb(107, 76, 18),
+                titleColor: Color.FromRgb(251, 191, 36),
+                title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · 未安装 HidHide",
+                detail: "虚拟手柄已实时输出调校后的轴向死区与曲线，但电脑同时存在物理手柄和虚拟手柄。建议安装 HidHide 隐藏物理手柄，或在 iRacing 中重新校准并仅绑定虚拟 Xbox 360，否则游戏仍会读取未修改的物理手柄。");
+        }
+    }
+
+    private void SetBanner(Color bg, Color border, Color titleColor, string title, string detail)
+    {
+        RemapperStatusBanner.Background = new SolidColorBrush(bg);
+        RemapperStatusBanner.BorderBrush = new SolidColorBrush(border);
+        RemapperBannerTitle.Foreground = new SolidColorBrush(titleColor);
+        RemapperBannerTitle.Text = title;
+        RemapperBannerDetail.Text = detail;
     }
 
     private void ParamSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => CommitCurrentAxisSettings();

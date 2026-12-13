@@ -124,19 +124,30 @@ public sealed class CurveEditorCanvas : FrameworkElement
         curveGeo.Freeze();
         fillGeo.Freeze();
 
-        dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(38, 0, 212, 255)), null, fillGeo);
-        dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromRgb(0, 212, 255)), 2.5), curveGeo);
+        bool enabled = IsEnabled;
+        Brush curveStroke = enabled
+            ? new SolidColorBrush(Color.FromRgb(0, 212, 255))
+            : new SolidColorBrush(Color.FromRgb(113, 113, 122));
+        Brush curveFill = enabled
+            ? new SolidColorBrush(Color.FromArgb(38, 0, 212, 255))
+            : new SolidColorBrush(Color.FromArgb(20, 113, 113, 122));
+
+        dc.DrawGeometry(curveFill, null, fillGeo);
+        dc.DrawGeometry(null, new Pen(curveStroke, 2.5), curveGeo);
 
         // Live physical input -> mapped output crosshair
-        Point livePt = DataToScreen(_liveRawInput, _liveMappedOutput, plot);
-        var livePen = new Pen(new SolidColorBrush(Color.FromArgb(140, 255, 176, 32)), 1) { DashStyle = DashStyles.Dot };
-        dc.DrawLine(livePen, new Point(livePt.X, plot.Top), new Point(livePt.X, plot.Bottom));
-        dc.DrawLine(livePen, new Point(plot.Left, livePt.Y), new Point(plot.Right, livePt.Y));
-        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(75, 255, 176, 32)), null, livePt, 9, 9);
-        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 176, 32)), new Pen(Brushes.White, 1.2), livePt, 4.5, 4.5);
+        if (enabled)
+        {
+            Point livePt = DataToScreen(_liveRawInput, _liveMappedOutput, plot);
+            var livePen = new Pen(new SolidColorBrush(Color.FromArgb(140, 255, 176, 32)), 1) { DashStyle = DashStyles.Dot };
+            dc.DrawLine(livePen, new Point(livePt.X, plot.Top), new Point(livePt.X, plot.Bottom));
+            dc.DrawLine(livePen, new Point(plot.Left, livePt.Y), new Point(plot.Right, livePt.Y));
+            dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(75, 255, 176, 32)), null, livePt, 9, 9);
+            dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(255, 176, 32)), new Pen(Brushes.White, 1.2), livePt, 4.5, 4.5);
+        }
 
         // Draggable PCHIP control points
-        bool interactive = _settings.Mode == CurveMode.CustomPchip;
+        bool interactive = enabled && _settings.Mode == CurveMode.CustomPchip;
         for (int i = 0; i < _editablePoints.Count; i++)
         {
             Point sp = DataToScreen(_editablePoints[i].X, _editablePoints[i].Y, plot);
@@ -153,7 +164,11 @@ public sealed class CurveEditorCanvas : FrameworkElement
         }
 
         // Corner hint
-        string hint = interactive ? "左键加点/拖拽 · 右键删点" : $"参数模式 · 点击画布自动切换为自由多点";
+        string hint = !enabled
+            ? "未开启虚拟手柄重映射 · 曲线编辑已锁定"
+            : interactive
+                ? "左键加点/拖拽 · 右键删点"
+                : "参数模式 · 点击画布自动切换为自由多点";
         var hintFt = new FormattedText(hint, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 10.5, new SolidColorBrush(Color.FromRgb(138, 138, 150)), dpi);
         dc.DrawText(hintFt, new Point(plot.Left + 6, plot.Top + 4));
     }
@@ -161,6 +176,7 @@ public sealed class CurveEditorCanvas : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
+        if (!IsEnabled) return;
         Rect plot = GetPlotRect(ActualWidth, ActualHeight);
         Point pos = e.GetPosition(this);
 
@@ -235,7 +251,7 @@ public sealed class CurveEditorCanvas : FrameworkElement
     protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseRightButtonDown(e);
-        if (_settings.Mode != CurveMode.CustomPchip || _editablePoints.Count <= 3)
+        if (!IsEnabled || _settings.Mode != CurveMode.CustomPchip || _editablePoints.Count <= 3)
             return;
 
         Rect plot = GetPlotRect(ActualWidth, ActualHeight);

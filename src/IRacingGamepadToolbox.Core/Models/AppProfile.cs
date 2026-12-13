@@ -113,6 +113,8 @@ public sealed record RuntimeSnapshot
     public ControllerFamily ActiveParameterFamily { get; init; } = ControllerFamily.DualSense;
 
     public bool RemapperActive { get; init; }
+    public int VirtualXInputSlot { get; init; } = -1;
+    public string RemapperStatusMessage { get; init; } = "未启用（仅力反馈模式）";
     public bool ViGEmAvailable { get; init; }
     public bool HidHideDetected { get; init; }
     public bool HidHideSelfWhitelisted { get; init; }

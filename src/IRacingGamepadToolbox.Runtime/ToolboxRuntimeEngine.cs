@@ -54,6 +54,8 @@ public sealed class ToolboxRuntimeEngine : IDisposable
     private RawGamepadState _latestRawInput;
     private RemappedGamepadState _latestRemappedInput = RemappedGamepadState.Neutral;
     private volatile bool _remapperActive;
+    private volatile int _virtualXInputSlot = -1;
+    private volatile string _remapperStatusMessage = "未启用（仅力反馈模式）";
     private volatile bool _vigemInstalled;
     private volatile bool _hidHideDetected;
     private volatile bool _hidHideWhitelisted;
@@ -255,6 +257,22 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     vigemFailedThisToggle = false;
                 }
 
+                // Ensure physical reader is bound first (excluding our own ViGEm virtual slot) so we NEVER self-loop!
+                int excludedSlot = vigem is { IsActive: true } ? vigem.VirtualXInputSlot : -1;
+                double probeCooldownSec = remapperWanted ? 2.5 : 3.0;
+                bool readerCollidesWithVirtual = reader is XInputPhysicalReader xpr
+                    && excludedSlot >= 0
+                    && xpr.ConnectedSlot == excludedSlot;
+
+                if (readerCollidesWithVirtual ||
+                    ((reader is null || !reader.IsConnected) &&
+                     ((loopStart - lastDeviceProbe) / (double)Stopwatch.Frequency) >= probeCooldownSec))
+                {
+                    reader?.Dispose();
+                    reader = BackendRouter.OpenBestPhysicalReader(allowRawHid: remapperWanted, excludedXInputSlot: excludedSlot);
+                    lastDeviceProbe = loopStart;
+                }
+
                 // Manage ViGEmBus lifecycle safely: NEVER retry-loop on failure (prevents USB plug/unplug spam!)
                 if (remapperWanted)
                 {
@@ -264,10 +282,24 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                         if (candidate.TryStart())
                         {
                             vigem = candidate;
+                            _virtualXInputSlot = vigem.VirtualXInputSlot;
+                            _remapperStatusMessage = vigem.StatusMessage;
                             _log.Info("Remapper", vigem.StatusMessage);
+
+                            // Immediately re-verify physical reader doesn't collide with the newly plugged virtual slot
+                            if (reader is XInputPhysicalReader curXpr &&
+                                vigem.VirtualXInputSlot >= 0 &&
+                                curXpr.ConnectedSlot == vigem.VirtualXInputSlot)
+                            {
+                                reader.Dispose();
+                                reader = BackendRouter.OpenBestPhysicalReader(allowRawHid: true, excludedXInputSlot: vigem.VirtualXInputSlot);
+                                lastDeviceProbe = loopStart;
+                            }
                         }
                         else
                         {
+                            _virtualXInputSlot = -1;
+                            _remapperStatusMessage = candidate.StatusMessage;
                             _log.Warn("Remapper", candidate.StatusMessage);
                             candidate.Dispose();
                             vigemFailedThisToggle = true;
@@ -275,27 +307,24 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     }
                     else if (vigem is not null && !vigem.IsActive)
                     {
+                        _virtualXInputSlot = -1;
+                        _remapperStatusMessage = vigem.StatusMessage;
                         _log.Warn("Remapper", vigem.StatusMessage);
                         vigem.Dispose();
                         vigem = null;
                         vigemFailedThisToggle = true;
                     }
                 }
-                else if (vigem is not null)
+                else
                 {
-                    vigem.Dispose();
-                    vigem = null;
-                    _log.Info("Remapper", "已切换至仅力反馈模式，虚拟 Xbox 360 已安全卸载");
-                }
-
-                // In Haptics-Only mode, use gentle XInput polling only (NEVER open/close raw HID handles in a loop!)
-                double probeCooldownSec = remapperWanted ? 5.0 : 3.0;
-                if ((reader is null || !reader.IsConnected) &&
-                    ((loopStart - lastDeviceProbe) / (double)Stopwatch.Frequency) >= probeCooldownSec)
-                {
-                    reader?.Dispose();
-                    reader = BackendRouter.OpenBestPhysicalReader(allowRawHid: remapperWanted);
-                    lastDeviceProbe = loopStart;
+                    if (vigem is not null)
+                    {
+                        vigem.Dispose();
+                        vigem = null;
+                        _log.Info("Remapper", "已切换至仅力反馈模式，虚拟 Xbox 360 已安全卸载");
+                    }
+                    _virtualXInputSlot = -1;
+                    _remapperStatusMessage = "未启用（仅力反馈模式）";
                 }
 
                 double dt = (loopStart - prevTick) / (double)Stopwatch.Frequency;
@@ -444,6 +473,8 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     BackendCapabilities = caps,
                     ActiveParameterFamily = ActiveParameterFamily,
                     RemapperActive = _remapperActive,
+                    VirtualXInputSlot = _virtualXInputSlot,
+                    RemapperStatusMessage = _remapperStatusMessage,
                     ViGEmAvailable = _vigemInstalled,
                     HidHideDetected = _hidHideDetected,
                     HidHideSelfWhitelisted = _hidHideWhitelisted,

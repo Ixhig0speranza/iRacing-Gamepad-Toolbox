@@ -17,9 +17,9 @@ public partial class DashboardView : UserControl
         (PreferredTriggerRoute.Auto, "自动侦测 · 根据已连接手柄自动匹配"),
         (PreferredTriggerRoute.DualSenseNativeHid, "DS5 · USB 或蓝牙直连时使用原生 HID"),
         (PreferredTriggerRoute.DsxUdp, "DS5 · 开启 DSX v3 映射虚拟手柄时使用 UDP"),
-        (PreferredTriggerRoute.XboxOneAuto, "XBOX · 蓝牙、2.4G 或 USB 自动择优"),
-        (PreferredTriggerRoute.XboxOneBluetoothHid, "XBOX · 蓝牙直连时使用原生 HID"),
-        (PreferredTriggerRoute.XboxOneGameInput, "XBOX · 2.4G 接收器或 USB 有线使用 GameInput"),
+        (PreferredTriggerRoute.XboxOneAuto, "XBOX · 有线、2.4G 或蓝牙自动择优"),
+        (PreferredTriggerRoute.XboxOneBluetoothHid, "XBOX · 有线、2.4G 或蓝牙使用原生 HID 0x03 后台直驱"),
+        (PreferredTriggerRoute.XboxOneGameInput, "XBOX · 仅前台兼容备选使用 GameInput"),
         (PreferredTriggerRoute.XInputFallback, "XBOX / 通用 · 仅需机身双马达时使用 XInput")
     ];
 
@@ -95,6 +95,18 @@ public partial class DashboardView : UserControl
         MeterR2Val.Text = isXboxRoute
             ? FormatXboxTriggerLabel(snap.OutputFrame.RightTriggerImpulse)
             : FormatTriggerLabel(snap.OutputFrame.RightTrigger);
+
+        if (snap.RemapperActive)
+        {
+            string slotInfo = snap.VirtualXInputSlot >= 0 ? $" · XInput #{snap.VirtualXInputSlot}" : string.Empty;
+            RemapperRuntimeText.Text = $"虚拟重映射：运行中 · 虚拟 Xbox 360{slotInfo}";
+            RemapperRuntimeText.Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153));
+        }
+        else
+        {
+            RemapperRuntimeText.Text = $"虚拟重映射：{snap.RemapperStatusMessage}";
+            RemapperRuntimeText.Foreground = new SolidColorBrush(Color.FromRgb(161, 161, 170));
+        }
     }
 
     public void SyncRouteCombo(PreferredTriggerRoute route)

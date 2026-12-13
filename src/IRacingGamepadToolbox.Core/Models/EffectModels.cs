@@ -165,8 +165,8 @@ public sealed record BodyRumbleConfig
     public BodyEffectConfig GripTension { get; init; } = new() { Gain = 0.85f, HighLowBalance = 0.25f };
     public BodyEffectConfig Understeer { get; init; } = new() { Gain = 1.30f, HighLowBalance = 0.80f };
     public BodyEffectConfig Oversteer { get; init; } = new() { Gain = 1.35f, HighLowBalance = 0.45f };
-    public BodyEffectConfig BrakeLockupAbs { get; init; } = new() { Gain = 1.15f, HighLowBalance = 0.50f };
-    public BodyEffectConfig Wheelspin { get; init; } = new() { Gain = 1.25f, HighLowBalance = 0.80f };
+    public BodyEffectConfig BrakeLockupAbs { get; init; } = new() { Gain = 0.35f, HighLowBalance = 0.50f };
+    public BodyEffectConfig Wheelspin { get; init; } = new() { Gain = 0.75f, HighLowBalance = 0.80f };
     public BodyEffectConfig TireScrub { get; init; } = new() { Gain = 0.55f, HighLowBalance = 0.35f };
     public BodyEffectConfig KerbAndOffTrack { get; init; } = new() { Gain = 1.85f, HighLowBalance = 0.55f };
     public BodyEffectConfig SuspensionImpact { get; init; } = new() { Gain = 2.00f, HighLowBalance = 0.15f };

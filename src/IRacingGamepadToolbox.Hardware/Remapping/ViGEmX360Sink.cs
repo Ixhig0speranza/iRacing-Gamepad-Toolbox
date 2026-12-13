@@ -15,11 +15,11 @@ public sealed class ViGEmX360Sink : IVirtualControllerSink
 {
     private static readonly Guid ViGEmBusInterfaceGuid = new("96E42B22-F5E9-42F8-B043-ED0F932F014F");
 
-    private const uint IoctlVigemCheckVersion = 0x002A2000;
     private const uint IoctlVigemPluginTarget = 0x002AA004;
     private const uint IoctlVigemUnplugTarget = 0x002AA008;
+    private const uint IoctlVigemCheckVersion = 0x002AA00C;
     private const uint IoctlVigemWaitDeviceReady = 0x002AA010;
-    private const uint IoctlXusbSubmitReport = 0x002AA80C;
+    private const uint IoctlXusbSubmitReport = 0x002AA808;
 
     private const uint VigemCommonVersion = 0x0001;
     private const uint TargetTypeXbox360Wired = 0;
@@ -73,6 +73,7 @@ public sealed class ViGEmX360Sink : IVirtualControllerSink
     private int _consecutiveSubmitFailures;
 
     public bool IsActive => _busHandle is { IsInvalid: false, IsClosed: false } && _serialNo > 0;
+    public int VirtualXInputSlot { get; private set; } = -1;
     public string StatusMessage { get; private set; } = "未启动（仅力反馈模式）";
 
     public static bool IsDriverInstalled() =>
@@ -88,6 +89,8 @@ public sealed class ViGEmX360Sink : IVirtualControllerSink
             StatusMessage = "未检测到 ViGEmBus 驱动";
             return false;
         }
+
+        uint xinputBeforeMask = XInputNative.GetConnectedSlotsMask();
 
         var handle = Win32Hid.OpenDevice(paths[0], read: true, write: true);
         if (handle.IsInvalid)
@@ -123,10 +126,34 @@ public sealed class ViGEmX360Sink : IVirtualControllerSink
                         Thread.Sleep(250);
                     }
 
+                    // Detect which XInput user index Windows assigned to our new virtual Xbox 360 so the
+                    // physical input reader never accidentally reads our own virtual controller.
+                    int assignedSlot = -1;
+                    for (int attempt = 0; attempt < 24; attempt++)
+                    {
+                        uint diff = XInputNative.GetConnectedSlotsMask() & ~xinputBeforeMask;
+                        if (diff != 0)
+                        {
+                            for (int i = 0; i < 4; i++)
+                            {
+                                if ((diff & (1u << i)) != 0)
+                                {
+                                    assignedSlot = i;
+                                    break;
+                                }
+                            }
+                            break;
+                        }
+                        Thread.Sleep(25);
+                    }
+
                     _busHandle = handle;
                     _serialNo = slot;
+                    VirtualXInputSlot = assignedSlot;
                     _consecutiveSubmitFailures = 0;
-                    StatusMessage = $"虚拟 Xbox 360 已挂载 (ViGEmBus 槽位 #{slot})";
+                    StatusMessage = assignedSlot >= 0
+                        ? $"虚拟 Xbox 360 已挂载 (ViGEmBus 槽位 #{slot} · XInput #{assignedSlot})"
+                        : $"虚拟 Xbox 360 已挂载 (ViGEmBus 槽位 #{slot})";
                     return true;
                 }
             }
@@ -204,6 +231,7 @@ public sealed class ViGEmX360Sink : IVirtualControllerSink
         }
 
         _serialNo = 0;
+        VirtualXInputSlot = -1;
         _consecutiveSubmitFailures = 0;
         _busHandle?.Dispose();
         _busHandle = null;

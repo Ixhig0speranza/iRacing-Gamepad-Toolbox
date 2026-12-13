@@ -26,7 +26,7 @@ public static class BackendRouter
         return null;
     }
 
-    public static IPhysicalInputReader? OpenBestPhysicalReader(bool allowRawHid)
+    public static IPhysicalInputReader? OpenBestPhysicalReader(bool allowRawHid, int excludedXInputSlot = -1)
     {
         if (allowRawHid)
         {
@@ -37,7 +37,7 @@ public static class BackendRouter
         }
 
         var xinput = new XInputPhysicalReader();
-        if (xinput.TryOpen())
+        if (xinput.TryOpen(excludedXInputSlot))
             return xinput;
         xinput.Dispose();
 

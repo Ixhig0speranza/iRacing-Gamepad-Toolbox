@@ -25,7 +25,7 @@ public static class BuiltInProfiles
     {
         InnerDeadzone = 0.02f,
         OuterSaturation = 0.98f,
-        DeadzoneMode = DeadzoneMode.Radial,
+        DeadzoneMode = DeadzoneMode.Axial,
         AntiDeadzone = 0f,
         Smoothing = 0.14f,
         SensitivityScaleX = 1.0f,
@@ -209,8 +209,8 @@ public static class BuiltInProfiles
             GripTension = new BodyEffectConfig { Gain = 0.85f, HighLowBalance = 0.25f },
             Understeer = new BodyEffectConfig { Gain = 1.30f, HighLowBalance = 0.80f },
             Oversteer = new BodyEffectConfig { Gain = 1.40f, HighLowBalance = 0.45f },
-            BrakeLockupAbs = new BodyEffectConfig { Gain = 1.15f, HighLowBalance = 0.50f },
-            Wheelspin = new BodyEffectConfig { Gain = 1.25f, HighLowBalance = 0.80f },
+            BrakeLockupAbs = new BodyEffectConfig { Gain = 0.35f, HighLowBalance = 0.50f },
+            Wheelspin = new BodyEffectConfig { Gain = 0.75f, HighLowBalance = 0.80f },
             TireScrub = new BodyEffectConfig { Gain = 0.58f, HighLowBalance = 0.35f },
             KerbAndOffTrack = new BodyEffectConfig { Gain = 1.90f, HighLowBalance = 0.55f },
             SuspensionImpact = new BodyEffectConfig { Gain = 2.00f, HighLowBalance = 0.15f },
@@ -294,8 +294,8 @@ public static class BuiltInProfiles
             GripTension = new BodyEffectConfig { Gain = 0.80f, HighLowBalance = 0.25f },
             Understeer = new BodyEffectConfig { Gain = 1.25f, HighLowBalance = 0.80f },
             Oversteer = new BodyEffectConfig { Gain = 1.35f, HighLowBalance = 0.45f },
-            BrakeLockupAbs = new BodyEffectConfig { Gain = 1.05f, HighLowBalance = 0.50f },
-            Wheelspin = new BodyEffectConfig { Gain = 1.20f, HighLowBalance = 0.80f },
+            BrakeLockupAbs = new BodyEffectConfig { Gain = 0.35f, HighLowBalance = 0.50f },
+            Wheelspin = new BodyEffectConfig { Gain = 0.75f, HighLowBalance = 0.80f },
             TireScrub = new BodyEffectConfig { Gain = 0.52f, HighLowBalance = 0.35f },
             KerbAndOffTrack = new BodyEffectConfig { Gain = 1.80f, HighLowBalance = 0.55f },
             SuspensionImpact = new BodyEffectConfig { Gain = 1.95f, HighLowBalance = 0.15f },
@@ -359,7 +359,7 @@ public static class BuiltInProfiles
             MasterGain = 0.95f,
             TireSlipPanStrength = 0.90f,
             KerbImpactPanStrength = 0.85f,
-            BrakeLockupAbs = new BodyEffectConfig { Gain = 1.25f, HighLowBalance = 0.50f },
+            BrakeLockupAbs = new BodyEffectConfig { Gain = 0.85f, HighLowBalance = 0.50f },
             Oversteer = new BodyEffectConfig { Gain = 1.45f, HighLowBalance = 0.40f }
         }
     };
