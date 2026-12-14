@@ -6,10 +6,11 @@ namespace IRacingGamepadToolbox.Core.Profiles;
 
 public sealed record ToolboxConfigurationFile
 {
-    public const int CurrentSchemaVersion = 13;
+    public const int CurrentSchemaVersion = 14;
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public AppSettings Settings { get; init; } = new();
     public List<AppProfile> Profiles { get; init; } = [];
+    public List<string> DeletedBuiltInIds { get; init; } = [];
 }
 
 /// <summary>
@@ -28,6 +29,7 @@ public sealed class ProfileStore
 
     public AppSettings Settings { get; private set; } = new();
     public List<AppProfile> Profiles { get; private set; } = [];
+    private readonly HashSet<string> _deletedBuiltInIds = new(StringComparer.OrdinalIgnoreCase);
 
     public ProfileStore(string configPath)
     {
@@ -53,6 +55,15 @@ public sealed class ProfileStore
             {
                 Settings = parsed.Settings ?? new AppSettings();
                 Profiles = parsed.Profiles is { Count: > 0 } ? parsed.Profiles : [];
+                _deletedBuiltInIds.Clear();
+                if (parsed.DeletedBuiltInIds is { Count: > 0 })
+                {
+                    foreach (string delId in parsed.DeletedBuiltInIds)
+                    {
+                        if (!BuiltInProfiles.IsProtectedDefaultId(delId))
+                            _deletedBuiltInIds.Add(delId);
+                    }
+                }
 
                 // Migrate older built-in profiles cleanly to latest calibrated body/Xbox-trigger defaults
                 if (parsed.SchemaVersion < ToolboxConfigurationFile.CurrentSchemaVersion)
@@ -120,6 +131,25 @@ public sealed class ProfileStore
                                     }
                                 };
                             }
+                            if (parsed.SchemaVersion < 14)
+                            {
+                                // v0.5 unified 72% steering max output across built-ins while preserving any user-customized ceiling
+                                float curMax = migratedProfile.Input.LeftStick.MaxOutputX;
+                                bool wasLegacyFactoryCeiling = curMax <= 0.01f || curMax >= 0.995f || Math.Abs(curMax - 0.68f) < 0.005f;
+                                if (wasLegacyFactoryCeiling)
+                                {
+                                    migratedProfile = migratedProfile with
+                                    {
+                                        Input = migratedProfile.Input with
+                                        {
+                                            LeftStick = migratedProfile.Input.LeftStick with
+                                            {
+                                                MaxOutputX = BuiltInProfiles.DefaultSteeringMaxOutputX
+                                            }
+                                        }
+                                    };
+                                }
+                            }
                             Profiles[i] = migratedProfile;
                         }
                         else if (Profiles[i].XboxTriggers is null)
@@ -155,7 +185,8 @@ public sealed class ProfileStore
         {
             SchemaVersion = ToolboxConfigurationFile.CurrentSchemaVersion,
             Settings = Settings,
-            Profiles = Profiles
+            Profiles = Profiles,
+            DeletedBuiltInIds = _deletedBuiltInIds.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList()
         };
 
         string json = JsonSerializer.Serialize(file, SerializerOptions);
@@ -170,6 +201,7 @@ public sealed class ProfileStore
 
     public void UpsertProfile(AppProfile profile)
     {
+        _deletedBuiltInIds.Remove(profile.Id);
         int idx = Profiles.FindIndex(p => string.Equals(p.Id, profile.Id, StringComparison.OrdinalIgnoreCase));
         if (idx >= 0)
             Profiles[idx] = profile;
@@ -180,12 +212,15 @@ public sealed class ProfileStore
 
     public bool DeleteProfile(string profileId)
     {
-        if (string.IsNullOrWhiteSpace(profileId) || BuiltInProfiles.IsBuiltInId(profileId))
+        if (string.IsNullOrWhiteSpace(profileId) || BuiltInProfiles.IsProtectedDefaultId(profileId))
             return false;
 
         int removed = Profiles.RemoveAll(p => string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase));
         if (removed == 0)
             return false;
+
+        if (BuiltInProfiles.IsBuiltInId(profileId))
+            _deletedBuiltInIds.Add(profileId);
 
         EnsureDefaults();
         if (string.Equals(Settings.ActiveProfileId, profileId, StringComparison.OrdinalIgnoreCase))
@@ -233,6 +268,8 @@ public sealed class ProfileStore
     {
         foreach (var builtIn in BuiltInProfiles.CreateAll())
         {
+            if (!BuiltInProfiles.IsProtectedDefaultId(builtIn.Id) && _deletedBuiltInIds.Contains(builtIn.Id))
+                continue;
             if (!Profiles.Any(p => string.Equals(p.Id, builtIn.Id, StringComparison.OrdinalIgnoreCase)))
                 Profiles.Add(builtIn);
         }

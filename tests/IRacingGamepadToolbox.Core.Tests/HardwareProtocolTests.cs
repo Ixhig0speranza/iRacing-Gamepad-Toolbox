@@ -356,10 +356,13 @@ public sealed class HardwareProtocolTests
             store.LoadOrCreate();
             int initialCount = store.Profiles.Count;
 
-            // Built-in presets MUST be protected from deletion
+            // ONLY Default Preset ("iracing-native") is protected from deletion; other presets CAN be deleted
             Assert.False(store.DeleteProfile("iracing-native"));
-            Assert.False(store.DeleteProfile("lmu-style"));
             Assert.Equal(initialCount, store.Profiles.Count);
+
+            // Deleting another built-in preset (e.g. "lmu-style") succeeds and persists across reload without resurrecting
+            Assert.True(store.DeleteProfile("lmu-style"));
+            Assert.Equal(initialCount - 1, store.Profiles.Count);
 
             // Create and persist custom preset
             var custom = BuiltInProfiles.CreateIRacingNative() with
@@ -369,16 +372,17 @@ public sealed class HardwareProtocolTests
             };
             store.UpsertProfile(custom);
             store.UpdateSettings(store.Settings with { ActiveProfileId = custom.Id });
-            Assert.Equal(initialCount + 1, store.Profiles.Count);
+            Assert.Equal(initialCount, store.Profiles.Count);
 
-            // Reload from disk and verify custom preset persists
+            // Reload from disk and verify deleted built-in stays deleted & custom preset persists
             var reloaded = new ProfileStore(tempPath);
             reloaded.LoadOrCreate();
+            Assert.False(reloaded.Profiles.Any(p => p.Id == "lmu-style"));
             Assert.Equal("custom-test-01", reloaded.GetActiveProfile().Id);
 
-            // Delete custom preset -> succeeds and falls back safely to built-in default
+            // Delete custom preset -> succeeds and falls back safely to Default Preset
             Assert.True(reloaded.DeleteProfile("custom-test-01"));
-            Assert.Equal(initialCount, reloaded.Profiles.Count);
+            Assert.Equal(initialCount - 1, reloaded.Profiles.Count);
             Assert.True(!string.Equals("custom-test-01", reloaded.GetActiveProfile().Id, StringComparison.OrdinalIgnoreCase));
         }
         finally

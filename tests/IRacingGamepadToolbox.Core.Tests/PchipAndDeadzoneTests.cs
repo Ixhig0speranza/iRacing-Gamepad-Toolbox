@@ -185,7 +185,9 @@ public sealed class PchipAndDeadzoneTests
         var (rimX, _) = AxisRemapperPipeline.PreviewStick(0.544f, 1.0f, tuned);
         var (offRimX, _) = AxisRemapperPipeline.PreviewStick(0.544f, 0.85f, tuned);
         Assert.Equal(rimX, offRimX, 1e-6f);
-        Assert.True(rimX > 0.12f && rimX < 0.22f, $"Expected fine PCHIP steering (~0.15) at X=0.544 on top rim, got {rimX:F3}");
+        Assert.True(rimX > 0.08f && rimX < 0.16f, $"Expected fine PCHIP steering (~0.11 at 72% cap) at X=0.544 on top rim, got {rimX:F3}");
+        var (fullX, _) = AxisRemapperPipeline.PreviewStick(1.0f, 0f, tuned);
+        Assert.Equal(0.72f, fullX, 1e-3f);
     }
 
     [Fact]

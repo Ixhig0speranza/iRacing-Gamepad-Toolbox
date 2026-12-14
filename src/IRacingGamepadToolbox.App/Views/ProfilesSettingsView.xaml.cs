@@ -99,11 +99,11 @@ public partial class ProfilesSettingsView : UserControl
             ? Loc.T($"自动匹配车型关键字: {string.Join(", ", p.CarMatchKeywords)}", $"Auto-match car keywords: {string.Join(", ", p.CarMatchKeywords)}")
             : Loc.T("自动匹配车型关键字: 无", "Auto-match car keywords: None");
 
-        bool isBuiltIn = BuiltInProfiles.IsBuiltInId(p.Id);
-        DeleteProfileBtn.IsEnabled = !isBuiltIn;
-        DeleteProfileBtn.ToolTip = isBuiltIn
-            ? Loc.T("内置预设不可删除，仅支持删除新建或导入的自定义预设", "Built-in profiles cannot be deleted; only custom profiles can be removed")
-            : Loc.T("删除当前选中的自定义预设", "Delete the currently selected custom profile");
+        bool isProtectedDefault = BuiltInProfiles.IsProtectedDefaultId(p.Id);
+        DeleteProfileBtn.IsEnabled = !isProtectedDefault;
+        DeleteProfileBtn.ToolTip = isProtectedDefault
+            ? Loc.T("「默认设置」不可删除，其他预设均可自由删除", "The Default Preset cannot be deleted; all other profiles can be removed")
+            : Loc.T("删除当前选中的预设", "Delete the currently selected profile");
     }
 
     private void ProfileListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -159,18 +159,19 @@ public partial class ProfilesSettingsView : UserControl
     {
         if (_engine is null) return;
         var cur = _engine.CurrentProfile;
-        if (BuiltInProfiles.IsBuiltInId(cur.Id))
+        if (BuiltInProfiles.IsProtectedDefaultId(cur.Id))
         {
             MessageBox.Show(
-                Loc.T("内置预设不可删除，仅支持删除新建或导入的自定义预设。", "Built-in profiles cannot be deleted. Only custom profiles can be removed."),
+                Loc.T("「默认设置」不可删除，其他预设均可自由删除。", "The Default Preset cannot be deleted. All other profiles can be removed."),
                 Loc.T("提示", "Notice"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
             return;
         }
 
+        string curDisplay = Loc.PresetName(cur);
         var confirm = MessageBox.Show(
-            Loc.T($"确定删除自定义预设「{cur.Name}」吗？此操作无法撤销。", $"Delete custom profile \"{cur.Name}\"? This cannot be undone."),
+            Loc.T($"确定删除预设「{curDisplay}」吗？此操作无法撤销。", $"Delete profile \"{curDisplay}\"? This cannot be undone."),
             Loc.T("删除预设", "Delete Profile"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);

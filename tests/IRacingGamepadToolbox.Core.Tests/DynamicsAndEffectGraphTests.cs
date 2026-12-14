@@ -951,9 +951,11 @@ public sealed class DynamicsAndEffectGraphTests
         Assert.Equal("方程式设置", all.First(p => p.Id == "formula-noabs").Name);
         Assert.Equal("纳斯卡设置", all.First(p => p.Id == "oval-nascar").Name);
         Assert.False(all.Any(p => p.Id == "light-pure-vib"));
+        foreach (var p in all)
+            Assert.Equal(0.72f, p.Input.LeftStick.MaxOutputX, 1e-3f);
         var lmuCheck = all.First(p => p.Id == "lmu-style");
         Assert.Equal(DeadzoneMode.Axial, lmuCheck.Input.LeftStick.DeadzoneMode);
-        Assert.Equal(0.68f, lmuCheck.Input.LeftStick.MaxOutputX, 1e-3f);
+        Assert.Equal(0.72f, lmuCheck.Input.LeftStick.MaxOutputX, 1e-3f);
         Assert.Equal(0.562, lmuCheck.Input.LeftStick.Curve.ControlPoints[2].X, 1e-3);
         Assert.Equal(0.346, lmuCheck.Input.LeftStick.Curve.ControlPoints[2].Y, 1e-3);
 

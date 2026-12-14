@@ -20,9 +20,16 @@ public static class BuiltInProfiles
         CreateOvalNascar()
     ];
 
+    public const string DefaultProfileId = "iracing-native";
+    public const float DefaultSteeringMaxOutputX = 0.72f;
+
     public static bool IsBuiltInId(string profileId) =>
         !string.IsNullOrWhiteSpace(profileId) &&
         CreateAll().Any(p => string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase));
+
+    public static bool IsProtectedDefaultId(string? profileId) =>
+        !string.IsNullOrWhiteSpace(profileId) &&
+        string.Equals(profileId, DefaultProfileId, StringComparison.OrdinalIgnoreCase);
 
     public static StickTuningConfig CreateForwardRimLeftStickTuning() => new()
     {
@@ -33,6 +40,7 @@ public static class BuiltInProfiles
         Smoothing = 0.14f,
         SensitivityScaleX = 1.0f,
         SensitivityScaleY = 1.0f,
+        MaxOutputX = DefaultSteeringMaxOutputX,
         SpeedSensitivity = 0.42f,
         SpeedSensitivityReferenceKph = 240f,
         SteeringRateLimit = 4.2f,
@@ -79,7 +87,7 @@ public static class BuiltInProfiles
         Smoothing = 0.14f,
         SensitivityScaleX = 1.0f,
         SensitivityScaleY = 1.0f,
-        MaxOutputX = 0.68f,
+        MaxOutputX = DefaultSteeringMaxOutputX,
         SpeedSensitivity = 0.42f,
         SpeedSensitivityReferenceKph = 240f,
         SteeringRateLimit = 4.2f,
@@ -115,6 +123,7 @@ public static class BuiltInProfiles
                 InnerDeadzone = 0.02f,
                 OuterSaturation = 0.99f,
                 DeadzoneMode = DeadzoneMode.Radial,
+                MaxOutputX = DefaultSteeringMaxOutputX,
                 SpeedSensitivity = 0.0f,
                 SteeringRateLimit = 0.0f,
                 Curve = new AxisCurveSettings
@@ -142,7 +151,7 @@ public static class BuiltInProfiles
     {
         Id = "lmu-style",
         Name = "LMU设置",
-        Description = "耐力赛轴向独立死区 + 5 点顺滑控角 PCHIP 曲线 + 68% 最大转向上限与车速衰减，零自动反打，突出路肩、推头/甩尾与清晰刹车反馈。",
+        Description = "耐力赛轴向独立死区 + 5 点顺滑控角 PCHIP 曲线 + 72% 最大转向上限与车速衰减，零自动反打，突出路肩、推头/甩尾与清晰刹车反馈。",
         CarMatchKeywords = ["lmdh", "lmh", "lmp2", "lmp3", "gte", "499p", "cadillacvseries", "porsche963", "acuraarx", "bmw m hybrid"],
         Input = new InputRemapperConfig
         {
@@ -245,6 +254,7 @@ public static class BuiltInProfiles
                 OuterSaturation = 0.98f,
                 DeadzoneMode = DeadzoneMode.Radial,
                 Smoothing = 0.10f,
+                MaxOutputX = DefaultSteeringMaxOutputX,
                 SpeedSensitivity = 0.26f,
                 SpeedSensitivityReferenceKph = 230f,
                 SteeringRateLimit = 5.5f,
@@ -387,6 +397,7 @@ public static class BuiltInProfiles
             {
                 InnerDeadzone = 0.015f,
                 OuterSaturation = 0.99f,
+                MaxOutputX = DefaultSteeringMaxOutputX,
                 SpeedSensitivity = 0.50f,
                 SpeedSensitivityReferenceKph = 290f,
                 SteeringRateLimit = 3.6f,
