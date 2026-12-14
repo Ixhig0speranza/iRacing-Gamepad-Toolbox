@@ -1,6 +1,6 @@
-# iRacing 手柄工具箱 (iRacing Gamepad Toolbox) v0.4
+# iRacing 手柄工具箱 (iRacing Gamepad Toolbox) v0.5
 
-**iRacing 手柄工具箱 v0.4** 是一款基于 **C# / .NET 8 + WPF** 从零洁净室原创设计的 Windows 赛车遥测触觉与手柄输入调校桌面软件，专为 **iRacing** 玩家打造。彻底收敛为 **DS5 / Xbox One / 通用Xinput** 三大直连原生方案（完全去除对第三方映射软件 DSX 的依赖），支持自动识别手柄并自动切换对应的扳机力反馈参数。
+**iRacing 手柄工具箱 v0.5** 是一款基于 **C# / .NET 8 + WPF** 从零洁净室原创设计的 Windows 赛车遥测触觉与手柄输入调校桌面软件，专为 **iRacing** 玩家打造。内置 **中文 / English** 一键实时双语切换，彻底收敛为 **DS5 / Xbox One / 通用Xinput** 三大直连原生方案，支持自动识别手柄并自动切换对应的扳机力反馈参数。
 
 ## 核心特性
 - **三大原生直连路线（无第三方映射依赖）**：
@@ -10,10 +10,10 @@
 - **全方案左右轮胎滑移独立震动**：在 `DS5`、`Xbox One` 与 `通用Xinput` 三条路线下，通过高对比度空间声像混音与混音后对侧抑制门，实现左侧轮胎滑移/压路肩时左握把明显强于右侧、右侧轮胎滑移/压路肩时右握把明显强于左侧，结合 360 Hz 四轮避震器定位路肩与悬架冲击。
 - **高精度合规摇杆曲线与转向输出上限**：Fritsch–Carlson 保单调 PCHIP 自由拖拽曲线（内置 `线性输出`、`前顶摇杆转向`、`LMU`、`极限竞速 8` 四套快捷曲线）+ **转向输出上限（15%–100%，支持滑块与画布端点双向拖拽）** + 圆形/轴向死区 + 反死区 + 平滑滤波 + 高速转向调节 + ViGEmBus 虚拟 Xbox 360 + HidHide 自动隐藏物理手柄，并在状态栏下方内置 **转向校准** 三步说明（未开启虚拟重映射时编辑区自动置灰锁定，**严禁且不含任何自动反打辅助，100% 遵守 iRacing Sporting Code**）。
 - **内置八大预设与车型自动切换**：`默认`、`前顶摇杆转向`、`LMU`、`极限竞速 8`、`GT3 / 带 ABS 专用`、`Formula / 无 ABS 专用`、`Oval / 纳斯卡专用`、`纯振动轻手模式`，支持按 iRacing Session YAML 自动匹配切换。
-- **纯黑无白条界面与黑白图标**：采用无边框纯黑自定义标题栏与深炭黑高对比度排版，内置黑白配色 iRacing 应用图标，通道测试与输出电平并排直观清晰。
+- **纯黑无白条界面、双语切换与黑白图标**：采用无边框纯黑自定义标题栏与深炭黑高对比度排版，左下角支持 **中文 / English** 一键无重启实时切换，内置黑白配色 iRacing 应用图标，通道测试与输出电平并排直观清晰。
 
-## 快速运行（v0.4 单文件绿色版）
-1. 前往本仓库右侧 **Releases** 页面下载 `iRacing-Gamepad-Toolbox_v0.4_win-x64.zip` 并解压：
+## 快速运行（v0.5 单文件绿色版）
+1. 前往本仓库右侧 **Releases** 页面下载 `iRacing-Gamepad-Toolbox_v0.5_win-x64.zip` 并解压：
    - 桌面主程序：`IRacingGamepadToolbox.exe`（单文件绿色版，双击即用）
    - 硬件与遥测诊断工具：`IRacingGamepadToolbox.Probe.exe`（支持双击进入中文菜单）
 2. **运行前提**：Windows 10 / 11 (x64) 已安装 [.NET 8.0 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)。

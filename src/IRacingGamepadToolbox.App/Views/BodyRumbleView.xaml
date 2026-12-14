@@ -29,7 +29,7 @@
                                 <StackPanel Grid.Column="0">
                                     <Grid Margin="0,0,0,5">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="左握把输出" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock x:Name="LiveLeftMotorLabel" Grid.Column="0" Text="左握把输出" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                         <TextBlock x:Name="LiveLeftMotorVal" Grid.Column="1" Text="0%" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
                                     </Grid>
                                     <ProgressBar x:Name="LiveLeftMotorBar" Height="7" Maximum="100" Foreground="{StaticResource AccentCyanBrush}" />
@@ -38,7 +38,7 @@
                                 <StackPanel Grid.Column="2">
                                     <Grid Margin="0,0,0,5">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="右握把输出" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock x:Name="LiveRightMotorLabel" Grid.Column="0" Text="右握把输出" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                         <TextBlock x:Name="LiveRightMotorVal" Grid.Column="1" Text="0%" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" HorizontalAlignment="Right" />
                                     </Grid>
                                     <ProgressBar x:Name="LiveRightMotorBar" Height="7" Maximum="100" Foreground="{StaticResource AccentGreenBrush}" />
@@ -50,7 +50,7 @@
                             <StackPanel Margin="0,0,14,12">
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="机身总增益" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="MasterGainLabel" Grid.Column="0" Text="机身总增益" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="MasterGainVal" Grid.Column="1" Text="100%" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                                 <Slider x:Name="MasterGainSlider" Minimum="0" Maximum="200" ValueChanged="GlobalSlider_Changed" />
@@ -58,7 +58,7 @@
                             <StackPanel Margin="14,0,0,12">
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="响应曲线指数 γ" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="GammaLabel" Grid.Column="0" Text="响应曲线指数 γ" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="GammaVal" Grid.Column="1" Text="1.00" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                                 <Slider x:Name="GammaSlider" Minimum="0.5" Maximum="2.5" TickFrequency="0.05" ValueChanged="GlobalSlider_Changed" />
@@ -66,7 +66,7 @@
                             <StackPanel Margin="0,0,14,12">
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="左马达增益" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="LeftGainLabel" Grid.Column="0" Text="左马达增益" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="LeftGainVal" Grid.Column="1" Text="100%" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                                 <Slider x:Name="LeftGainSlider" Minimum="0" Maximum="200" ValueChanged="GlobalSlider_Changed" />
@@ -74,7 +74,7 @@
                             <StackPanel Margin="14,0,0,12">
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="右马达增益" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="RightGainLabel" Grid.Column="0" Text="右马达增益" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="RightGainVal" Grid.Column="1" Text="120%" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                                 <Slider x:Name="RightGainSlider" Minimum="0" Maximum="200" ValueChanged="GlobalSlider_Changed" />
@@ -82,7 +82,7 @@
                             <StackPanel Margin="0,0,14,0">
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="输出平滑时间" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="SmoothMsLabel" Grid.Column="0" Text="输出平滑时间" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="SmoothMsVal" Grid.Column="1" Text="22 ms" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                                 <Slider x:Name="SmoothMsSlider" Minimum="0" Maximum="150" ValueChanged="GlobalSlider_Changed" />
@@ -90,7 +90,7 @@
                             <StackPanel Margin="14,0,0,0">
                                 <Grid Margin="0,0,0,4">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="低速静音阈值" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="LowSpeedLabel" Grid.Column="0" Text="低速静音阈值" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="LowSpeedVal" Grid.Column="1" Text="3 km/h" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                                 <Slider x:Name="LowSpeedSlider" Minimum="0" Maximum="30" ValueChanged="GlobalSlider_Changed" />
@@ -103,26 +103,26 @@
                 <Border Grid.Column="2" Style="{StaticResource StudioCard}">
                     <StackPanel>
                         <CheckBox x:Name="SpatialPanCheck" Content="启用左右定位" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,0,8" Checked="Global_Changed" Unchecked="Global_Changed" />
-                        <TextBlock Text="左侧压路肩或轮胎滑移时左强右弱，右侧反之，增强弯中左右感知。"
+                        <TextBlock x:Name="SpatialPanDesc" Text="左侧压路肩或轮胎滑移时左强右弱，右侧反之，增强弯中左右感知。"
                                    FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,14" />
 
                         <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="路肩定位强度" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="KerbPanLabel" Grid.Column="0" Text="路肩定位强度" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                             <TextBlock x:Name="KerbPanVal" Grid.Column="1" Text="85%" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" HorizontalAlignment="Right" />
                         </Grid>
                         <Slider x:Name="KerbPanSlider" Minimum="0" Maximum="100" Margin="0,0,0,12" ValueChanged="GlobalSlider_Changed" />
 
                         <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="滑移定位强度" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="SlipPanLabel" Grid.Column="0" Text="滑移定位强度" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                             <TextBlock x:Name="SlipPanVal" Grid.Column="1" Text="90%" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" HorizontalAlignment="Right" />
                         </Grid>
                         <Slider x:Name="SlipPanSlider" Minimum="0" Maximum="100" Margin="0,0,0,12" ValueChanged="GlobalSlider_Changed" />
 
                         <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="马达均衡补偿" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="AsymCompLabel" Grid.Column="0" Text="马达均衡补偿" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
                             <TextBlock x:Name="AsymCompVal" Grid.Column="1" Text="108%" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" HorizontalAlignment="Right" />
                         </Grid>
                         <Slider x:Name="AsymCompSlider" Minimum="60" Maximum="150" ValueChanged="GlobalSlider_Changed" />
@@ -131,7 +131,7 @@
             </Grid>
 
             <!-- Body Rumble Mixer (Symmetric 2 Columns) -->
-            <TextBlock Text="震动通道调节" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="2,0,0,12" />
+            <TextBlock x:Name="MixerSectionTitle" Text="震动通道调节" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="2,0,0,12" />
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

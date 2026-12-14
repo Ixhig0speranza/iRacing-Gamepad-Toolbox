@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using IRacingGamepadToolbox.App.Services;
 using IRacingGamepadToolbox.Core.Effects;
 using IRacingGamepadToolbox.Core.Models;
 using IRacingGamepadToolbox.Runtime;
@@ -14,17 +15,45 @@ public partial class BodyRumbleView : UserControl
     private int _channelCount;
     private readonly Dictionary<string, ProgressBar> _meters = new(StringComparer.Ordinal);
     private readonly List<Action<BodyRumbleConfig>> _syncActions = [];
+    private readonly List<Action> _langActions = [];
 
     public BodyRumbleView()
     {
         InitializeComponent();
         BuildAllMixerChannels();
+        ApplyLanguage();
     }
 
     public void Attach(ToolboxRuntimeEngine engine)
     {
         _engine = engine;
         LoadFromProfile(engine.CurrentProfile);
+        ApplyLanguage();
+    }
+
+    public void ApplyLanguage()
+    {
+        BodyMasterCheck.Content = Loc.T("启用机身震动", "Enable Body Rumble");
+        LiveLeftMotorLabel.Text = Loc.T("左握把输出", "Left Grip Output");
+        LiveRightMotorLabel.Text = Loc.T("右握把输出", "Right Grip Output");
+        MasterGainLabel.Text = Loc.T("机身总增益", "Master Gain");
+        GammaLabel.Text = Loc.T("响应曲线指数 γ", "Response Gamma γ");
+        LeftGainLabel.Text = Loc.T("左马达增益", "Left Motor Gain");
+        RightGainLabel.Text = Loc.T("右马达增益", "Right Motor Gain");
+        SmoothMsLabel.Text = Loc.T("输出平滑时间", "Smoothing Time");
+        LowSpeedLabel.Text = Loc.T("低速静音阈值", "Low-Speed Mute");
+
+        SpatialPanCheck.Content = Loc.T("启用左右定位", "Enable L/R Spatial Pan");
+        SpatialPanDesc.Text = Loc.T(
+            "左侧压路肩或轮胎滑移时左强右弱，右侧反之，增强弯中左右感知。",
+            "Biases rumble toward the slipping or kerb-hitting side so you can feel left vs right tire limits blind.");
+        KerbPanLabel.Text = Loc.T("路肩定位强度", "Kerb Pan Strength");
+        SlipPanLabel.Text = Loc.T("滑移定位强度", "Tire Slip Pan Strength");
+        AsymCompLabel.Text = Loc.T("马达均衡补偿", "Asym Motor Comp");
+
+        MixerSectionTitle.Text = Loc.T("震动通道调节", "Rumble Channels");
+        foreach (var act in _langActions)
+            act();
     }
 
     public void LoadFromProfile(AppProfile profile)
@@ -67,22 +96,24 @@ public partial class BodyRumbleView : UserControl
 
     private void BuildAllMixerChannels()
     {
-        AddChannel(EffectIds.BodyGripTension, "1. 抓地载荷反馈", "弯中渐进载荷与摩擦圆利用率", b => b.GripTension, (b, v) => b with { GripTension = v });
-        AddChannel(EffectIds.BodyUndersteer, "2. 前轮推头反馈", "前轮打角超限与侧向抓地饱和", b => b.Understeer, (b, v) => b with { Understeer = v });
-        AddChannel(EffectIds.BodyOversteer, "3. 后轮甩尾反馈", "横摆角速度发散与车尾滑移", b => b.Oversteer, (b, v) => b with { Oversteer = v });
-        AddChannel(EffectIds.BodyBrakeLockupAbs, "4. 刹车抱死联动", "车身同步感受重刹锁死与 ABS 介入", b => b.BrakeLockupAbs, (b, v) => b with { BrakeLockupAbs = v });
-        AddChannel(EffectIds.BodyWheelspin, "5. 驱动轮空转", "出弯给油过多导致驱动轮打滑", b => b.Wheelspin, (b, v) => b with { Wheelspin = v });
-        AddChannel(EffectIds.BodyTireScrub, "6. 轮胎磨胎反馈", "高速侧偏磨胎纹理", b => b.TireScrub, (b, v) => b with { TireScrub = v });
-        AddChannel(EffectIds.BodyKerbAndOffTrack, "7. 路肩压草反馈", "四轮避震精确左右独立定位", b => b.KerbAndOffTrack, (b, v) => b with { KerbAndOffTrack = v });
-        AddChannel(EffectIds.BodySuspensionImpact, "8. 悬架冲击反馈", "过坑、落地与起伏垂向冲击能量", b => b.SuspensionImpact, (b, v) => b with { SuspensionImpact = v });
-        AddChannel(EffectIds.BodyEngineRpm, "9. 引擎转速反馈", "随转速渐变的引擎脉动底感", b => b.EngineRpm, (b, v) => b with { EngineRpm = v });
-        AddChannel(EffectIds.BodyBrakePitchLoad, "10. 刹车俯仰反馈", "大力减速重心前移厚重体感", b => b.BrakePitchLoad, (b, v) => b with { BrakePitchLoad = v });
+        AddChannel(EffectIds.BodyGripTension, "1. 抓地载荷反馈", "1. Tire Grip Tension", "弯中渐进载荷与摩擦圆利用率", "Progressive cornering load as tires approach friction-circle limit", b => b.GripTension, (b, v) => b with { GripTension = v });
+        AddChannel(EffectIds.BodyUndersteer, "2. 前轮推头反馈", "2. Front Understeer", "前轮打角超限与侧向抓地饱和", "High-frequency chatter when front tires saturate under steering", b => b.Understeer, (b, v) => b with { Understeer = v });
+        AddChannel(EffectIds.BodyOversteer, "3. 后轮甩尾反馈", "3. Rear Oversteer", "横摆角速度发散与车尾滑移", "Deep rhythmic pulse when rear yaw diverges and steps out", b => b.Oversteer, (b, v) => b with { Oversteer = v });
+        AddChannel(EffectIds.BodyBrakeLockupAbs, "4. 刹车抱死联动", "4. Brake Lockup / ABS", "车身同步感受重刹锁死与 ABS 介入", "Syncs heavy braking lockup and ABS pulses into the grips", b => b.BrakeLockupAbs, (b, v) => b with { BrakeLockupAbs = v });
+        AddChannel(EffectIds.BodyWheelspin, "5. 驱动轮空转", "5. Driven Wheelspin", "出弯给油过多导致驱动轮打滑", "Crisp buzz when driven wheels spin under throttle", b => b.Wheelspin, (b, v) => b with { Wheelspin = v });
+        AddChannel(EffectIds.BodyTireScrub, "6. 轮胎磨胎反馈", "6. Tire Scrub", "高速侧偏磨胎纹理", "Tactile front-tire bite and lateral scrub texture", b => b.TireScrub, (b, v) => b with { TireScrub = v });
+        AddChannel(EffectIds.BodyKerbAndOffTrack, "7. 路肩压草反馈", "7. Kerbs & Off-Track", "四轮避震精确左右独立定位", "Directional kerb ribs and grass/gravel surface roughness", b => b.KerbAndOffTrack, (b, v) => b with { KerbAndOffTrack = v });
+        AddChannel(EffectIds.BodySuspensionImpact, "8. 悬架冲击反馈", "8. Suspension Impact", "过坑、落地与起伏垂向冲击能量", "Discrete punch for kerb climbs, bumps, and suspension bottom-outs", b => b.SuspensionImpact, (b, v) => b with { SuspensionImpact = v });
+        AddChannel(EffectIds.BodyEngineRpm, "9. 引擎转速反馈", "9. Engine RPM", "随转速渐变的引擎脉动底感", "Optional engine-RPM vibration texture (off by default)", b => b.EngineRpm, (b, v) => b with { EngineRpm = v });
+        AddChannel(EffectIds.BodyBrakePitchLoad, "10. 刹车俯仰反馈", "10. Brake Pitch Load", "大力减速重心前移厚重体感", "Weighty forward load transfer under firm braking", b => b.BrakePitchLoad, (b, v) => b with { BrakePitchLoad = v });
     }
 
     private void AddChannel(
         string nodeId,
-        string title,
-        string desc,
+        string titleZh,
+        string titleEn,
+        string descZh,
+        string descEn,
         Func<BodyRumbleConfig, BodyEffectConfig> getter,
         Func<BodyRumbleConfig, BodyEffectConfig, BodyRumbleConfig> setter)
     {
@@ -91,7 +122,7 @@ public partial class BodyRumbleView : UserControl
         var stack = new StackPanel();
 
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        var enableChk = new CheckBox { Content = title, FontWeight = FontWeights.SemiBold, FontSize = 13.5 };
+        var enableChk = new CheckBox { Content = titleZh, FontWeight = FontWeights.SemiBold, FontSize = 13.5 };
         var testBtn = new Button { Content = "试震", Style = (Style)FindResource("SubtleButton"), Padding = new Thickness(12, 4, 12, 4), FontSize = 11.5 };
         DockPanel.SetDock(testBtn, Dock.Right);
         testBtn.Click += (_, _) => _engine?.TriggerNodeTest(nodeId);
@@ -99,7 +130,8 @@ public partial class BodyRumbleView : UserControl
         top.Children.Add(enableChk);
         stack.Children.Add(top);
 
-        stack.Children.Add(new TextBlock { Text = desc, FontSize = 12, Foreground = (Brush)FindResource("TextMutedBrush"), Margin = new Thickness(0, 0, 0, 10) });
+        var descBlock = new TextBlock { Text = descZh, FontSize = 12, Foreground = (Brush)FindResource("TextMutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) };
+        stack.Children.Add(descBlock);
 
         var meter = new ProgressBar
         {
@@ -112,7 +144,7 @@ public partial class BodyRumbleView : UserControl
         stack.Children.Add(meter);
 
         var gainGrid = new Grid { Margin = new Thickness(0, 3, 0, 4) };
-        gainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
+        gainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
         gainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         gainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(50) });
         var gainTitle = new TextBlock { Text = "强度增益", FontSize = 12, Foreground = (Brush)FindResource("TextSecondaryBrush"), VerticalAlignment = VerticalAlignment.Center };
@@ -123,7 +155,7 @@ public partial class BodyRumbleView : UserControl
         stack.Children.Add(gainGrid);
 
         var balGrid = new Grid { Margin = new Thickness(0, 3, 0, 0) };
-        balGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
+        balGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
         balGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         balGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(50) });
         var balTitle = new TextBlock { Text = "低频 ↔ 高频", FontSize = 12, Foreground = (Brush)FindResource("TextSecondaryBrush"), VerticalAlignment = VerticalAlignment.Center };
@@ -132,6 +164,15 @@ public partial class BodyRumbleView : UserControl
         Grid.SetColumn(balTitle, 0); Grid.SetColumn(balSlider, 1); Grid.SetColumn(balLabel, 2);
         balGrid.Children.Add(balTitle); balGrid.Children.Add(balSlider); balGrid.Children.Add(balLabel);
         stack.Children.Add(balGrid);
+
+        _langActions.Add(() =>
+        {
+            enableChk.Content = Loc.T(titleZh, titleEn);
+            testBtn.Content = Loc.T("试震", "Test");
+            descBlock.Text = Loc.T(descZh, descEn);
+            gainTitle.Text = Loc.T("强度增益", "Gain");
+            balTitle.Text = Loc.T("低频 ↔ 高频", "Low ↔ High");
+        });
 
         void Commit()
         {

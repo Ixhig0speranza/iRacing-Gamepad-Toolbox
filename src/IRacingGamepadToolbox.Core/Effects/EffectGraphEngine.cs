@@ -270,19 +270,20 @@ public sealed class EffectGraphEngine
             // under hard braking right below ABS activation or when DS5 physical resistance is disabled!)
             if (testNodeId is null && dynamics.IsActive && l2Vib.Amplitude < 0.05f && dynamics.SpeedKph > 10f)
             {
-                bool anyBrakeVibEnabled = tCfg.LeftTrigger.AbsPulse.Enabled || tCfg.LeftTrigger.NonAbsLockup.Enabled;
-                if (anyBrakeVibEnabled && dynamics.Brake > 0.44f && dynamics.GripUtilization > 0.82f)
+                float edgeGain = Math.Max(
+                    tCfg.LeftTrigger.AbsPulse.Enabled && tCfg.LeftTrigger.AbsPulse.Gain > 0.001f ? tCfg.LeftTrigger.AbsPulse.Gain : 0f,
+                    tCfg.LeftTrigger.NonAbsLockup.Enabled && tCfg.LeftTrigger.NonAbsLockup.Gain > 0.001f ? tCfg.LeftTrigger.NonAbsLockup.Gain : 0f);
+                if (edgeGain > 0.001f && dynamics.Brake > 0.44f && dynamics.GripUtilization > 0.82f)
                 {
                     float edge = SmoothStep(0.82f, 0.99f, dynamics.GripUtilization);
-                    float edgeGain = Math.Max(tCfg.LeftTrigger.AbsPulse.Gain, tCfg.LeftTrigger.NonAbsLockup.Gain);
-                    float amp = Math.Clamp((0.36f + (0.48f * edge)) * Math.Clamp(edgeGain, 0.5f, 2f), 0f, 0.88f);
+                    float amp = Math.Clamp((0.36f + (0.48f * edge)) * Math.Clamp(edgeGain, 0f, 2f), 0f, 0.88f);
                     float hz = 12f + (8f * edge); // DualSense mechanical sweet spot (12-20 Hz)
                     l2Vib = new TriggerVibrationCommand(amp, hz, 0.0f, 0.55f);
                 }
-                else if (anyBrakeVibEnabled && tCfg.PureVibrationMode && dynamics.Brake > 0.22f)
+                else if (edgeGain > 0.001f && tCfg.PureVibrationMode && dynamics.Brake > 0.22f)
                 {
                     float brakeRamp = SmoothStep(0.22f, 0.95f, dynamics.Brake);
-                    float amp = Math.Clamp(0.24f + (0.42f * brakeRamp * Math.Max(0.45f, dynamics.BrakePitchLoad)), 0f, 0.65f);
+                    float amp = Math.Clamp((0.24f + (0.42f * brakeRamp * Math.Max(0.45f, dynamics.BrakePitchLoad))) * Math.Clamp(edgeGain, 0f, 2f), 0f, 0.65f);
                     float hz = 12f + (10f * brakeRamp);
                     l2Vib = new TriggerVibrationCommand(amp, hz, 0.0f, 0.55f);
                 }
@@ -569,32 +570,53 @@ public sealed class EffectGraphEngine
                 EffectIds.BodyBrakePitchLoad => bCfg.BrakePitchLoad,
                 _ => new BodyEffectConfig()
             };
+            float scaledAmp = Math.Clamp(amp * Math.Clamp(channelCfg.Gain, 0.25f, 1.5f), 0.15f, 1.0f);
             float right = Math.Clamp(channelCfg.HighLowBalance, 0f, 1f);
             float left = 1f - right;
             return new EffectOutput
             {
-                MeterLevel = amp,
-                BodyLow = Math.Clamp(amp * left, 0f, 1f),
-                BodyHigh = Math.Clamp(amp * right, 0f, 1f)
+                MeterLevel = scaledAmp,
+                BodyLow = Math.Clamp(scaledAmp * left, 0f, 1f),
+                BodyHigh = Math.Clamp(scaledAmp * right, 0f, 1f)
             };
         }
 
+        var tCfg = _triggerCfg;
         if (node.Id is EffectIds.L2ProgressiveDamping or EffectIds.R2ThrottleDamping)
         {
+            var dCfg = node.Id == EffectIds.L2ProgressiveDamping
+                ? tCfg.LeftTrigger.ProgressiveDamping
+                : tCfg.RightTrigger.ThrottleDamping;
+            float baseStr = Math.Clamp(dCfg.BaseStrength > 0.02f ? dCfg.BaseStrength : amp * 0.55f, 0.10f, 1.0f);
+            float endStr = Math.Clamp(baseStr + (Math.Clamp(dCfg.DynamicStiffening, 0f, 1.5f) * 0.45f), baseStr, 1.0f);
             return new EffectOutput
             {
-                MeterLevel = amp,
-                TriggerStartPosition = 0.10f,
-                TriggerResistanceStrength = amp * 0.6f,
-                TriggerResistanceEndStrength = amp
+                MeterLevel = endStr,
+                TriggerStartPosition = Math.Clamp(dCfg.StartPosition, 0f, 0.80f),
+                TriggerResistanceStrength = baseStr,
+                TriggerResistanceEndStrength = endStr
             };
         }
 
+        var vCfg = node.Id switch
+        {
+            EffectIds.L2Abs => tCfg.LeftTrigger.AbsPulse,
+            EffectIds.L2NonAbsLockup => tCfg.LeftTrigger.NonAbsLockup,
+            EffectIds.L2BrakeOnKerb => tCfg.LeftTrigger.BrakeOnKerb,
+            EffectIds.R2TractionControl => tCfg.RightTrigger.TractionControl,
+            EffectIds.R2Wheelspin => tCfg.RightTrigger.Wheelspin,
+            EffectIds.R2PowerOversteer => tCfg.RightTrigger.PowerOversteer,
+            EffectIds.R2GearShiftKick => tCfg.RightTrigger.GearShiftKick,
+            EffectIds.R2RedlineCue => tCfg.RightTrigger.RedlineCue,
+            _ => new TriggerVibrationEffectConfig()
+        };
+        float testVibAmp = Math.Clamp(amp * Math.Clamp(vCfg.Gain, 0.35f, 1.5f), 0.20f, 1.0f);
+        float testHz = Math.Clamp(vCfg.MaxFrequencyHz, 8f, 40f);
         return new EffectOutput
         {
-            MeterLevel = amp,
-            TriggerVibrationAmplitude = amp,
-            TriggerVibrationFrequencyHz = 22f,
+            MeterLevel = testVibAmp,
+            TriggerVibrationAmplitude = testVibAmp,
+            TriggerVibrationFrequencyHz = testHz,
             TriggerStartPosition = 0.0f,
             Priority = 200
         };

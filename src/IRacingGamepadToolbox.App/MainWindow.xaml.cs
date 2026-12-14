@@ -27,6 +27,9 @@ public partial class MainWindow : Window, IDisposable
     private readonly ToolboxRuntimeEngine _engine;
     private readonly DispatcherTimer _uiTimer;
     private TrayIconHost? _trayHost;
+    private MenuItem? _trayShowItem;
+    private MenuItem? _trayReleaseItem;
+    private MenuItem? _trayExitItem;
     private IntPtr _currentNativeIcon = IntPtr.Zero;
     private bool _reallyExiting;
 
@@ -37,6 +40,8 @@ public partial class MainWindow : Window, IDisposable
         string configPath = Path.Combine(AppContext.BaseDirectory, "iracing-gamepad-toolbox-config.json");
         var store = new ProfileStore(configPath);
         store.LoadOrCreate();
+
+        Loc.SetLanguage(store.Settings.Language, notify: false);
 
         _engine = new ToolboxRuntimeEngine(store);
         App.EmergencyReleaseRequested += () => _engine.EmergencyShutdownCleanup();
@@ -52,7 +57,7 @@ public partial class MainWindow : Window, IDisposable
         BodyRumblePage.Attach(_engine);
         ProfilesPage.Attach(_engine);
 
-        SidebarPresetName.Text = _engine.CurrentProfile.Name;
+        ApplyLanguage();
 
         ProfilesPage.ProfileSelectionChanged += OnProfileChanged;
 
@@ -120,21 +125,21 @@ public partial class MainWindow : Window, IDisposable
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         var trayMenu = new ContextMenu();
-        var showItem = new MenuItem { Header = "显示 iRacing 手柄工具箱 主界面" };
-        showItem.Click += (_, _) => RestoreFromTray();
-        var releaseItem = new MenuItem { Header = "紧急释放扳机与马达" };
-        releaseItem.Click += (_, _) => _engine.SafeReleaseHardware();
-        var exitItem = new MenuItem { Header = "彻底退出 iRacing 手柄工具箱" };
-        exitItem.Click += (_, _) => ExitApplication();
+        _trayShowItem = new MenuItem { Header = Loc.T("显示 iRacing 手柄工具箱 主界面", "Show iRacing Gamepad Toolbox") };
+        _trayShowItem.Click += (_, _) => RestoreFromTray();
+        _trayReleaseItem = new MenuItem { Header = Loc.T("紧急释放扳机与马达", "Release Triggers & Motors") };
+        _trayReleaseItem.Click += (_, _) => _engine.SafeReleaseHardware();
+        _trayExitItem = new MenuItem { Header = Loc.T("彻底退出 iRacing 手柄工具箱", "Exit iRacing Gamepad Toolbox") };
+        _trayExitItem.Click += (_, _) => ExitApplication();
 
-        trayMenu.Items.Add(showItem);
-        trayMenu.Items.Add(releaseItem);
+        trayMenu.Items.Add(_trayShowItem);
+        trayMenu.Items.Add(_trayReleaseItem);
         trayMenu.Items.Add(new Separator());
-        trayMenu.Items.Add(exitItem);
+        trayMenu.Items.Add(_trayExitItem);
 
         _trayHost = new TrayIconHost(this, _currentNativeIcon, trayMenu);
         _trayHost.RestoreRequested += RestoreFromTray;
-        _trayHost.Initialize("iRacing 手柄工具箱");
+        _trayHost.Initialize(Loc.T("iRacing 手柄工具箱", "iRacing Gamepad Toolbox"));
     }
 
     private void RefreshApplicationIcon()
@@ -175,14 +180,20 @@ public partial class MainWindow : Window, IDisposable
 
         if (snap.BackendConnected)
         {
-            string modeTag = snap.ActiveParameterFamily == ControllerFamily.XboxOne ? "XBOX 参数" : "DS5 参数";
+            string backendLabel = Loc.FormatBackendName(snap.ActiveBackendName, snap.BackendCapabilities, snap.BackendConnected);
+            string modeTag = snap.ActiveParameterFamily == ControllerFamily.XboxOne
+                ? Loc.T("XBOX 参数", "XBOX Mode")
+                : Loc.T("DS5 参数", "DS5 Mode");
+            string remapTag = snap.RemapperActive
+                ? Loc.T("重映射已启用", "Remapper On")
+                : Loc.T("仅力反馈", "FFB Only");
             TitleStatusDot.Fill = isXbox ? activeGreen : activeCyan;
-            HeaderStatusTicker.Text = $"{snap.ActiveBackendName}  ·  {modeTag}  ·  {(snap.RemapperActive ? "重映射已启用" : "仅力反馈")}";
+            HeaderStatusTicker.Text = $"{backendLabel}  ·  {modeTag}  ·  {remapTag}";
         }
         else
         {
             TitleStatusDot.Fill = muted;
-            HeaderStatusTicker.Text = "等待连接 DS5 或 XBOX 手柄";
+            HeaderStatusTicker.Text = Loc.T("等待连接 DS5 或 XBOX 手柄", "Waiting for DS5 or Xbox controller");
         }
 
         if (DashboardPage.Visibility == Visibility.Visible)
@@ -199,10 +210,81 @@ public partial class MainWindow : Window, IDisposable
 
     private void OnProfileChanged(AppProfile profile)
     {
-        SidebarPresetName.Text = profile.Name;
+        SidebarPresetName.Text = Loc.PresetName(profile);
         StickStudioPage.LoadFromProfile(profile);
         TriggerHapticsPage.LoadFromProfile(profile);
         BodyRumblePage.LoadFromProfile(profile);
+    }
+
+    private void LangZhBtn_Click(object sender, RoutedEventArgs e) => SwitchLanguage(Loc.ZhCn);
+    private void LangEnBtn_Click(object sender, RoutedEventArgs e) => SwitchLanguage(Loc.EnUs);
+
+    private void SwitchLanguage(string langCode)
+    {
+        Loc.SetLanguage(langCode, notify: true);
+        _engine.UpdateSettingsHot(_engine.CurrentSettings with { Language = Loc.CurrentCode }, reconnectBackend: false);
+        ApplyLanguage();
+    }
+
+    private void ApplyLanguage()
+    {
+        bool en = Loc.IsEnglish;
+        string appTitle = Loc.T("iRacing 手柄工具箱", "iRacing Gamepad Toolbox");
+        Title = appTitle;
+        TitleBarBrandText.Text = appTitle;
+        MinimizeBtn.ToolTip = Loc.T("最小化", "Minimize");
+        MaximizeBtn.ToolTip = Loc.T("最大化 / 还原", "Maximize / Restore");
+        CloseBtn.ToolTip = Loc.T("关闭", "Close");
+
+        NavDashboardText.Text = Loc.T("设备总览", "Dashboard");
+        NavStickStudioText.Text = Loc.T("摇杆调校", "Stick Tuning");
+        NavTriggerHapticsText.Text = Loc.T("扳机调节", "Trigger Haptics");
+        NavBodyRumbleText.Text = Loc.T("机身震动", "Body Rumble");
+        NavProfilesText.Text = Loc.T("预设设置", "Profiles & Settings");
+
+        SidebarPresetTitle.Text = Loc.T("当前预设", "Active Profile");
+        SidebarPresetName.Text = Loc.PresetName(_engine.CurrentProfile);
+        EmergencyReleaseBtn.Content = Loc.T("⏹ 释放马达", "⏹ Release Motors");
+
+        // Highlight active language pill in bottom-left switcher
+        var activeBg = new SolidColorBrush(Color.FromRgb(13, 38, 46));
+        var activeBorder = new SolidColorBrush(Color.FromRgb(28, 90, 107));
+        var activeFg = (Brush)FindResource("AccentCyanBrush");
+        var idleBg = new SolidColorBrush(Color.FromRgb(16, 16, 20));
+        var idleBorder = new SolidColorBrush(Color.FromRgb(34, 34, 43));
+        var idleFg = (Brush)FindResource("TextSecondaryBrush");
+
+        LangZhBtn.Background = !en ? activeBg : idleBg;
+        LangZhBtn.BorderBrush = !en ? activeBorder : idleBorder;
+        LangZhBtn.Foreground = !en ? activeFg : idleFg;
+        LangEnBtn.Background = en ? activeBg : idleBg;
+        LangEnBtn.BorderBrush = en ? activeBorder : idleBorder;
+        LangEnBtn.Foreground = en ? activeFg : idleFg;
+
+        UpdateCurrentPageHeader();
+
+        if (_trayShowItem is not null)
+            _trayShowItem.Header = Loc.T("显示 iRacing 手柄工具箱 主界面", "Show iRacing Gamepad Toolbox");
+        if (_trayReleaseItem is not null)
+            _trayReleaseItem.Header = Loc.T("紧急释放扳机与马达", "Release Triggers & Motors");
+        if (_trayExitItem is not null)
+            _trayExitItem.Header = Loc.T("彻底退出 iRacing 手柄工具箱", "Exit iRacing Gamepad Toolbox");
+        _trayHost?.UpdateIcon(_currentNativeIcon, appTitle);
+
+        DashboardPage.ApplyLanguage();
+        StickStudioPage.ApplyLanguage();
+        TriggerHapticsPage.ApplyLanguage();
+        BodyRumblePage.ApplyLanguage();
+        ProfilesPage.ApplyLanguage();
+    }
+
+    private void UpdateCurrentPageHeader()
+    {
+        PageHeaderTitle.Text = NavDashboard.IsChecked == true ? Loc.T("设备总览", "Dashboard")
+            : NavStickStudio.IsChecked == true ? Loc.T("摇杆调校", "Stick Tuning")
+            : NavTriggerHaptics.IsChecked == true ? Loc.T("扳机调节", "Trigger Haptics")
+            : NavBodyRumble.IsChecked == true ? Loc.T("机身震动", "Body Rumble")
+            : Loc.T("预设设置", "Profiles & Settings");
     }
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -215,11 +297,7 @@ public partial class MainWindow : Window, IDisposable
         BodyRumblePage.Visibility = sender == NavBodyRumble ? Visibility.Visible : Visibility.Collapsed;
         ProfilesPage.Visibility = sender == NavProfiles ? Visibility.Visible : Visibility.Collapsed;
 
-        PageHeaderTitle.Text = sender == NavDashboard ? "设备总览"
-            : sender == NavStickStudio ? "摇杆调校"
-            : sender == NavTriggerHaptics ? "扳机调节"
-            : sender == NavBodyRumble ? "机身震动"
-            : "预设设置";
+        UpdateCurrentPageHeader();
     }
 
     private void MinimizeWindow_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

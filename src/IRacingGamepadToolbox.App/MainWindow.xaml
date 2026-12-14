@@ -34,9 +34,9 @@
                 <DockPanel>
                     <!-- Window Control Buttons -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Button Content="&#xE921;" Style="{StaticResource WindowCaptionButton}" ToolTip="最小化" Click="MinimizeWindow_Click" />
+                        <Button x:Name="MinimizeBtn" Content="&#xE921;" Style="{StaticResource WindowCaptionButton}" ToolTip="最小化" Click="MinimizeWindow_Click" />
                         <Button x:Name="MaximizeBtn" Content="&#xE922;" Style="{StaticResource WindowCaptionButton}" ToolTip="最大化 / 还原" Click="MaximizeWindow_Click" />
-                        <Button Content="&#xE8BB;" Style="{StaticResource WindowCloseButton}" ToolTip="关闭" Click="CloseWindow_Click" />
+                        <Button x:Name="CloseBtn" Content="&#xE8BB;" Style="{StaticResource WindowCloseButton}" ToolTip="关闭" Click="CloseWindow_Click" />
                     </StackPanel>
 
                     <!-- Live Device & Auto Parameter Mode Pill -->
@@ -58,9 +58,9 @@
                     <!-- Brand Icon & Title -->
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
                         <Image x:Name="TitleBarAppIcon" Width="22" Height="22" Margin="0,0,10,0" RenderOptions.BitmapScalingMode="HighQuality" />
-                        <TextBlock Text="iRacing 手柄工具箱" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="TitleBarBrandText" Text="iRacing 手柄工具箱" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
                         <Border Background="#141419" BorderBrush="#26262F" BorderThickness="1" CornerRadius="5" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="v0.4" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock Text="v0.5" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" />
                         </Border>
                     </StackPanel>
                 </DockPanel>
@@ -106,12 +106,39 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- Bottom Active Preset & Safe Release Footer -->
-                        <Border DockPanel.Dock="Bottom" Background="#09090B" BorderBrush="#1A1A22" BorderThickness="0,1,0,0" Padding="14,14">
+                        <!-- Bottom Language Switcher (Above Active Preset) & Safe Release Footer -->
+                        <Border DockPanel.Dock="Bottom" Background="#09090B" BorderBrush="#1A1A22" BorderThickness="0,1,0,0" Padding="14,12,14,14">
                             <StackPanel>
-                                <TextBlock Text="当前预设" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                                <!-- Bilingual Switcher right above Active Preset -->
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="6" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="LangZhBtn"
+                                            Grid.Column="0"
+                                            Content="中文"
+                                            Style="{StaticResource SubtleButton}"
+                                            FontSize="11.5"
+                                            FontWeight="SemiBold"
+                                            Padding="8,5"
+                                            Click="LangZhBtn_Click" />
+                                    <Button x:Name="LangEnBtn"
+                                            Grid.Column="2"
+                                            Content="English"
+                                            Style="{StaticResource SubtleButton}"
+                                            FontSize="11.5"
+                                            FontWeight="SemiBold"
+                                            Padding="8,5"
+                                            Click="LangEnBtn_Click" />
+                                </Grid>
+
+                                <Rectangle Height="1" Fill="#1A1A22" Margin="0,0,0,10" />
+
+                                <TextBlock x:Name="SidebarPresetTitle" Text="当前预设" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
                                 <TextBlock x:Name="SidebarPresetName" Text="默认" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,10" />
-                                <Button Content="⏹ 释放马达" Style="{StaticResource SubtleButton}" FontSize="12" Padding="10,7" Click="EmergencyRelease_Click" />
+                                <Button x:Name="EmergencyReleaseBtn" Content="⏹ 释放马达" Style="{StaticResource SubtleButton}" FontSize="12" Padding="10,7" Click="EmergencyRelease_Click" />
                             </StackPanel>
                         </Border>
 
@@ -120,35 +147,35 @@
                             <RadioButton x:Name="NavDashboard" Style="{StaticResource NavButton}" IsChecked="True" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource DashboardIconGeometry}" Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}" StrokeThickness="1.7" Width="17" Height="17" Stretch="Uniform" Margin="0,0,11,0" />
-                                    <TextBlock Text="设备总览" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavDashboardText" Text="设备总览" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="NavStickStudio" Style="{StaticResource NavButton}" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource CurveIconGeometry}" Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}" StrokeThickness="1.7" Width="17" Height="17" Stretch="Uniform" Margin="0,0,11,0" />
-                                    <TextBlock Text="摇杆调校" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavStickStudioText" Text="摇杆调校" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="NavTriggerHaptics" Style="{StaticResource NavButton}" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource TriggerIconGeometry}" Fill="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}" Width="17" Height="17" Stretch="Uniform" Margin="0,0,11,0" />
-                                    <TextBlock Text="扳机调节" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavTriggerHapticsText" Text="扳机调节" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="NavBodyRumble" Style="{StaticResource NavButton}" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource RumbleIconGeometry}" Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}" StrokeThickness="1.7" Width="17" Height="17" Stretch="Uniform" Margin="0,0,11,0" />
-                                    <TextBlock Text="机身震动" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavBodyRumbleText" Text="机身震动" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="NavProfiles" Style="{StaticResource NavButton}" Checked="Nav_Checked">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource SettingsIconGeometry}" Stroke="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}" StrokeThickness="1.7" Width="17" Height="17" Stretch="Uniform" Margin="0,0,11,0" />
-                                    <TextBlock Text="预设设置" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NavProfilesText" Text="预设设置" VerticalAlignment="Center" />
                                 </StackPanel>
                             </RadioButton>
                         </StackPanel>

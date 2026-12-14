@@ -1139,4 +1139,109 @@ public sealed class DynamicsAndEffectGraphTests
         Assert.True(resPure.Frame.LeftTrigger.Vibration.Amplitude >= 0.30f,
             $"Expected L2 vibration in DS5 PureVibrationMode, got {resPure.Frame.LeftTrigger.Vibration.Amplitude:F2}");
     }
+
+    [Fact]
+    public void AllTwentyBodyAndTriggerEffects_FireAndSilenceCleanlyAcrossDs5AndXbox()
+    {
+        // Enable every single one of the 10 body effects + 10 trigger effects and verify each fires cleanly
+        var bodyAllOn = new BodyRumbleConfig
+        {
+            MasterEnabled = true,
+            SmoothingTimeMs = 0f,
+            EngineRpm = new BodyEffectConfig { Enabled = true, Gain = 1.0f, HighLowBalance = 0.5f }
+        };
+        var trigAllOn = new TriggerHapticsConfig
+        {
+            MasterEnabled = true,
+            PureVibrationMode = false
+        };
+        var graph = new EffectGraphEngine(trigAllOn, bodyAllOn);
+
+        var richDyn = new DynamicsState
+        {
+            IsActive = true,
+            SpeedKph = 150f,
+            NormalizedRpm = 0.92f,
+            Throttle = 0.85f,
+            Brake = 0.80f,
+            Gear = 4,
+            GripUtilization = 0.96f,
+            TireTension = 0.85f,
+            Understeer = 0.70f,
+            Oversteer = 0.65f,
+            TireScrub = 0.60f,
+            AbsPulse = 0.80f,
+            AbsActiveFlag = true,
+            NonAbsLockup = 0.70f,
+            BrakePitchLoad = 0.80f,
+            BrakeOnKerb = 0.75f,
+            TractionControlCut = 0.75f,
+            DrivenWheelspin = 0.72f,
+            PowerOversteer = 0.68f,
+            ShiftKick = 0.90f,
+            RedlineCue = 0.95f,
+            KerbEnergy = 0.80f,
+            SuspensionImpact = 0.85f
+        };
+
+        var resAll = graph.Evaluate(in richDyn, 1.0 / 60.0);
+        Assert.Equal(20, resAll.NodeMeters.Count);
+        foreach (var (nodeId, level) in resAll.NodeMeters)
+        {
+            Assert.True(level > 0.10f, $"Effect node [{nodeId}] failed to activate under matching dynamics (got {level:F3}).");
+        }
+        Assert.True(resAll.Frame.BodyLowMotor > 0.2f && resAll.Frame.BodyHighMotor > 0.2f);
+        Assert.True(resAll.Frame.LeftTrigger.Vibration.Amplitude > 0.5f);
+        Assert.True(resAll.Frame.RightTrigger.Vibration.Amplitude > 0.5f);
+        Assert.True(resAll.Frame.LeftTrigger.Resistance.EndStrength > 0.4f);
+        Assert.True(resAll.Frame.RightTrigger.Resistance.EndStrength > 0.4f);
+        Assert.True(resAll.Frame.LeftTriggerImpulse > 0.5f);
+        Assert.True(resAll.Frame.RightTriggerImpulse > 0.5f);
+
+        // Verify disabling ALL LT and ALL RT trigger effects silences BOTH DS5 AND Xbox triggers completely!
+        var trigAllOff = new TriggerHapticsConfig
+        {
+            MasterEnabled = true,
+            PureVibrationMode = false,
+            LeftTrigger = new LeftTriggerEffectsConfig
+            {
+                AbsPulse = new TriggerVibrationEffectConfig { Enabled = false },
+                NonAbsLockup = new TriggerVibrationEffectConfig { Enabled = false },
+                BrakeOnKerb = new TriggerVibrationEffectConfig { Enabled = false },
+                ProgressiveDamping = new TriggerDampingConfig { Enabled = false }
+            },
+            RightTrigger = new RightTriggerEffectsConfig
+            {
+                TractionControl = new TriggerVibrationEffectConfig { Enabled = false },
+                Wheelspin = new TriggerVibrationEffectConfig { Enabled = false },
+                PowerOversteer = new TriggerVibrationEffectConfig { Enabled = false },
+                GearShiftKick = new TriggerVibrationEffectConfig { Enabled = false },
+                RedlineCue = new TriggerVibrationEffectConfig { Enabled = false },
+                ThrottleDamping = new TriggerDampingConfig { Enabled = false }
+            }
+        };
+        var silentTrigGraph = new EffectGraphEngine(trigAllOff, bodyAllOn);
+        var resSilent = silentTrigGraph.Evaluate(in richDyn, 1.0 / 60.0);
+        Assert.Equal(0f, resSilent.Frame.LeftTrigger.Vibration.Amplitude, 1e-3f);
+        Assert.Equal(0f, resSilent.Frame.RightTrigger.Vibration.Amplitude, 1e-3f);
+        Assert.Equal(0f, resSilent.Frame.LeftTrigger.Resistance.EndStrength, 1e-3f);
+        Assert.Equal(0f, resSilent.Frame.RightTrigger.Resistance.EndStrength, 1e-3f);
+        Assert.Equal(0f, resSilent.Frame.LeftTriggerImpulse, 1e-3f);
+        Assert.Equal(0f, resSilent.Frame.RightTriggerImpulse, 1e-3f);
+
+        // Verify single-channel trigger test honors custom MaxFrequencyHz slider
+        var customFreqTrig = new TriggerHapticsConfig
+        {
+            LeftTrigger = new LeftTriggerEffectsConfig
+            {
+                AbsPulse = new TriggerVibrationEffectConfig { Enabled = true, Gain = 1.0f, MaxFrequencyHz = 36f }
+            }
+        };
+        var auditionGraph = new EffectGraphEngine(customFreqTrig, bodyAllOn);
+        auditionGraph.TriggerNodeTest(EffectIds.L2Abs, 0.5f, 0.8f);
+        var idle = new DynamicsState { IsActive = false };
+        var resAudition = auditionGraph.Evaluate(in idle, 1.0 / 60.0);
+        Assert.Equal(36f, resAudition.Frame.LeftTrigger.Vibration.FrequencyHz, 0.1f);
+        Assert.True(resAudition.Frame.LeftTriggerImpulse > 0.5f);
+    }
 }

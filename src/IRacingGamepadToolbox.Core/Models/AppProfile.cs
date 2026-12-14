@@ -135,6 +135,8 @@ public sealed record AppSettings
     public bool MinimizeToTray { get; init; }
     public bool StartWithWindows { get; init; }
     public string? CustomIconPath { get; init; }
+    /// <summary>UI display language ("zh-CN" or "en-US").</summary>
+    public string Language { get; init; } = "zh-CN";
 }
 
 /// <summary>

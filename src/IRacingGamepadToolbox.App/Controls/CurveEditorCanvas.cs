@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using IRacingGamepadToolbox.App.Services;
 using IRacingGamepadToolbox.Core.Contracts;
 using IRacingGamepadToolbox.Core.Input;
 using IRacingGamepadToolbox.Core.Models;
@@ -124,7 +125,7 @@ public sealed class CurveEditorCanvas : FrameworkElement
             dc.DrawLine(ceilPen, ceilLeft, ceilRight);
 
             var ceilFt = new FormattedText(
-                $"最大输出上限 {ceiling * 100.0:F0}%",
+                Loc.T($"最大输出上限 {ceiling * 100.0:F0}%", $"Max Output Ceiling {ceiling * 100.0:F0}%"),
                 CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight,
                 typeface,
@@ -207,12 +208,12 @@ public sealed class CurveEditorCanvas : FrameworkElement
 
         // Corner hint
         string hint = !enabled
-            ? "未开启虚拟手柄重映射 · 曲线编辑已锁定"
+            ? Loc.T("未开启虚拟手柄重映射 · 曲线编辑已锁定", "Virtual remapping off · curve editing locked")
             : _allowCeilingEdit
-                ? "左键加点/拖拽 · 拖右端黄点改最大输出 · 右键删点"
+                ? Loc.T("左键加点/拖拽 · 拖右端黄点改最大输出 · 右键删点", "Left-click add/drag · Drag yellow dot for ceiling · Right-click delete")
                 : interactive
-                    ? "左键加点/拖拽 · 右键删点"
-                    : "参数模式 · 点击画布自动切换为自由多点";
+                    ? Loc.T("左键加点/拖拽 · 右键删点", "Left-click add/drag · Right-click delete")
+                    : Loc.T("参数模式 · 点击画布自动切换为自由多点", "Parametric mode · Click canvas to edit points");
         var hintFt = new FormattedText(hint, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 10.5, new SolidColorBrush(Color.FromRgb(138, 138, 150)), dpi);
         dc.DrawText(hintFt, new Point(plot.Left + 6, plot.Top + 4));
     }

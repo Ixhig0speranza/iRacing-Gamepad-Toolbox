@@ -103,14 +103,17 @@ public sealed class XboxOneTriggerShaper
             return SampleHardPulse(peak, lockHz, duty: 0.54f, contrast, startupFloor, ref _ltPulsePhase, ref _ltPulseWasActive, dt);
         }
 
-        // Priority 4: Threshold-braking imminent lockup chatter (even on GT3 when NonAbsLockup is off & before ABS trips)
-        // Gives a distinct 10 Hz warning tap when braking >55% at >90% tire grip utilization!
-        if (absCfg.Enabled && dynamics.Brake > 0.55f && dynamics.GripUtilization > 0.88f && dynamics.SpeedKph > 20f)
+        // Priority 4: Threshold-braking imminent lockup chatter (works for both ABS and non-ABS cars before lockup)
+        // Gives a distinct 9.5 Hz warning tap when braking >55% at >88% tire grip utilization!
+        float edgeBrakeGain = Math.Max(
+            absCfg.Enabled && absCfg.Gain > 0.001f ? absCfg.Gain : 0f,
+            lockCfg.Enabled && lockCfg.Gain > 0.001f ? lockCfg.Gain : 0f);
+        if (edgeBrakeGain > 0.001f && dynamics.Brake > 0.55f && dynamics.GripUtilization > 0.88f && dynamics.SpeedKph > 20f)
         {
             float edge = SmoothStep(0.88f, 0.99f, dynamics.GripUtilization);
             if (edge > 0.08f)
             {
-                float peak = Math.Clamp((0.62f + (0.38f * edge)) * master * ltGain, 0f, 1f);
+                float peak = Math.Clamp((0.62f + (0.38f * edge)) * Math.Clamp(edgeBrakeGain, 0f, 2f) * master * ltGain, 0f, 1f);
                 return SampleHardPulse(peak, hz: 9.5f, duty: 0.52f, contrast * 0.90f, startupFloor, ref _ltPulsePhase, ref _ltPulseWasActive, dt);
             }
         }
@@ -129,7 +132,11 @@ public sealed class XboxOneTriggerShaper
         _ltPulsePhase = 0f;
 
         // Priority 6: Smooth Progressive Brake Pedal Load (deliberately capped below ABS peak so ABS feels explosive!)
-        if (cfg.EnableBrakeLoadRumble && cfg.BrakeLoadGain > 0.001f && dynamics.Brake > 0.08f && dynamics.SpeedKph > 4f)
+        // Respects user toggles: if all 3 LT brake vibration effects are disabled or zeroed, keep LT completely silent.
+        bool anyLtEffectActive = (absCfg.Enabled && absCfg.Gain > 0.001f)
+                                 || (lockCfg.Enabled && lockCfg.Gain > 0.001f)
+                                 || (kerbCfg.Enabled && kerbCfg.Gain > 0.001f);
+        if (anyLtEffectActive && cfg.EnableBrakeLoadRumble && cfg.BrakeLoadGain > 0.001f && dynamics.Brake > 0.08f && dynamics.SpeedKph > 4f)
         {
             float brakeRamp = SmoothStep(0.08f, 0.94f, dynamics.Brake);
             float decelFactor = 0.45f + (0.55f * Math.Clamp(dynamics.BrakePitchLoad, 0f, 1f));
@@ -169,11 +176,13 @@ public sealed class XboxOneTriggerShaper
 
         // Priority 2: Gear Shift Mechanical Kick -> FULL-RAIL solid unchopped punch (never chopped!)
         var shiftCfg = rootConfig.RightTrigger.GearShiftKick;
-        if (shiftCfg.Enabled && shiftCfg.Gain > 0.001f && dynamics.ShiftKick > 0.02f)
+        float shiftThresh = Math.Max(0.02f, Math.Clamp(shiftCfg.Threshold, 0f, 0.90f));
+        if (shiftCfg.Enabled && shiftCfg.Gain > 0.001f && dynamics.ShiftKick > shiftThresh)
         {
             _rtPulseWasActive = false;
             _rtPulsePhase = 0f;
-            float punch = Math.Clamp(dynamics.ShiftKick * Math.Clamp(shiftCfg.Gain, 0f, 2f) * master * rtGain, 0f, 1f);
+            float norm = NormalizeOverThreshold(dynamics.ShiftKick, shiftCfg.Threshold);
+            float punch = Math.Clamp(Math.Max(dynamics.ShiftKick, norm) * Math.Clamp(shiftCfg.Gain, 0f, 2f) * master * rtGain, 0f, 1f);
             return ShapeContinuousMotor(punch, Math.Min(gamma, 0.75f), Math.Max(startupFloor, 0.40f));
         }
 
@@ -225,8 +234,14 @@ public sealed class XboxOneTriggerShaper
         }
 
         // Priority 5: Smooth Progressive Cornering Throttle Grip Limit (stays 0% on straightaways!)
+        // Respects user toggles: if all 5 RT throttle effects are disabled or zeroed, keep RT completely silent.
+        bool anyRtEffectActive = (shiftCfg.Enabled && shiftCfg.Gain > 0.001f)
+                                 || (tcCfg.Enabled && tcCfg.Gain > 0.001f)
+                                 || (overCfg.Enabled && overCfg.Gain > 0.001f)
+                                 || (spinCfg.Enabled && spinCfg.Gain > 0.001f)
+                                 || (redCfg.Enabled && redCfg.Gain > 0.001f);
         float gripOut = 0f;
-        if (cfg.EnableThrottleGripLimitRumble && cfg.ThrottleGripLimitGain > 0.001f && dynamics.Throttle > 0.15f && dynamics.SpeedKph > 8f)
+        if (anyRtEffectActive && cfg.EnableThrottleGripLimitRumble && cfg.ThrottleGripLimitGain > 0.001f && dynamics.Throttle > 0.15f && dynamics.SpeedKph > 8f)
         {
             float throttleRamp = SmoothStep(0.15f, 0.88f, dynamics.Throttle);
             float gripLimit = Math.Max(dynamics.TireTension, SmoothStep(0.62f, 0.96f, dynamics.GripUtilization));

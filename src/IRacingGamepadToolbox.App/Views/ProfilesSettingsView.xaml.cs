@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using IRacingGamepadToolbox.App.Services;
 using IRacingGamepadToolbox.Core.Models;
 using IRacingGamepadToolbox.Core.Profiles;
 using IRacingGamepadToolbox.Runtime;
@@ -23,12 +24,48 @@ public partial class ProfilesSettingsView : UserControl
     public ProfilesSettingsView()
     {
         InitializeComponent();
+        ApplyLanguage();
     }
 
     public void Attach(ToolboxRuntimeEngine engine)
     {
         _engine = engine;
         ReloadAll();
+        ApplyLanguage();
+    }
+
+    public void ApplyLanguage()
+    {
+        ProfileMgmtTitle.Text = Loc.T("预设管理", "Profile Management");
+        AutoSwitchCarCheck.Content = Loc.T("按 iRacing 车型自动切换预设", "Auto-switch profile by iRacing car");
+        NewProfileBtn.Content = Loc.T("新建预设", "New Profile");
+        DuplicateProfileBtn.Content = Loc.T("复制预设", "Duplicate");
+        DeleteProfileBtn.Content = Loc.T("删除预设", "Delete");
+        ImportJsonBtn.Content = Loc.T("导入 JSON", "Import JSON");
+        ExportJsonBtn.Content = Loc.T("导出 JSON", "Export JSON");
+        ResetBuiltInBtn.Content = Loc.T("恢复默认", "Reset Default");
+
+        SystemSettingsTitle.Text = Loc.T("系统设置", "System Settings");
+        RuntimeSettingsTitle.Text = Loc.T("运行设置", "Runtime");
+        MinimizeTrayCheck.Content = Loc.T("关闭窗口时最小化到系统托盘", "Minimize to system tray on close");
+        StartWithWinCheck.Content = Loc.T("Windows 开机自动启动", "Start with Windows");
+
+        RouteNotesTitle.Text = Loc.T("通道说明", "Route Notes");
+        RouteNoteDs5.Text = Loc.T(
+            "• DS5：原生 USB / 蓝牙直连，支持机身双音圈、自适应物理阻尼与变频扳机振动，无需第三方映射软件。",
+            "• DS5: Native USB / Bluetooth direct link with dual voice-coil grips, adaptive trigger damping, and variable-frequency trigger rumble.");
+        RouteNoteXbox.Text = Loc.T(
+            "• Xbox One：有线 / 2.4G / 蓝牙统一原生四马达直驱，全屏后台稳定输出 LT / RT 扳机脉冲。",
+            "• Xbox One: Unified wired / 2.4G / Bluetooth native HID 0x03 4-motor output with background-safe LT / RT impulse trigger pulses.");
+        RouteNoteXInput.Text = Loc.T(
+            "• 通用Xinput：兼容 Xbox 360 及普通两马达手柄，输出左右独立机身震动。",
+            "• Generic XInput: Compatible with Xbox 360 and standard 2-motor controllers for independent left/right grip rumble.");
+
+        LogViewerTitle.Text = Loc.T("日志查看", "Diagnostics Log");
+        ExportLogBtn.Content = Loc.T("导出日志", "Export Log");
+
+        if (_engine is not null)
+            ReloadAll();
     }
 
     public void ReloadAll()
@@ -41,7 +78,7 @@ public partial class ProfilesSettingsView : UserControl
         int activeIdx = 0;
         for (int i = 0; i < profiles.Count; i++)
         {
-            ProfileListBox.Items.Add(profiles[i].Name);
+            ProfileListBox.Items.Add(Loc.PresetName(profiles[i]));
             if (string.Equals(profiles[i].Id, _engine.CurrentProfile.Id, StringComparison.OrdinalIgnoreCase))
                 activeIdx = i;
         }
@@ -70,14 +107,16 @@ public partial class ProfilesSettingsView : UserControl
 
     private void UpdateSelectedProfileInfo(AppProfile p)
     {
-        ProfileDescriptionText.Text = string.IsNullOrWhiteSpace(p.Description) ? "自定义预设" : p.Description;
+        ProfileDescriptionText.Text = Loc.PresetDescription(p);
         ProfileKeywordsText.Text = p.CarMatchKeywords.Count > 0
-            ? $"自动匹配车型关键字: {string.Join(", ", p.CarMatchKeywords)}"
-            : "自动匹配车型关键字: 无";
+            ? Loc.T($"自动匹配车型关键字: {string.Join(", ", p.CarMatchKeywords)}", $"Auto-match car keywords: {string.Join(", ", p.CarMatchKeywords)}")
+            : Loc.T("自动匹配车型关键字: 无", "Auto-match car keywords: None");
 
         bool isBuiltIn = BuiltInProfiles.IsBuiltInId(p.Id);
         DeleteProfileBtn.IsEnabled = !isBuiltIn;
-        DeleteProfileBtn.ToolTip = isBuiltIn ? "内置预设不可删除，仅支持删除新建或复制的自定义预设" : "删除当前选中的自定义预设";
+        DeleteProfileBtn.ToolTip = isBuiltIn
+            ? Loc.T("内置预设不可删除，仅支持删除新建或复制的自定义预设", "Built-in presets cannot be deleted; only custom presets can be removed")
+            : Loc.T("删除当前选中的自定义预设", "Delete the currently selected custom preset");
     }
 
     private void ProfileListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -100,11 +139,13 @@ public partial class ProfilesSettingsView : UserControl
     {
         if (_engine is null) return;
 
+        string basePrefix = Loc.T("自定义预设", "Custom Profile");
         int nextIndex = 1;
-        while (_engine.Store.Profiles.Any(p => string.Equals(p.Name, $"自定义预设 {nextIndex}", StringComparison.OrdinalIgnoreCase)))
+        while (_engine.Store.Profiles.Any(p => string.Equals(p.Name, $"{basePrefix} {nextIndex}", StringComparison.OrdinalIgnoreCase)))
             nextIndex++;
 
-        if (!ShowNewPresetDialog($"自定义预设 {nextIndex}", _engine.CurrentProfile.Name, out string presetName, out bool useCurrentAsBase))
+        string currentDisplay = Loc.PresetName(_engine.CurrentProfile);
+        if (!ShowNewPresetDialog($"{basePrefix} {nextIndex}", currentDisplay, out string presetName, out bool useCurrentAsBase))
             return;
 
         bool keepRemapperState = _engine.CurrentProfile.Input.EnableVirtualRemapper;
@@ -114,7 +155,9 @@ public partial class ProfilesSettingsView : UserControl
         {
             Id = id,
             Name = presetName,
-            Description = useCurrentAsBase ? $"基于「{_engine.CurrentProfile.Name}」新建的自定义预设。" : "基于「默认」模板新建的自定义预设。",
+            Description = useCurrentAsBase
+                ? Loc.T($"基于「{currentDisplay}」新建的自定义预设。", $"Custom profile created from \"{currentDisplay}\".")
+                : Loc.T("基于「默认」模板新建的自定义预设。", "Custom profile created from the Default template."),
             CarMatchKeywords = [],
             Input = template.Input with { EnableVirtualRemapper = keepRemapperState }
         };
@@ -129,12 +172,13 @@ public partial class ProfilesSettingsView : UserControl
     {
         if (_engine is null) return;
         var cur = _engine.CurrentProfile;
+        string curDisplay = Loc.PresetName(cur);
         string id = $"custom-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..4]}";
         var copy = cur with
         {
             Id = id,
-            Name = $"{cur.Name} · 副本",
-            Description = $"基于「{cur.Name}」复制创建的自定义预设。",
+            Name = Loc.T($"{curDisplay} · 副本", $"{curDisplay} Copy"),
+            Description = Loc.T($"基于「{curDisplay}」复制创建的自定义预设。", $"Custom profile duplicated from \"{curDisplay}\"."),
             CarMatchKeywords = []
         };
         _engine.ApplyProfileHot(copy, persist: true);
@@ -149,13 +193,17 @@ public partial class ProfilesSettingsView : UserControl
         var cur = _engine.CurrentProfile;
         if (BuiltInProfiles.IsBuiltInId(cur.Id))
         {
-            MessageBox.Show("内置预设不可删除，仅支持删除用户新建或复制的自定义预设。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                Loc.T("内置预设不可删除，仅支持删除用户新建或复制的自定义预设。", "Built-in profiles cannot be deleted. Only custom profiles can be removed."),
+                Loc.T("提示", "Notice"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
 
         var confirm = MessageBox.Show(
-            $"确定删除自定义预设「{cur.Name}」吗？此操作无法撤销。",
-            "删除预设",
+            Loc.T($"确定删除自定义预设「{cur.Name}」吗？此操作无法撤销。", $"Delete custom profile \"{cur.Name}\"? This cannot be undone."),
+            Loc.T("删除预设", "Delete Profile"),
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes)
@@ -183,7 +231,7 @@ public partial class ProfilesSettingsView : UserControl
         var owner = Window.GetWindow(this);
         var dlg = new Window
         {
-            Title = "新建预设",
+            Title = Loc.T("新建预设", "New Profile"),
             Width = 420,
             SizeToContent = SizeToContent.Height,
             WindowStartupLocation = owner is not null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
@@ -206,7 +254,7 @@ public partial class ProfilesSettingsView : UserControl
         var stack = new StackPanel();
         stack.Children.Add(new TextBlock
         {
-            Text = "新建预设",
+            Text = Loc.T("新建预设", "New Profile"),
             FontSize = 15,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)FindResource("TextPrimaryBrush"),
@@ -215,7 +263,7 @@ public partial class ProfilesSettingsView : UserControl
 
         stack.Children.Add(new TextBlock
         {
-            Text = "预设名称",
+            Text = Loc.T("预设名称", "Profile Name"),
             FontSize = 12,
             Foreground = (Brush)FindResource("TextSecondaryBrush"),
             Margin = new Thickness(0, 0, 0, 6)
@@ -226,22 +274,22 @@ public partial class ProfilesSettingsView : UserControl
 
         stack.Children.Add(new TextBlock
         {
-            Text = "初始模板",
+            Text = Loc.T("初始模板", "Base Template"),
             FontSize = 12,
             Foreground = (Brush)FindResource("TextSecondaryBrush"),
             Margin = new Thickness(0, 0, 0, 6)
         });
 
         var templateCombo = new ComboBox { Margin = new Thickness(0, 0, 0, 18) };
-        templateCombo.Items.Add("从「默认」模板新建");
-        templateCombo.Items.Add($"基于当前「{currentProfileName}」新建");
+        templateCombo.Items.Add(Loc.T("从「默认」模板新建", "Start from Default template"));
+        templateCombo.Items.Add(Loc.T($"基于当前「{currentProfileName}」新建", $"Copy from current \"{currentProfileName}\""));
         templateCombo.SelectedIndex = 0;
         stack.Children.Add(templateCombo);
 
         var btnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var cancelBtn = new Button
         {
-            Content = "取消",
+            Content = Loc.T("取消", "Cancel"),
             Style = (Style)FindResource("SubtleButton"),
             IsCancel = true,
             Padding = new Thickness(16, 7, 16, 7),
@@ -249,7 +297,7 @@ public partial class ProfilesSettingsView : UserControl
         };
         var okBtn = new Button
         {
-            Content = "创建",
+            Content = Loc.T("创建", "Create"),
             Style = (Style)FindResource("AccentButton"),
             IsDefault = true,
             Padding = new Thickness(18, 7, 18, 7)
@@ -259,7 +307,7 @@ public partial class ProfilesSettingsView : UserControl
         {
             if (string.IsNullOrWhiteSpace(nameBox.Text))
             {
-                MessageBox.Show(dlg, "请输入有效的预设名称。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(dlg, Loc.T("请输入有效的预设名称。", "Please enter a valid profile name."), Loc.T("提示", "Notice"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             dlg.DialogResult = true;
@@ -289,7 +337,11 @@ public partial class ProfilesSettingsView : UserControl
     private void ImportJson_Click(object sender, RoutedEventArgs e)
     {
         if (_engine is null) return;
-        var dlg = new OpenFileDialog { Filter = "JSON 配置文件 (*.json)|*.json", Title = "导入 iRacing 手柄工具箱 预设" };
+        var dlg = new OpenFileDialog
+        {
+            Filter = Loc.T("JSON 配置文件 (*.json)|*.json", "JSON Profile (*.json)|*.json"),
+            Title = Loc.T("导入 iRacing 手柄工具箱 预设", "Import iRacing Gamepad Toolbox Profile")
+        };
         if (dlg.ShowDialog() != true) return;
 
         try
@@ -297,7 +349,11 @@ public partial class ProfilesSettingsView : UserControl
             var imported = ProfileStore.ImportProfileJson(File.ReadAllText(dlg.FileName));
             if (imported is null)
             {
-                MessageBox.Show("JSON 文件格式无效。", "导入失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(
+                    Loc.T("JSON 文件格式无效。", "Invalid JSON profile format."),
+                    Loc.T("导入失败", "Import Failed"),
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
                 return;
             }
             _engine.ApplyProfileHot(imported, persist: true);
@@ -307,7 +363,11 @@ public partial class ProfilesSettingsView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"导入失败: {ex.Message}", "导入失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(
+                Loc.T($"导入失败: {ex.Message}", $"Import failed: {ex.Message}"),
+                Loc.T("导入失败", "Import Failed"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 
@@ -317,9 +377,9 @@ public partial class ProfilesSettingsView : UserControl
         var cur = _engine.CurrentProfile;
         var dlg = new SaveFileDialog
         {
-            Filter = "JSON 配置文件 (*.json)|*.json",
+            Filter = Loc.T("JSON 配置文件 (*.json)|*.json", "JSON Profile (*.json)|*.json"),
             FileName = $"{cur.Id}.json",
-            Title = "导出当前预设 JSON"
+            Title = Loc.T("导出当前预设 JSON", "Export Current Profile JSON")
         };
         if (dlg.ShowDialog() != true) return;
 
@@ -334,7 +394,11 @@ public partial class ProfilesSettingsView : UserControl
         var builtIn = BuiltInProfiles.CreateAll().FirstOrDefault(p => string.Equals(p.Id, cur.Id, StringComparison.OrdinalIgnoreCase));
         if (builtIn is null)
         {
-            MessageBox.Show("当前选中的是用户自定义预设，内置预设才支持恢复出厂参数。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(
+                Loc.T("当前选中的是用户自定义预设，内置预设才支持恢复出厂参数。", "Only built-in profiles can be reset to factory defaults."),
+                Loc.T("提示", "Notice"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
             return;
         }
         _engine.ApplyProfileHot(builtIn, persist: true);
@@ -380,9 +444,9 @@ public partial class ProfilesSettingsView : UserControl
         if (_engine is null) return;
         var dlg = new SaveFileDialog
         {
-            Filter = "日志文件 (*.log;*.txt)|*.log;*.txt",
+            Filter = Loc.T("日志文件 (*.log;*.txt)|*.log;*.txt", "Log Files (*.log;*.txt)|*.log;*.txt"),
             FileName = $"IRacingGamepadToolbox_{DateTime.Now:yyyyMMdd_HHmmss}.log",
-            Title = "导出诊断日志"
+            Title = Loc.T("导出诊断日志", "Export Diagnostics Log")
         };
         if (dlg.ShowDialog() != true) return;
         _engine.Log.ExportToFile(dlg.FileName);

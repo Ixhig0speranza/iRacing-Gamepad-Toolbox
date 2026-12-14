@@ -18,7 +18,7 @@
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0">
-                        <TextBlock Text="扳机总增益" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock x:Name="MasterGainLabel" Text="扳机总增益" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" Foreground="{StaticResource TextSecondaryBrush}" />
                         <Slider x:Name="MasterGainSlider" Minimum="0" Maximum="250" Width="170" ValueChanged="MasterGain_Changed" />
                         <TextBlock x:Name="MasterGainVal" Text="100%" Width="50" FontSize="13" TextAlignment="Right" Foreground="{StaticResource AccentCyanBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </StackPanel>

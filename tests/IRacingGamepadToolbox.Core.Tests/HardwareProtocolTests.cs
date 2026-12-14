@@ -410,4 +410,27 @@ public sealed class HardwareProtocolTests
         Assert.Equal(0b0011u, bothPhysical);
         Assert.Equal("槽位 #0, #1", IRacingGamepadToolbox.Hardware.Native.XInputFallbackBackend.FormatSlotsLabel(bothPhysical));
     }
+
+    [Fact]
+    public void ProfileStore_PersistsLanguagePreferenceAcrossReload()
+    {
+        string tempPath = Path.Combine(Path.GetTempPath(), $"toolbox_lang_{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new ProfileStore(tempPath);
+            store.LoadOrCreate();
+            Assert.Equal("zh-CN", store.Settings.Language);
+
+            store.UpdateSettings(store.Settings with { Language = "en-US" });
+
+            var reloaded = new ProfileStore(tempPath);
+            reloaded.LoadOrCreate();
+            Assert.Equal("en-US", reloaded.Settings.Language);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+        }
+    }
 }

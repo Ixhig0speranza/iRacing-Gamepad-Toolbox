@@ -14,7 +14,7 @@
                 <!-- Left: Preset Management & Car Auto-Switch -->
                 <Border Grid.Column="0" Style="{StaticResource StudioCard}">
                     <StackPanel>
-                        <TextBlock Text="预设管理" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12" />
+                        <TextBlock x:Name="ProfileMgmtTitle" Text="预设管理" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12" />
 
                         <ListBox x:Name="ProfileListBox"
                                  Height="210"
@@ -26,12 +26,12 @@
                         <CheckBox x:Name="AutoSwitchCarCheck" Content="按 iRacing 车型自动切换预设" Margin="0,0,0,14" Checked="Settings_Changed" Unchecked="Settings_Changed" />
 
                         <WrapPanel>
-                            <Button Content="新建预设" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Click="NewProfile_Click" />
-                            <Button Content="复制预设" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="DuplicateProfile_Click" />
+                            <Button x:Name="NewProfileBtn" Content="新建预设" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Click="NewProfile_Click" />
+                            <Button x:Name="DuplicateProfileBtn" Content="复制预设" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="DuplicateProfile_Click" />
                             <Button x:Name="DeleteProfileBtn" Content="删除预设" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="DeleteProfile_Click" />
-                            <Button Content="导入 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="ImportJson_Click" />
-                            <Button Content="导出 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="ExportJson_Click" />
-                            <Button Content="恢复默认" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="ResetBuiltIn_Click" />
+                            <Button x:Name="ImportJsonBtn" Content="导入 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="ImportJson_Click" />
+                            <Button x:Name="ExportJsonBtn" Content="导出 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="ExportJson_Click" />
+                            <Button x:Name="ResetBuiltInBtn" Content="恢复默认" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="ResetBuiltIn_Click" />
                         </WrapPanel>
                     </StackPanel>
                 </Border>
@@ -39,11 +39,11 @@
                 <!-- Right: System Settings -->
                 <Border Grid.Column="2" Style="{StaticResource StudioCard}">
                     <StackPanel>
-                        <TextBlock Text="系统设置" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,16" />
+                        <TextBlock x:Name="SystemSettingsTitle" Text="系统设置" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,16" />
 
                         <Border Style="{StaticResource InnerPanel}" Margin="0,0,0,14" Padding="14,14">
                             <StackPanel>
-                                <TextBlock Text="运行设置" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12" />
+                                <TextBlock x:Name="RuntimeSettingsTitle" Text="运行设置" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12" />
                                 <CheckBox x:Name="MinimizeTrayCheck" Content="关闭窗口时最小化到系统托盘" Margin="0,0,0,12" Checked="Settings_Changed" Unchecked="Settings_Changed" />
                                 <CheckBox x:Name="StartWithWinCheck" Content="Windows 开机自动启动" Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
                             </StackPanel>
@@ -51,12 +51,12 @@
 
                         <Border Style="{StaticResource InnerPanel}" Padding="14,14">
                             <StackPanel>
-                                <TextBlock Text="通道说明" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,8" />
-                                <TextBlock Text="• DS5：原生 USB / 蓝牙直连，支持机身双音圈、自适应物理阻尼与变频扳机振动，无需第三方映射软件。"
+                                <TextBlock x:Name="RouteNotesTitle" Text="通道说明" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,8" />
+                                <TextBlock x:Name="RouteNoteDs5" Text="• DS5：原生 USB / 蓝牙直连，支持机身双音圈、自适应物理阻尼与变频扳机振动，无需第三方映射软件。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,6" />
-                                <TextBlock Text="• Xbox One：有线 / 2.4G / 蓝牙统一原生四马达直驱，全屏后台稳定输出 LT / RT 扳机脉冲。"
+                                <TextBlock x:Name="RouteNoteXbox" Text="• Xbox One：有线 / 2.4G / 蓝牙统一原生四马达直驱，全屏后台稳定输出 LT / RT 扳机脉冲。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,6" />
-                                <TextBlock Text="• 通用Xinput：兼容 Xbox 360 及普通两马达手柄，输出左右独立机身震动。"
+                                <TextBlock x:Name="RouteNoteXInput" Text="• 通用Xinput：兼容 Xbox 360 及普通两马达手柄，输出左右独立机身震动。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                             </StackPanel>
                         </Border>
@@ -72,8 +72,8 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="日志查看" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Content="导出日志" Style="{StaticResource SubtleButton}" HorizontalAlignment="Right" Click="ExportLog_Click" />
+                        <TextBlock x:Name="LogViewerTitle" Grid.Column="0" Text="日志查看" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                        <Button x:Name="ExportLogBtn" Grid.Column="1" Content="导出日志" Style="{StaticResource SubtleButton}" HorizontalAlignment="Right" Click="ExportLog_Click" />
                     </Grid>
                     <TextBox x:Name="LogTextBox"
                              Height="210"

@@ -21,7 +21,7 @@
                                            RenderOptions.BitmapScalingMode="HighQuality" />
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="手柄连接" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                <TextBlock x:Name="ConnectionSectionTitle" Text="手柄连接" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
                                 <TextBlock x:Name="BackendNameText" Text="正在检测已连接手柄..." FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
                             </StackPanel>
                         </StackPanel>
@@ -71,9 +71,9 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="连接通道" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                            <TextBlock x:Name="RouteLabelText" Grid.Column="0" Text="连接通道" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,14,0" />
                             <ComboBox x:Name="RouteComboBox" Grid.Column="1" MinWidth="360" SelectionChanged="RouteComboBox_SelectionChanged" />
-                            <Button Grid.Column="2" Content="重连手柄" Style="{StaticResource AccentButton}" Margin="12,0,0,0" Padding="16,8" Click="ReconnectButton_Click" />
+                            <Button x:Name="ReconnectBtn" Grid.Column="2" Content="重连手柄" Style="{StaticResource AccentButton}" Margin="12,0,0,0" Padding="16,8" Click="ReconnectButton_Click" />
                         </Grid>
                     </Border>
                 </StackPanel>
@@ -87,7 +87,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="手柄重映射" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="RemappingSectionTitle" Grid.Column="0" Text="手柄重映射" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
                         <TextBlock x:Name="RemapperRuntimeText"
                                    Grid.Column="1"
                                    Text="未开启 · 仅力反馈模式"
@@ -114,7 +114,7 @@
                             <WrapPanel>
                                 <Button x:Name="AddWhitelistBtn" Content="加入白名单" Style="{StaticResource AccentButton}" Margin="0,0,8,6" Click="AddWhitelistBtn_Click" />
                                 <Button x:Name="ForceUnhideBtn" Content="恢复手柄可见" Style="{StaticResource SubtleButton}" Margin="0,0,8,6" Click="ForceUnhideBtn_Click" />
-                                <Button Content="刷新驱动" Style="{StaticResource SubtleButton}" Margin="0,0,0,6" Click="RefreshDriversBtn_Click" />
+                                <Button x:Name="RefreshDriversBtn" Content="刷新驱动" Style="{StaticResource SubtleButton}" Margin="0,0,0,6" Click="RefreshDriversBtn_Click" />
                             </WrapPanel>
                             <TextBlock x:Name="WhitelistResultText" FontSize="12" Foreground="{StaticResource AccentGreenBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
                         </StackPanel>
@@ -122,12 +122,12 @@
                         <!-- Right: Clear Explanation of Why Drivers Are Needed & On vs Off Comparison -->
                         <Border Grid.Column="2" Style="{StaticResource InnerPanel}" Padding="14,12">
                             <StackPanel>
-                                <TextBlock Text="重映射说明" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,6" />
-                                <TextBlock Text="• 为什么需要驱动：为遵守 iRacing 反作弊规则（不注入游戏），软件无法直接改写物理手柄原始输入；需由 ViGEmBus 生成虚拟 Xbox 360 手柄传递改后的死区与曲线，并由 HidHide 自动对游戏隐藏物理手柄，防止游戏直读原始摇杆。"
+                                <TextBlock x:Name="RemapGuideTitle" Text="重映射说明" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,6" />
+                                <TextBlock x:Name="RemapGuideLine1" Text="• 为什么需要驱动：为遵守 iRacing 反作弊规则（不注入游戏），软件无法直接改写物理手柄原始输入；需由 ViGEmBus 生成虚拟 Xbox 360 手柄传递改后的死区与曲线，并由 HidHide 自动对游戏隐藏物理手柄，防止游戏直读原始摇杆。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,5" />
-                                <TextBlock Text="• 不开重映射（仅力反馈模式）：无需安装任何驱动，DS5 / Xbox One / 通用Xinput 的全部力反馈功能（扳机振动、物理阻尼、机身震动、左右轮胎独立定位、预设切换）照常 100% 实时生效，仅「摇杆调校」不生效。"
+                                <TextBlock x:Name="RemapGuideLine2" Text="• 不开重映射（仅力反馈模式）：无需安装任何驱动，DS5 / Xbox One / 通用Xinput 的全部力反馈功能（扳机振动、物理阻尼、机身震动、左右轮胎独立定位、预设切换）照常 100% 实时生效，仅「摇杆调校」不生效。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,5" />
-                                <TextBlock Text="• 开启重映射（完整调校模式）：安装 ViGEmBus 与 HidHide 后在「摇杆调校」开启，自定义死区、PCHIP 曲线与转向输出上限即刻生效，且物理手柄原生四马达力反馈与自适应扳机依然完整保留；关闭或退出时自动恢复物理手柄可见。"
+                                <TextBlock x:Name="RemapGuideLine3" Text="• 开启重映射（完整调校模式）：安装 ViGEmBus 与 HidHide 后在「摇杆调校」开启，自定义死区、PCHIP 曲线与转向输出上限即刻生效，且物理手柄原生四马达力反馈与自适应扳机依然完整保留；关闭或退出时自动恢复物理手柄可见。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                             </StackPanel>
                         </Border>
@@ -151,16 +151,16 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="通道测试" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="1" Text="点击测试各通道马达" FontSize="12" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
+                            <TextBlock x:Name="ChannelTestTitle" Grid.Column="0" Text="通道测试" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ChannelTestSubtitle" Grid.Column="1" Text="点击测试各通道马达" FontSize="12" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0,0,0" />
                         </Grid>
 
                         <UniformGrid Columns="3" Rows="2">
-                            <Button Content="左握把震动" Style="{StaticResource SubtleButton}" Padding="10,11" Margin="0,0,10,10" Click="TestLeftGrip_Click" />
-                            <Button Content="右握把震动" Style="{StaticResource SubtleButton}" Padding="10,11" Margin="0,0,10,10" Click="TestRightGrip_Click" />
+                            <Button x:Name="TestLeftGripBtn" Content="左握把震动" Style="{StaticResource SubtleButton}" Padding="10,11" Margin="0,0,10,10" Click="TestLeftGrip_Click" />
+                            <Button x:Name="TestRightGripBtn" Content="右握把震动" Style="{StaticResource SubtleButton}" Padding="10,11" Margin="0,0,10,10" Click="TestRightGrip_Click" />
                             <Button x:Name="TestL2DampBtn" Content="L2 阻尼（仅DS5）" Style="{StaticResource SubtleButton}" Padding="10,11" Margin="0,0,0,10" Click="TestL2Damp_Click" />
-                            <Button Content="L2 / LT 振动" Style="{StaticResource AccentButton}" Padding="10,11" Margin="0,0,10,0" Click="TestL2Vib_Click" />
-                            <Button Content="R2 / RT 振动" Style="{StaticResource AccentButton}" Padding="10,11" Margin="0,0,10,0" Click="TestR2Vib_Click" />
+                            <Button x:Name="TestL2VibBtn" Content="L2 / LT 振动" Style="{StaticResource AccentButton}" Padding="10,11" Margin="0,0,10,0" Click="TestL2Vib_Click" />
+                            <Button x:Name="TestR2VibBtn" Content="R2 / RT 振动" Style="{StaticResource AccentButton}" Padding="10,11" Margin="0,0,10,0" Click="TestR2Vib_Click" />
                             <Button x:Name="TestR2DampBtn" Content="R2 阻尼（仅DS5）" Style="{StaticResource SubtleButton}" Padding="10,11" Click="TestR2Damp_Click" />
                         </UniformGrid>
                     </StackPanel>
@@ -174,7 +174,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="输出电平" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="OutputLevelsTitle" Grid.Column="0" Text="输出电平" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
                             <TextBlock x:Name="LoopHzText"
                                        Grid.Column="1"
                                        Text="输入 250 Hz · 触觉 60 Hz"
@@ -203,7 +203,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="左握把" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="MeterLeftGripLabel" Grid.Column="0" Text="左握把" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="MeterLeftGripVal" Grid.Column="1" Text="0%" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                                 <ProgressBar x:Name="MeterLeftGripBar" Height="8" Maximum="100" Foreground="{StaticResource AccentCyanBrush}" />
@@ -215,7 +215,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="右握把" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="MeterRightGripLabel" Grid.Column="0" Text="右握把" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="MeterRightGripVal" Grid.Column="1" Text="0%" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                                 <ProgressBar x:Name="MeterRightGripBar" Height="8" Maximum="100" Foreground="{StaticResource AccentGreenBrush}" />
@@ -227,7 +227,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="L2 / LT 刹车" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="MeterL2Label" Grid.Column="0" Text="L2 / LT 刹车" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="MeterL2Val" Grid.Column="1" Text="释放" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentRedBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                                 <ProgressBar x:Name="MeterL2Bar" Height="8" Maximum="100" Foreground="{StaticResource AccentRedBrush}" />
@@ -239,7 +239,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="R2 / RT 油门" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <TextBlock x:Name="MeterR2Label" Grid.Column="0" Text="R2 / RT 油门" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                                     <TextBlock x:Name="MeterR2Val" Grid.Column="1" Text="释放" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" HorizontalAlignment="Right" />
                                 </Grid>
                                 <ProgressBar x:Name="MeterR2Bar" Height="8" Maximum="100" Foreground="{StaticResource AccentAmberBrush}" />
