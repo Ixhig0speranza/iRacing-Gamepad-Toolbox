@@ -1,4 +1,4 @@
-# iRacing 手柄工具箱 / iRacing Gamepad Toolbox (v0.5)
+# iRacing 手柄工具箱 / iRacing Gamepad Toolbox (v1.0)
 
 [中文](#中文) | [English](#english)
 
@@ -6,7 +6,7 @@
 
 ## 中文
 
-**iRacing 手柄工具箱 v0.5** 是一款基于 **C# / .NET 8 + WPF** 洁净室原创设计的 Windows 赛车遥测触觉与手柄输入调校桌面软件，专为 **iRacing** 手柄玩家打造。
+**iRacing 手柄工具箱 v1.0** 是一款基于 **C# / .NET 8 + WPF** 洁净室原创设计的 Windows 赛车遥测触觉与手柄输入调校桌面软件，专为 **iRacing** 手柄玩家打造。
 
 ### 核心特性
 - **四大连接通道与自动侦测**：
@@ -20,8 +20,8 @@
 - **内置预设与自由管理**：内置 `默认设置`、`前顶摇杆设置`、`LMU设置`、`极限竞速8设置`、`GT3设置`、`方程式设置`、`纳斯卡设置`，支持按 iRacing 车型自动切换、新建/导入/导出预设，除默认设置外均可自由删除。
 - **简洁的现代化 UI，支持中英双语**。
 
-### 快速使用（v0.5 单文件绿色版）
-1. 前往本仓库右侧 **Releases** 页面下载 `iRacing-Gamepad-Toolbox_v0.5_win-x64.zip` 并解压：
+### 快速使用（v1.0 单文件绿色版）
+1. 前往本仓库右侧 **Releases** 页面下载 `iRacing-Gamepad-Toolbox_v1.0_win-x64.zip` 并解压：
    - 桌面主程序：`IRacingGamepadToolbox.exe`（单文件绿色版，双击即用）
    - 硬件与遥测诊断工具：`IRacingGamepadToolbox.Probe.exe`
 2. **运行前提**：Windows 10 / 11 (x64) 已安装 [.NET 8.0 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)。
@@ -45,7 +45,7 @@ dotnet run --project tests/IRacingGamepadToolbox.Core.Tests -c Release
 
 ## English
 
-**iRacing Gamepad Toolbox v0.5** is a clean-room Windows desktop application built with **C# / .NET 8 + WPF** for **iRacing** gamepad drivers, providing real-time telemetry haptics (grip rumble, trigger vibration & DualSense adaptive damping) alongside precision stick curve tuning.
+**iRacing Gamepad Toolbox v1.0** is a clean-room Windows desktop application built with **C# / .NET 8 + WPF** for **iRacing** gamepad drivers, providing real-time telemetry haptics (grip rumble, trigger vibration & DualSense adaptive damping) alongside precision stick curve tuning.
 
 ### Key Features
 - **Four Connection Routes + Smart Auto Detect**:
@@ -59,8 +59,8 @@ dotnet run --project tests/IRacingGamepadToolbox.Core.Tests -c Release
 - **Flexible Preset Management**: Ships with 7 presets (`Default Preset`, `Forward-Rim Preset`, `LMU Preset`, `Forza 8 Preset`, `GT3 Preset`, `Formula Preset`, `NASCAR Preset`), automatic car-based switching via iRacing Session YAML, JSON import/export, and full creation/deletion (all presets except Default can be removed).
 - **Clean modern UI with live Chinese & English support**.
 
-### Quick Start (v0.5 Portable Single-File)
-1. Download `iRacing-Gamepad-Toolbox_v0.5_win-x64.zip` from **Releases** and extract:
+### Quick Start (v1.0 Portable Single-File)
+1. Download `iRacing-Gamepad-Toolbox_v1.0_win-x64.zip` from **Releases** and extract:
    - Main app: `IRacingGamepadToolbox.exe` (portable single-file)
    - Diagnostics CLI: `IRacingGamepadToolbox.Probe.exe`
 2. **Requirement**: Windows 10 / 11 (x64) with [.NET 8.0 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0).

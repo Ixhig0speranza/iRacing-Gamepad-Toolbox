@@ -20,7 +20,7 @@ internal static class Program
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
-            Console.Title = "iRacing 手柄工具箱 硬件与遥测诊断工具 v0.5";
+            Console.Title = "iRacing 手柄工具箱 硬件与遥测诊断工具 v1.0";
         }
         catch
         {
