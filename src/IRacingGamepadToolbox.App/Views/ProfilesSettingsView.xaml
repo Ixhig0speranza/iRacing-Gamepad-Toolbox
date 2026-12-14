@@ -28,26 +28,21 @@
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="6" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="6" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="8" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
 
-                            <!-- Row 1: Create / Duplicate / Delete -->
-                            <Button x:Name="NewProfileBtn" Grid.Row="0" Grid.Column="0" Content="新建预设" Style="{StaticResource AccentButton}" Padding="10,8" Click="NewProfile_Click" />
-                            <Button x:Name="DuplicateProfileBtn" Grid.Row="0" Grid.Column="2" Content="复制预设" Style="{StaticResource SubtleButton}" Padding="10,8" Click="DuplicateProfile_Click" />
-                            <Button x:Name="DeleteProfileBtn" Grid.Row="0" Grid.Column="4" Content="删除预设" Style="{StaticResource SubtleButton}" Padding="10,8" Click="DeleteProfile_Click" />
-
-                            <!-- Row 2: Import / Export / Reset -->
-                            <Button x:Name="ImportJsonBtn" Grid.Row="2" Grid.Column="0" Content="导入 JSON" Style="{StaticResource SubtleButton}" Padding="10,8" Click="ImportJson_Click" />
-                            <Button x:Name="ExportJsonBtn" Grid.Row="2" Grid.Column="2" Content="导出 JSON" Style="{StaticResource SubtleButton}" Padding="10,8" Click="ExportJson_Click" />
-                            <Button x:Name="ResetBuiltInBtn" Grid.Row="2" Grid.Column="4" Content="恢复默认" Style="{StaticResource SubtleButton}" Padding="10,8" Click="ResetBuiltIn_Click" />
+                            <Button x:Name="NewProfileBtn" Grid.Column="0" Content="新建预设" Style="{StaticResource AccentButton}" Padding="6,8" Click="NewProfile_Click" />
+                            <Button x:Name="DeleteProfileBtn" Grid.Column="2" Content="删除预设" Style="{StaticResource SubtleButton}" Padding="6,8" Click="DeleteProfile_Click" />
+                            <Button x:Name="ImportJsonBtn" Grid.Column="4" Content="导入预设" Style="{StaticResource SubtleButton}" Padding="6,8" Click="ImportJson_Click" />
+                            <Button x:Name="ExportJsonBtn" Grid.Column="6" Content="导出预设" Style="{StaticResource SubtleButton}" Padding="6,8" Click="ExportJson_Click" />
+                            <Button x:Name="ResetBuiltInBtn" Grid.Column="8" Content="恢复默认" Style="{StaticResource SubtleButton}" Padding="6,8" Click="ResetBuiltIn_Click" />
                         </Grid>
                     </StackPanel>
                 </Border>

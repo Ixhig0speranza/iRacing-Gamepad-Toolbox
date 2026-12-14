@@ -38,12 +38,11 @@ public partial class ProfilesSettingsView : UserControl
     {
         ProfileMgmtTitle.Text = Loc.T("预设管理", "Profile Management");
         AutoSwitchCarCheck.Content = Loc.T("按 iRacing 车型自动切换预设", "Auto-switch profile by iRacing car");
-        NewProfileBtn.Content = Loc.T("新建预设", "New Profile");
-        DuplicateProfileBtn.Content = Loc.T("复制预设", "Duplicate");
+        NewProfileBtn.Content = Loc.T("新建预设", "New");
         DeleteProfileBtn.Content = Loc.T("删除预设", "Delete");
-        ImportJsonBtn.Content = Loc.T("导入 JSON", "Import JSON");
-        ExportJsonBtn.Content = Loc.T("导出 JSON", "Export JSON");
-        ResetBuiltInBtn.Content = Loc.T("恢复默认", "Reset Default");
+        ImportJsonBtn.Content = Loc.T("导入预设", "Import");
+        ExportJsonBtn.Content = Loc.T("导出预设", "Export");
+        ResetBuiltInBtn.Content = Loc.T("恢复默认", "Reset");
 
         SystemSettingsTitle.Text = Loc.T("系统设置", "System Settings");
         RuntimeSettingsTitle.Text = Loc.T("运行设置", "Runtime");
@@ -115,8 +114,8 @@ public partial class ProfilesSettingsView : UserControl
         bool isBuiltIn = BuiltInProfiles.IsBuiltInId(p.Id);
         DeleteProfileBtn.IsEnabled = !isBuiltIn;
         DeleteProfileBtn.ToolTip = isBuiltIn
-            ? Loc.T("内置预设不可删除，仅支持删除新建或复制的自定义预设", "Built-in presets cannot be deleted; only custom presets can be removed")
-            : Loc.T("删除当前选中的自定义预设", "Delete the currently selected custom preset");
+            ? Loc.T("内置预设不可删除，仅支持删除新建或导入的自定义预设", "Built-in profiles cannot be deleted; only custom profiles can be removed")
+            : Loc.T("删除当前选中的自定义预设", "Delete the currently selected custom profile");
     }
 
     private void ProfileListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -168,25 +167,6 @@ public partial class ProfilesSettingsView : UserControl
         ProfileSelectionChanged?.Invoke(created);
     }
 
-    private void DuplicateProfile_Click(object sender, RoutedEventArgs e)
-    {
-        if (_engine is null) return;
-        var cur = _engine.CurrentProfile;
-        string curDisplay = Loc.PresetName(cur);
-        string id = $"custom-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..4]}";
-        var copy = cur with
-        {
-            Id = id,
-            Name = Loc.T($"{curDisplay} · 副本", $"{curDisplay} Copy"),
-            Description = Loc.T($"基于「{curDisplay}」复制创建的自定义预设。", $"Custom profile duplicated from \"{curDisplay}\"."),
-            CarMatchKeywords = []
-        };
-        _engine.ApplyProfileHot(copy, persist: true);
-        _engine.Log.Info("Profile", $"复制预设: {copy.Name}");
-        ReloadAll();
-        ProfileSelectionChanged?.Invoke(copy);
-    }
-
     private void DeleteProfile_Click(object sender, RoutedEventArgs e)
     {
         if (_engine is null) return;
@@ -194,7 +174,7 @@ public partial class ProfilesSettingsView : UserControl
         if (BuiltInProfiles.IsBuiltInId(cur.Id))
         {
             MessageBox.Show(
-                Loc.T("内置预设不可删除，仅支持删除用户新建或复制的自定义预设。", "Built-in profiles cannot be deleted. Only custom profiles can be removed."),
+                Loc.T("内置预设不可删除，仅支持删除新建或导入的自定义预设。", "Built-in profiles cannot be deleted. Only custom profiles can be removed."),
                 Loc.T("提示", "Notice"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
