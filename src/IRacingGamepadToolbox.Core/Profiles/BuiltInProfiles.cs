@@ -186,9 +186,9 @@ public static class BuiltInProfiles
             MasterGain = 1.08f,
             LeftTrigger = new LeftTriggerEffectsConfig
             {
-                AbsPulse = new TriggerVibrationEffectConfig { Gain = 1.15f, Threshold = 0.05f, MinFrequencyHz = 18f, MaxFrequencyHz = 34f },
-                NonAbsLockup = new TriggerVibrationEffectConfig { Gain = 1.30f, Threshold = 0.12f, MinFrequencyHz = 14f, MaxFrequencyHz = 30f },
-                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.95f, Threshold = 0.10f, MinFrequencyHz = 16f, MaxFrequencyHz = 32f },
+                AbsPulse = new TriggerVibrationEffectConfig { Gain = 1.15f, Threshold = 0.05f, MinFrequencyHz = 12f, MaxFrequencyHz = 22f },
+                NonAbsLockup = new TriggerVibrationEffectConfig { Gain = 1.30f, Threshold = 0.10f, MinFrequencyHz = 10f, MaxFrequencyHz = 20f },
+                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.95f, Threshold = 0.10f, MinFrequencyHz = 14f, MaxFrequencyHz = 26f },
                 ProgressiveDamping = new TriggerDampingConfig { Enabled = true, BaseStrength = 0.34f, StartPosition = 0.07f, DynamicStiffening = 0.78f }
             },
             RightTrigger = new RightTriggerEffectsConfig
@@ -206,13 +206,13 @@ public static class BuiltInProfiles
             MasterEnabled = true,
             MasterGain = 0.96f,
             LeftLowMotorGain = 1.0f,
-            RightHighMotorGain = 1.20f,
+            RightHighMotorGain = 1.25f,
             ResponseGamma = 1.0f,
             SmoothingTimeMs = 22f,
             EnableLeftRightSpatialPan = true,
-            TireSlipPanStrength = 0.90f,
-            KerbImpactPanStrength = 0.85f,
-            AsymmetricMotorCompensation = 1.08f,
+            TireSlipPanStrength = 0.95f,
+            KerbImpactPanStrength = 0.92f,
+            AsymmetricMotorCompensation = 1.15f,
             GripTension = new BodyEffectConfig { Gain = 0.85f, HighLowBalance = 0.25f },
             Understeer = new BodyEffectConfig { Gain = 1.30f, HighLowBalance = 0.80f },
             Oversteer = new BodyEffectConfig { Gain = 1.40f, HighLowBalance = 0.45f },
@@ -221,7 +221,7 @@ public static class BuiltInProfiles
             TireScrub = new BodyEffectConfig { Gain = 0.58f, HighLowBalance = 0.35f },
             KerbAndOffTrack = new BodyEffectConfig { Gain = 1.90f, HighLowBalance = 0.55f },
             SuspensionImpact = new BodyEffectConfig { Gain = 2.00f, HighLowBalance = 0.15f },
-            EngineRpm = new BodyEffectConfig { Gain = 0.20f, HighLowBalance = 0.45f },
+            EngineRpm = new BodyEffectConfig { Enabled = false, Gain = 0.20f, HighLowBalance = 0.45f },
             BrakePitchLoad = new BodyEffectConfig { Gain = 0.60f, HighLowBalance = 0.20f }
         }
     };
@@ -271,9 +271,9 @@ public static class BuiltInProfiles
             MasterGain = 1.15f,
             LeftTrigger = new LeftTriggerEffectsConfig
             {
-                AbsPulse = new TriggerVibrationEffectConfig { Gain = 1.25f, Threshold = 0.03f, MinFrequencyHz = 16f, MaxFrequencyHz = 36f },
-                NonAbsLockup = new TriggerVibrationEffectConfig { Gain = 1.25f, Threshold = 0.09f, MinFrequencyHz = 14f, MaxFrequencyHz = 32f },
-                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.75f, Threshold = 0.14f, MinFrequencyHz = 14f, MaxFrequencyHz = 28f },
+                AbsPulse = new TriggerVibrationEffectConfig { Gain = 1.25f, Threshold = 0.03f, MinFrequencyHz = 12f, MaxFrequencyHz = 22f },
+                NonAbsLockup = new TriggerVibrationEffectConfig { Gain = 1.25f, Threshold = 0.09f, MinFrequencyHz = 10f, MaxFrequencyHz = 20f },
+                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.75f, Threshold = 0.14f, MinFrequencyHz = 14f, MaxFrequencyHz = 26f },
                 ProgressiveDamping = new TriggerDampingConfig { Enabled = true, BaseStrength = 0.20f, StartPosition = 0.10f, DynamicStiffening = 0.50f }
             },
             RightTrigger = new RightTriggerEffectsConfig
@@ -291,13 +291,13 @@ public static class BuiltInProfiles
             MasterEnabled = true,
             MasterGain = 0.88f,
             LeftLowMotorGain = 1.0f,
-            RightHighMotorGain = 1.20f,
+            RightHighMotorGain = 1.25f,
             ResponseGamma = 1.0f,
             SmoothingTimeMs = 24f,
             EnableLeftRightSpatialPan = true,
-            TireSlipPanStrength = 0.90f,
-            KerbImpactPanStrength = 0.85f,
-            AsymmetricMotorCompensation = 1.08f,
+            TireSlipPanStrength = 0.95f,
+            KerbImpactPanStrength = 0.92f,
+            AsymmetricMotorCompensation = 1.15f,
             GripTension = new BodyEffectConfig { Gain = 0.80f, HighLowBalance = 0.25f },
             Understeer = new BodyEffectConfig { Gain = 1.25f, HighLowBalance = 0.80f },
             Oversteer = new BodyEffectConfig { Gain = 1.35f, HighLowBalance = 0.45f },
@@ -306,7 +306,7 @@ public static class BuiltInProfiles
             TireScrub = new BodyEffectConfig { Gain = 0.52f, HighLowBalance = 0.35f },
             KerbAndOffTrack = new BodyEffectConfig { Gain = 1.80f, HighLowBalance = 0.55f },
             SuspensionImpact = new BodyEffectConfig { Gain = 1.95f, HighLowBalance = 0.15f },
-            EngineRpm = new BodyEffectConfig { Gain = 0.18f, HighLowBalance = 0.45f },
+            EngineRpm = new BodyEffectConfig { Enabled = false, Gain = 0.18f, HighLowBalance = 0.45f },
             BrakePitchLoad = new BodyEffectConfig { Gain = 0.55f, HighLowBalance = 0.20f }
         }
     };
@@ -324,9 +324,9 @@ public static class BuiltInProfiles
             MasterGain = 1.05f,
             LeftTrigger = new LeftTriggerEffectsConfig
             {
-                AbsPulse = new TriggerVibrationEffectConfig { Gain = 1.20f, Threshold = 0.04f, MinFrequencyHz = 18f, MaxFrequencyHz = 34f },
+                AbsPulse = new TriggerVibrationEffectConfig { Gain = 1.20f, Threshold = 0.04f, MinFrequencyHz = 12f, MaxFrequencyHz = 22f },
                 NonAbsLockup = new TriggerVibrationEffectConfig { Enabled = false },
-                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.85f },
+                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.85f, MinFrequencyHz = 14f, MaxFrequencyHz = 26f },
                 ProgressiveDamping = new TriggerDampingConfig { BaseStrength = 0.30f, StartPosition = 0.08f, DynamicStiffening = 0.68f }
             }
         },
@@ -347,8 +347,8 @@ public static class BuiltInProfiles
             LeftTrigger = new LeftTriggerEffectsConfig
             {
                 AbsPulse = new TriggerVibrationEffectConfig { Enabled = false },
-                NonAbsLockup = new TriggerVibrationEffectConfig { Gain = 1.45f, Threshold = 0.10f, MinFrequencyHz = 14f, MaxFrequencyHz = 32f },
-                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.90f },
+                NonAbsLockup = new TriggerVibrationEffectConfig { Gain = 1.45f, Threshold = 0.10f, MinFrequencyHz = 10f, MaxFrequencyHz = 20f },
+                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.90f, MinFrequencyHz = 14f, MaxFrequencyHz = 26f },
                 ProgressiveDamping = new TriggerDampingConfig { BaseStrength = 0.36f, StartPosition = 0.06f, DynamicStiffening = 0.85f }
             },
             RightTrigger = new RightTriggerEffectsConfig

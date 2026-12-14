@@ -362,11 +362,10 @@ public sealed class VehicleDynamicsEstimator
                 else
                 {
                     float decelG = Math.Max(0f, -longG);
-                    // Realistic non-ABS lockup check: slicks decelerate strongly under threshold braking;
-                    // a locked wheel loses >0.25G below expected deceleration.
-                    float expectedDecelG = frame.Brake * 0.80f * _muReference;
-                    if (frame.Brake > 0.35f && decelG < expectedDecelG - 0.26f && decelG > 0.12f)
-                        slipVal = Math.Clamp((expectedDecelG - decelG) * 1.15f, 0f, 0.45f);
+                    // Realistic non-ABS lockup check: detect deceleration loss under firm-to-heavy braking
+                    float expectedDecelG = frame.Brake * 0.86f * _muReference;
+                    if (frame.Brake > 0.32f && decelG < expectedDecelG - 0.18f && decelG > 0.08f)
+                        slipVal = Math.Clamp((expectedDecelG - decelG) * 1.25f, 0f, 0.55f);
                     else
                         slipVal = frame.Brake * 0.03f;
                 }
@@ -806,10 +805,12 @@ public sealed class VehicleDynamicsEstimator
                 float accelGap = Clamp01((1.1f - Math.Max(0f, frame.LongitudinalAccel)) / 3.5f);
                 spinTarget = Math.Max(spinTarget, accelGap * 0.90f);
             }
-            float normRpmSurge = Clamp01((_cachedRpmRate / Math.Max(1200f, redlineRpm)) * 2.4f);
-            float expectedAccelRatio = Clamp01(_cachedSpeedAccel / 8.5f);
-            if (frame.Throttle > 0.35f && frame.Gear > 0 && speedKph > 12f && clutchEngaged)
-                spinTarget = Math.Max(spinTarget, Clamp01((normRpmSurge - (expectedAccelRatio * 0.65f)) * 1.75f));
+            // Relative RPM-vs-speed flare: in any fixed gear with traction, dRPM/RPM == dV/V (zero false spin on dry straights!).
+            // Genuine driven wheelspin flares RPM significantly faster than road speed.
+            float relRpmRate = _cachedRpmRate / Math.Max(1500f, frame.Rpm);
+            float relSpeedRate = Math.Max(0f, _cachedSpeedAccel) / Math.Max(3.5f, speedMs);
+            if (frame.Throttle > 0.35f && frame.Gear > 0 && speedKph > 12f && clutchEngaged && relRpmRate > relSpeedRate + 0.28f)
+                spinTarget = Math.Max(spinTarget, Clamp01((relRpmRate - relSpeedRate - 0.28f) * 1.45f));
 
             // Live iRacing corner-exit / hard-acceleration rear-axle traction saturation (works even when WheelSpeed_LR/RR is absent)
             if (frame.Throttle > 0.42f && frame.Gear > 0 && speedKph > 15f && clutchEngaged)
@@ -837,27 +838,27 @@ public sealed class VehicleDynamicsEstimator
         // 12. Left/Right Tire Slip & Lockup Spatial Bias (-1 = Left tires/grip, +1 = Right tires/grip)
         //     Uses native per-wheel slip differential when exported; otherwise load-weighted cornering stress
         //     (turning right -> Left outer tires loaded -> negative/Left grip; turning left -> Right outer tires -> positive/Right grip).
-        float latTransferBias = Math.Clamp(frame.LateralAccel / (Gravity * 0.55f), -1f, 1f);
+        float latTransferBias = Math.Clamp(frame.LateralAccel / (Gravity * 0.42f), -1f, 1f);
         float tireSlipSideBias;
         float leftNativeSlip = Math.Max(Math.Abs(nativeSlips[0]), Math.Abs(nativeSlips[2])) + Math.Max(wheelSpin[0], wheelSpin[2]);
         float rightNativeSlip = Math.Max(Math.Abs(nativeSlips[1]), Math.Abs(nativeSlips[3])) + Math.Max(wheelSpin[1], wheelSpin[3]);
         if ((frame.HasNativeTireData || wheelSpeeds[0] > 0.5f || wheelSpeeds[2] > 0.5f) &&
-            (leftNativeSlip + rightNativeSlip) > 0.08f &&
-            Math.Abs(rightNativeSlip - leftNativeSlip) > 0.04f)
+            (leftNativeSlip + rightNativeSlip) > 0.06f &&
+            Math.Abs(rightNativeSlip - leftNativeSlip) > 0.025f)
         {
-            tireSlipSideBias = Math.Clamp((rightNativeSlip - leftNativeSlip) / (rightNativeSlip + leftNativeSlip + 1e-4f) * 2.5f, -1f, 1f);
+            tireSlipSideBias = Math.Clamp((rightNativeSlip - leftNativeSlip) / (rightNativeSlip + leftNativeSlip + 1e-4f) * 2.8f, -1f, 1f);
         }
         else
         {
             float leftLoadStress = (fz[0] * (util[0] + slide[0])) + (fz[2] * (util[2] + slide[2]));
             float rightLoadStress = (fz[1] * (util[1] + slide[1])) + (fz[3] * (util[3] + slide[3]));
             float loadStressBias = (leftLoadStress + rightLoadStress) > 100f
-                ? Math.Clamp((rightLoadStress - leftLoadStress) / (rightLoadStress + leftLoadStress + 1e-4f) * 3.0f, -1f, 1f)
+                ? Math.Clamp((rightLoadStress - leftLoadStress) / (rightLoadStress + leftLoadStress + 1e-4f) * 3.2f, -1f, 1f)
                 : 0f;
-            float rawBias = Math.Abs(latTransferBias) > 0.05f
-                ? Math.Clamp((latTransferBias * 0.88f) + (loadStressBias * 0.35f), -1f, 1f)
+            float rawBias = Math.Abs(latTransferBias) > 0.04f
+                ? Math.Clamp((latTransferBias * 0.92f) + (loadStressBias * 0.35f), -1f, 1f)
                 : loadStressBias;
-            tireSlipSideBias = Math.Sign(rawBias) * MathF.Pow(Math.Abs(rawBias), 0.72f);
+            tireSlipSideBias = Math.Sign(rawBias) * MathF.Pow(Math.Abs(rawBias), 0.62f);
         }
 
         // Trail-braking lockup biases toward the unloaded inside front wheel (-latTransferBias) unless per-wheel lockup differs

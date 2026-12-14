@@ -7,8 +7,10 @@ using IRacingGamepadToolbox.Hardware.XboxOne;
 namespace IRacingGamepadToolbox.Hardware;
 
 /// <summary>
-/// Discovers and routes to the best available controller backend according to user preference.
-/// Auto mode strictly uses 100% crash-proof Win32 HID / XInput paths (GameInput is opt-in only).
+/// Discovers and routes to the best available controller backend across the 3 unified native routes:
+///   - DS5 (DualSense USB/Bluetooth native HID)
+///   - Xbox One (Unified wired/2.4G/Bluetooth HID 0x03 4-motor -> GameInput -> XInput fallback)
+///   - 通用Xinput (2-motor body rumble fallback)
 /// </summary>
 public static class BackendRouter
 {
@@ -53,33 +55,18 @@ public static class BackendRouter
                 () => new DualSenseHidBackend(),
                 () => new XInputFallbackBackend()
             ],
-            PreferredTriggerRoute.DsxUdp =>
-            [
-                () => new DsxUdpBackend(settings.DsxHost, settings.DsxPort, settings.DsxControllerIndex)
-            ],
-            // Independent Xbox One 4-Motor Route: Bluetooth HID 0x03 (background-safe) -> USB/2.4G GIP GameInput -> XInput fallback
-            PreferredTriggerRoute.XboxOneAuto =>
+            // Unified Xbox One 4-Motor Route: wired / 2.4G / Bluetooth HID 0x03 -> GameInput -> XInput fallback
+            PreferredTriggerRoute.XboxOneNative =>
             [
                 () => new XboxOneHidBackend(),
                 () => new GameInputBackend(),
-                () => new XInputFallbackBackend()
-            ],
-            PreferredTriggerRoute.XboxOneBluetoothHid =>
-            [
-                () => new XboxOneHidBackend(),
-                () => new XInputFallbackBackend()
-            ],
-            PreferredTriggerRoute.XboxOneGameInput =>
-            [
-                () => new GameInputBackend(),
-                () => new XboxOneHidBackend(),
                 () => new XInputFallbackBackend()
             ],
             PreferredTriggerRoute.XInputFallback =>
             [
                 () => new XInputFallbackBackend()
             ],
-            _ => // Auto: DS5 HID -> Xbox BT HID 0x03 -> Xbox USB/2.4G GIP GameInput -> XInput fallback
+            _ => // Auto: DS5 native HID -> Xbox One native HID 0x03 -> GameInput -> Generic XInput fallback
             [
                 () => new DualSenseHidBackend(),
                 () => new XboxOneHidBackend(),

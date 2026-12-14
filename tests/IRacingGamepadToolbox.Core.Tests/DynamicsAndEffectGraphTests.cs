@@ -722,8 +722,8 @@ public sealed class DynamicsAndEffectGraphTests
 
         Assert.True(kerbPeak > 0.65f, $"VLN right red/white kerb must fire strong KerbEnergy, got {kerbPeak:F2}");
         Assert.True(impPeak > 0.80f, $"VLN right kerb mount (0.62 m/s) must fire strong SuspensionImpact, got {impPeak:F2}");
-        Assert.True(kerbR > 0.85f && kerbL > 0.18f && kerbR > maxHillMotor * 4.0f,
-            $"VLN right kerb must deliver crisp high-freq chatter (R={kerbR:F2}) + low-freq weight (L={kerbL:F2}) far above asphalt ({maxHillMotor:F2})");
+        Assert.True(kerbR > 0.85f && kerbR > kerbL * 3.0f && kerbR > Math.Max(0.05f, maxHillMotor) * 4.0f,
+            $"VLN right kerb must isolate strongly on Right grip (R={kerbR:F2}, L={kerbL:F2}) far above calm asphalt ({maxHillMotor:F2})");
     }
 
     [Fact]
@@ -976,5 +976,167 @@ public sealed class DynamicsAndEffectGraphTests
             if (File.Exists(tempPath))
                 File.Delete(tempPath);
         }
+    }
+
+    [Fact]
+    public void FlatStraightawayCruiseAndDryAcceleration_ProduceZeroContinuousBuzz()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var lmu = BuiltInProfiles.CreateLmuStyle();
+        var graph = new EffectGraphEngine(lmu.Triggers, lmu.Body);
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", IdleRpm = 1200f, RedlineRpm = 8000f };
+
+        float maxMotor = 0f;
+        float maxWheelspin = 0f;
+        float speed = 22f; // 79 kph accelerating cleanly in 2nd/3rd gear with full traction (dRPM/RPM == dV/V)
+        float rpm = 4000f;
+        for (int i = 0; i < 60; i++)
+        {
+            float dt = 1f / 60f;
+            float accel = 4.2f; // brisk dry acceleration, NO wheelspin!
+            speed += accel * dt;
+            rpm = 4000f * (speed / 22f); // locked gear ratio -> dRPM/RPM == dV/V
+
+            var f = new TelemetryFrame
+            {
+                TickCount = i + 1,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = speed,
+                Gear = 2,
+                Rpm = Math.Min(rpm, 6800f),
+                Throttle = 0.85f,
+                ThrottleRaw = 0.85f,
+                Clutch = 1.0f,
+                LongitudinalAccel = accel,
+                VerticalAccel = 9.81f,
+                ShockVelLF = 0.02f,
+                ShockVelRF = 0.02f,
+                ShockVelLR = -0.02f,
+                ShockVelRR = -0.02f
+            };
+            var d = est.Update(in f, meta, dt);
+            var res = graph.Evaluate(in d, dt);
+            maxWheelspin = Math.Max(maxWheelspin, d.DrivenWheelspin);
+            maxMotor = Math.Max(maxMotor, Math.Max(res.Frame.BodyLowMotor, res.Frame.BodyHighMotor));
+        }
+
+        Assert.Equal(0f, maxWheelspin, 1e-3f);
+        Assert.Equal(0f, maxMotor, 1e-3f);
+    }
+
+    [Fact]
+    public void FullStackCorneringTireSlip_StronglySeparatesLeftAndRightGripsAcrossAllBackends()
+    {
+        var lmu = BuiltInProfiles.CreateLmuStyle();
+        var meta = new SessionMetadata { CarPath = "ferrari296gt3", IdleRpm = 1200f, RedlineRpm = 8000f };
+
+        // 1) RIGHT turn (LatAccel < 0) -> LEFT outer tires heavily loaded & slipping (+ trail braking!)
+        var estL = new VehicleDynamicsEstimator();
+        var graphL = new EffectGraphEngine(lmu.Triggers, lmu.Body);
+        float leftSlipL = 0f, leftSlipR = 0f;
+        for (int i = 0; i < 30; i++)
+        {
+            var f = new TelemetryFrame
+            {
+                TickCount = i + 1,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 34f,
+                Gear = 3,
+                Rpm = 6000f,
+                Brake = 0.30f,
+                Throttle = 0.25f,
+                ThrottleRaw = 0.25f,
+                Clutch = 1.0f,
+                LongitudinalAccel = -3.0f,
+                LateralAccel = -11.2f, // Right turn -> Left tires loaded/slipping
+                YawRateRadPerSec = -0.20f,
+                SteeringWheelAngleRad = -1.65f,
+                SteeringWheelAngleMaxRad = 7.85f,
+                VerticalAccel = 9.81f
+            };
+            var d = estL.Update(in f, meta, 1.0 / 60.0);
+            var res = graphL.Evaluate(in d, 1.0 / 60.0);
+            if (i >= 12)
+            {
+                leftSlipL = Math.Max(leftSlipL, res.Frame.BodyLowMotor);
+                leftSlipR = Math.Max(leftSlipR, res.Frame.BodyHighMotor);
+            }
+        }
+        Assert.True(leftSlipL > 0.65f && leftSlipL > leftSlipR * 2.8f,
+            $"Left tire slip must dominate Left grip (L={leftSlipL:F2}, R={leftSlipR:F2})");
+
+        // 2) LEFT turn (LatAccel > 0) -> RIGHT outer tires heavily loaded & slipping (+ trail braking!)
+        var estR = new VehicleDynamicsEstimator();
+        var graphR = new EffectGraphEngine(lmu.Triggers, lmu.Body);
+        float rightSlipL = 0f, rightSlipR = 0f;
+        for (int i = 0; i < 30; i++)
+        {
+            var f = new TelemetryFrame
+            {
+                TickCount = i + 1,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 34f,
+                Gear = 3,
+                Rpm = 6000f,
+                Brake = 0.30f,
+                Throttle = 0.25f,
+                ThrottleRaw = 0.25f,
+                Clutch = 1.0f,
+                LongitudinalAccel = -3.0f,
+                LateralAccel = 11.2f, // Left turn -> Right tires loaded/slipping
+                YawRateRadPerSec = 0.20f,
+                SteeringWheelAngleRad = 1.65f,
+                SteeringWheelAngleMaxRad = 7.85f,
+                VerticalAccel = 9.81f
+            };
+            var d = estR.Update(in f, meta, 1.0 / 60.0);
+            var res = graphR.Evaluate(in d, 1.0 / 60.0);
+            if (i >= 12)
+            {
+                rightSlipL = Math.Max(rightSlipL, res.Frame.BodyLowMotor);
+                rightSlipR = Math.Max(rightSlipR, res.Frame.BodyHighMotor);
+            }
+        }
+        Assert.True(rightSlipR > 0.65f && rightSlipR > rightSlipL * 2.8f,
+            $"Right tire slip must dominate Right grip (L={rightSlipL:F2}, R={rightSlipR:F2})");
+    }
+
+    [Fact]
+    public void Ds5BrakeTrigger_FiresCrispVibrationUnderThresholdBrakingAbsAndPureVibrationMode()
+    {
+        var defaultTrig = new TriggerHapticsConfig();
+        var graph = new EffectGraphEngine(defaultTrig, new BodyRumbleConfig());
+
+        // 1) Hard threshold braking near grip limit (before ABS trips) -> L2 fires tactile vibration
+        var thresholdDyn = new DynamicsState
+        {
+            IsActive = true,
+            SpeedKph = 180f,
+            Brake = 0.85f,
+            BrakePitchLoad = 0.80f,
+            GripUtilization = 0.93f
+        };
+        var resThresh = graph.Evaluate(in thresholdDyn, 1.0 / 60.0);
+        Assert.True(resThresh.Frame.LeftTrigger.Vibration.Amplitude >= 0.50f,
+            $"Expected L2 threshold-braking vibration on DS5, got {resThresh.Frame.LeftTrigger.Vibration.Amplitude:F2}");
+        Assert.True(resThresh.Frame.LeftTrigger.Vibration.FrequencyHz is >= 12f and <= 24f);
+
+        // 2) Pure vibration mode medium braking -> L2 still delivers clear vibration
+        var pureGraph = new EffectGraphEngine(defaultTrig with { PureVibrationMode = true }, new BodyRumbleConfig());
+        var medBrakeDyn = new DynamicsState
+        {
+            IsActive = true,
+            SpeedKph = 120f,
+            Brake = 0.55f,
+            BrakePitchLoad = 0.55f,
+            GripUtilization = 0.60f
+        };
+        var resPure = pureGraph.Evaluate(in medBrakeDyn, 1.0 / 60.0);
+        Assert.True(resPure.Frame.LeftTrigger.Vibration.Amplitude >= 0.30f,
+            $"Expected L2 vibration in DS5 PureVibrationMode, got {resPure.Frame.LeftTrigger.Vibration.Amplitude:F2}");
     }
 }

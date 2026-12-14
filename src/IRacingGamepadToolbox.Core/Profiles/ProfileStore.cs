@@ -6,7 +6,7 @@ namespace IRacingGamepadToolbox.Core.Profiles;
 
 public sealed record ToolboxConfigurationFile
 {
-    public const int CurrentSchemaVersion = 11;
+    public const int CurrentSchemaVersion = 12;
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public AppSettings Settings { get; init; } = new();
     public List<AppProfile> Profiles { get; init; } = [];
@@ -21,7 +21,7 @@ public sealed class ProfileStore
     {
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter() }
+        Converters = { new PreferredTriggerRouteJsonConverter(), new JsonStringEnumConverter() }
     };
 
     private readonly string _configPath;
@@ -82,6 +82,38 @@ public sealed class ProfileStore
                                             CenterOffsetX = migratedProfile.Input.LeftStick.CenterOffsetX,
                                             CenterOffsetY = migratedProfile.Input.LeftStick.CenterOffsetY
                                         }
+                                    }
+                                };
+                            }
+                            if (parsed.SchemaVersion < 12)
+                            {
+                                // v0.4 migration: disable constant straight-line EngineRpm cruise buzz, upgrade L/R slip separation,
+                                // and update DS5 L2 mechanical sweet-spot frequencies while preserving user stick curves & offsets.
+                                migratedProfile = migratedProfile with
+                                {
+                                    Triggers = migratedProfile.Triggers with
+                                    {
+                                        LeftTrigger = migratedProfile.Triggers.LeftTrigger with
+                                        {
+                                            AbsPulse = migratedProfile.Triggers.LeftTrigger.AbsPulse with
+                                            {
+                                                MinFrequencyHz = updated.Triggers.LeftTrigger.AbsPulse.MinFrequencyHz,
+                                                MaxFrequencyHz = updated.Triggers.LeftTrigger.AbsPulse.MaxFrequencyHz
+                                            },
+                                            NonAbsLockup = migratedProfile.Triggers.LeftTrigger.NonAbsLockup with
+                                            {
+                                                MinFrequencyHz = updated.Triggers.LeftTrigger.NonAbsLockup.MinFrequencyHz,
+                                                MaxFrequencyHz = updated.Triggers.LeftTrigger.NonAbsLockup.MaxFrequencyHz
+                                            }
+                                        }
+                                    },
+                                    Body = migratedProfile.Body with
+                                    {
+                                        RightHighMotorGain = updated.Body.RightHighMotorGain,
+                                        TireSlipPanStrength = updated.Body.TireSlipPanStrength,
+                                        KerbImpactPanStrength = updated.Body.KerbImpactPanStrength,
+                                        AsymmetricMotorCompensation = updated.Body.AsymmetricMotorCompensation,
+                                        EngineRpm = migratedProfile.Body.EngineRpm with { Enabled = false }
                                     }
                                 };
                             }

@@ -6,7 +6,7 @@
         <StackPanel Margin="0,0,0,20">
             <Grid Margin="0,0,0,16">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.12*" />
+                    <ColumnDefinition Width="1.25*" />
                     <ColumnDefinition Width="16" />
                     <ColumnDefinition Width="1.0*" />
                 </Grid.ColumnDefinitions>
@@ -17,7 +17,7 @@
                         <TextBlock Text="预设管理" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12" />
 
                         <ListBox x:Name="ProfileListBox"
-                                 Height="225"
+                                 Height="210"
                                  SelectionChanged="ProfileListBox_SelectionChanged" />
 
                         <TextBlock x:Name="ProfileDescriptionText" Text="" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,12,0,6" />
@@ -34,12 +34,12 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Right: System Settings & DSX Connection -->
+                <!-- Right: System Settings -->
                 <Border Grid.Column="2" Style="{StaticResource StudioCard}">
                     <StackPanel>
                         <TextBlock Text="系统设置" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,16" />
 
-                        <Border Style="{StaticResource InnerPanel}" Margin="0,0,0,16">
+                        <Border Style="{StaticResource InnerPanel}" Margin="0,0,0,14" Padding="14,14">
                             <StackPanel>
                                 <TextBlock Text="运行设置" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12" />
                                 <CheckBox x:Name="MinimizeTrayCheck" Content="关闭窗口时最小化到系统托盘" Margin="0,0,0,12" Checked="Settings_Changed" Unchecked="Settings_Changed" />
@@ -47,31 +47,15 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource InnerPanel}">
+                        <Border Style="{StaticResource InnerPanel}" Padding="14,14">
                             <StackPanel>
-                                <TextBlock Text="DSX 连接设置（仅DS5）" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,12" />
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="12" />
-                                        <ColumnDefinition Width="96" />
-                                        <ColumnDefinition Width="12" />
-                                        <ColumnDefinition Width="82" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="主机 IP" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
-                                        <TextBox x:Name="DsxHostBox" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="UDP 端口" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
-                                        <TextBox x:Name="DsxPortBox" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="4">
-                                        <TextBlock Text="手柄序号" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
-                                        <TextBox x:Name="DsxIndexBox" />
-                                    </StackPanel>
-                                </Grid>
-                                <Button Content="应用并重连" Style="{StaticResource AccentButton}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="ApplyDsx_Click" />
+                                <TextBlock Text="通道说明" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,8" />
+                                <TextBlock Text="• DS5：原生 USB / 蓝牙直连，支持机身双音圈、自适应物理阻尼与变频扳机振动，无需第三方映射软件。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,6" />
+                                <TextBlock Text="• Xbox One：有线 / 2.4G / 蓝牙统一原生四马达直驱，全屏后台稳定输出 LT / RT 扳机脉冲。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,6" />
+                                <TextBlock Text="• 通用Xinput：兼容 Xbox 360 及普通两马达手柄，输出左右独立机身震动。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -90,7 +74,7 @@
                         <Button Grid.Column="1" Content="导出日志" Style="{StaticResource SubtleButton}" HorizontalAlignment="Right" Click="ExportLog_Click" />
                     </Grid>
                     <TextBox x:Name="LogTextBox"
-                             Height="200"
+                             Height="210"
                              IsReadOnly="True"
                              FontFamily="Consolas"
                              FontSize="12"

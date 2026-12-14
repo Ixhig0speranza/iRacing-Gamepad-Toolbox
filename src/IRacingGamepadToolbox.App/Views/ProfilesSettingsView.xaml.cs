@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -52,9 +51,6 @@ public partial class ProfilesSettingsView : UserControl
         AutoSwitchCarCheck.IsChecked = s.AutoSwitchProfileByCar;
         MinimizeTrayCheck.IsChecked = s.MinimizeToTray;
         StartWithWinCheck.IsChecked = s.StartWithWindows;
-        DsxHostBox.Text = s.DsxHost;
-        DsxPortBox.Text = s.DsxPort.ToString(CultureInfo.InvariantCulture);
-        DsxIndexBox.Text = s.DsxControllerIndex.ToString(CultureInfo.InvariantCulture);
 
         _loading = false;
         RefreshLog();
@@ -199,19 +195,6 @@ public partial class ProfilesSettingsView : UserControl
         }
 
         _engine.UpdateSettingsHot(_engine.CurrentSettings with { StartWithWindows = enable });
-    }
-
-    private void ApplyDsx_Click(object sender, RoutedEventArgs e)
-    {
-        if (_engine is null) return;
-        int port = int.TryParse(DsxPortBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int p) ? p : 6969;
-        int idx = int.TryParse(DsxIndexBox.Text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i) ? i : 0;
-        _engine.UpdateSettingsHot(_engine.CurrentSettings with
-        {
-            DsxHost = string.IsNullOrWhiteSpace(DsxHostBox.Text) ? "127.0.0.1" : DsxHostBox.Text.Trim(),
-            DsxPort = Math.Clamp(port, 1, 65535),
-            DsxControllerIndex = Math.Clamp(idx, 0, 3)
-        }, reconnectBackend: true);
     }
 
     private void ExportLog_Click(object sender, RoutedEventArgs e)

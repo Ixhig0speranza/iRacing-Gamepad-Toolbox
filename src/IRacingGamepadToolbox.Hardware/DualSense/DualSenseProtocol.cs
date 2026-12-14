@@ -40,8 +40,11 @@ public static class DualSenseProtocol
         if (cmd.Vibration.Amplitude > 0.02f)
         {
             int startZone = Math.Clamp((int)MathF.Round(cmd.Vibration.StartPosition * 9f), 0, 8);
-            int ampLevel = Math.Clamp((int)MathF.Round(cmd.Vibration.Amplitude * 7f), 1, 7);
-            byte freqHz = (byte)Math.Clamp((int)MathF.Round(cmd.Vibration.FrequencyHz), 1, 40);
+            // Match DSX-proven strength floor (2..7 on 3-bit DualSense hardware) so active brake/throttle
+            // pulses always register crisply under finger pressure, and quantize frequency to 2 Hz steps
+            // to avoid pointless 1 Hz firmware phase resets.
+            int ampLevel = Math.Clamp((int)MathF.Round(1.5f + (cmd.Vibration.Amplitude * 5.5f)), 2, 7);
+            byte freqHz = (byte)Math.Clamp(((int)MathF.Round(cmd.Vibration.FrequencyHz / 2f)) * 2, 4, 40);
 
             ushort zoneMask = 0;
             uint packedAmp = 0;
@@ -136,6 +139,7 @@ public static class DualSenseProtocol
         batteryPercent = null;
 
         int off;
+        bool btMinimal01 = false;
         if (!isBluetooth && report.Length >= 54 && report[0] == 0x01)
         {
             off = 1; // USB payload starts immediately at byte 1
@@ -146,8 +150,10 @@ public static class DualSenseProtocol
         }
         else if (isBluetooth && report.Length >= 10 && report[0] == 0x01)
         {
-            // Minimal BT fallback report 0x01 (before Feature 0x05 handshake)
+            // Minimal BT fallback report 0x01 (before Feature 0x05 handshake):
+            // Layout differs from USB 0x01: [1..4]=Sticks, [5..7]=Buttons, [8]=L2, [9]=R2!
             off = 1;
+            btMinimal01 = true;
         }
         else
         {
@@ -159,12 +165,27 @@ public static class DualSenseProtocol
         float rx = NormalizeByteStick(report[off + 2], invert: false);
         float ry = NormalizeByteStick(report[off + 3], invert: true);
 
-        float lt = report[off + 4] / 255f;
-        float rt = report[off + 5] / 255f;
-
-        byte b0 = report[off + 7];
-        byte b1 = report[off + 8];
-        byte b2 = report[off + 9];
+        float lt;
+        float rt;
+        byte b0;
+        byte b1;
+        byte b2;
+        if (btMinimal01)
+        {
+            b0 = report[off + 4]; // report[5]
+            b1 = report[off + 5]; // report[6]
+            b2 = report[off + 6]; // report[7]
+            lt = report[off + 7] / 255f; // report[8]
+            rt = report[off + 8] / 255f; // report[9]
+        }
+        else
+        {
+            lt = report[off + 4] / 255f;
+            rt = report[off + 5] / 255f;
+            b0 = report[off + 7];
+            b1 = report[off + 8];
+            b2 = report[off + 9];
+        }
 
         GamepadButtons buttons = GamepadButtons.None;
         int dpad = b0 & 0x0F;
@@ -217,14 +238,27 @@ public static class DualSenseProtocol
         p[1] = 0x00;
 
         // DualSense standard rumble mapping: p[2] = right (high-freq), p[3] = left (low-freq)
-        p[2] = (byte)Math.Clamp((int)MathF.Round(frame.BodyHighMotor * 255f), 0, 255);
-        p[3] = (byte)Math.Clamp((int)MathF.Round(frame.BodyLowMotor * 255f), 0, 255);
+        // Voice-coil actuators are highly sensitive to tiny signals; gate sub-4% noise cleanly to zero.
+        p[2] = EncodeDualSenseBodyMotor(frame.BodyHighMotor);
+        p[3] = EncodeDualSenseBodyMotor(frame.BodyLowMotor);
 
         // Adaptive trigger blocks: R2 at p[10..21], L2 at p[21..32]
         if (updateRightTrigger)
             EncodeTriggerBlock(frame.RightTrigger, p.Slice(10, 11));
         if (updateLeftTrigger)
             EncodeTriggerBlock(frame.LeftTrigger, p.Slice(21, 11));
+    }
+
+    private static byte EncodeDualSenseBodyMotor(float value01)
+    {
+        float v = Math.Clamp(value01, 0f, 1f);
+        const float noiseGate = 0.04f;
+        if (v <= noiseGate)
+            return 0;
+
+        float rescaled = (v - noiseGate) / (1f - noiseGate);
+        float shaped = MathF.Pow(rescaled, 1.12f);
+        return (byte)Math.Clamp((int)MathF.Round(shaped * 255f), 1, 255);
     }
 
     private static float NormalizeByteStick(byte raw, bool invert)

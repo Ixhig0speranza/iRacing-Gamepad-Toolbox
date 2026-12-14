@@ -20,7 +20,7 @@ internal static class Program
         {
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
-            Console.Title = "iRacing 手柄工具箱 硬件与遥测诊断工具 v0.3";
+            Console.Title = "iRacing 手柄工具箱 硬件与遥测诊断工具 v0.4";
         }
         catch
         {
@@ -52,8 +52,7 @@ internal static class Program
     private static int DispatchCommand(string cmd) => cmd switch
     {
         "--list" => RunList(),
-        "--test-ds5-hid" => RunBackendSequence(new DualSenseHidBackend(), "DualSense Native HID", unfocusedCountdown: false),
-        "--test-dsx" => RunBackendSequence(new DsxUdpBackend(), "DSX v3 UDP (127.0.0.1:6969)", unfocusedCountdown: false),
+        "--test-ds5-hid" => RunBackendSequence(new DualSenseHidBackend(), "DS5 原生 HID", unfocusedCountdown: false),
         "--test-xbox-unfocused" => RunXboxUnfocusedTest(),
         "--test-remapper" => RunRemapperTest(),
         "--test-sim" => RunOfflineSimSmoke(),
@@ -68,16 +67,15 @@ internal static class Program
         {
             Console.WriteLine();
             Console.WriteLine("============================================================");
-            Console.WriteLine("       iRacing 手柄工具箱 硬件与 iRacing 实时诊断工具 v0.3       ");
+            Console.WriteLine("       iRacing 手柄工具箱 硬件与 iRacing 实时诊断工具 v0.4       ");
             Console.WriteLine("============================================================");
             Console.WriteLine("  [1] 实时监视 iRacing 遥测与 360Hz 避震 (10秒，自动保存日志)");
-            Console.WriteLine("  [2] 硬件与驱动环境体检 (DS5 / Xbox / XInput / ViGEmBus / iRacing)");
-            Console.WriteLine("  [3] DSX v3 UDP + 左右握把 / L2 / R2 自检");
-            Console.WriteLine("  [4] DualSense 原生 USB/蓝牙 HID 自检");
-            Console.WriteLine("  [5] Xbox One 无焦点后台 4 马达实测");
-            Console.WriteLine("  [6] 离线左右路肩空间定位采样");
-            Console.WriteLine("  [7] 12 工况动力学与左右隔离体检");
-            Console.WriteLine("  [8] ViGEmBus 虚拟手柄自检");
+            Console.WriteLine("  [2] 硬件与驱动环境体检 (DS5 / Xbox One / 通用Xinput / ViGEmBus / iRacing)");
+            Console.WriteLine("  [3] DS5 原生 USB/蓝牙 HID 自检 (左右握把 + L2/R2 阻尼与振动)");
+            Console.WriteLine("  [4] Xbox One 无焦点后台 4 马达实测");
+            Console.WriteLine("  [5] 离线左右路肩空间定位采样");
+            Console.WriteLine("  [6] 12 工况动力学与左右滑移隔离体检");
+            Console.WriteLine("  [7] ViGEmBus 虚拟手柄自检");
             Console.WriteLine("  [0] 退出");
             Console.WriteLine("------------------------------------------------------------");
             Console.Write("请输入编号并按回车: ");
@@ -91,18 +89,17 @@ internal static class Program
             {
                 "1" => "--dump-iracing",
                 "2" => "--list",
-                "3" => "--test-dsx",
-                "4" => "--test-ds5-hid",
-                "5" => "--test-xbox-unfocused",
-                "6" => "--test-sim",
-                "7" => "--diag-physics",
-                "8" => "--test-remapper",
+                "3" => "--test-ds5-hid",
+                "4" => "--test-xbox-unfocused",
+                "5" => "--test-sim",
+                "6" => "--diag-physics",
+                "7" => "--test-remapper",
                 _ => null
             };
 
             if (mapped is null)
             {
-                Console.WriteLine("无效编号，请输入 0-8。");
+                Console.WriteLine("无效编号，请输入 0-7。");
                 continue;
             }
 
@@ -117,12 +114,11 @@ internal static class Program
 
     private static int PrintHelp()
     {
-        Console.WriteLine("iRacing 手柄工具箱 CLI Hardware & Unfocused Self-Test Probe v0.3");
+        Console.WriteLine("iRacing 手柄工具箱 CLI Hardware & Unfocused Self-Test Probe v0.4");
         Console.WriteLine("直接双击运行可进入交互式中文菜单，或传入以下命令行参数:");
-        Console.WriteLine("  IRacingGamepadToolbox.Probe --list                 列出所有检测到的 DS5 / Xbox / XInput / ViGEmBus / HidHide 状态");
-        Console.WriteLine("  IRacingGamepadToolbox.Probe --test-ds5-hid         原生 USB/BT HID 测试 DualSense 阻尼 + ABS + 打滑 + 左右握把");
-        Console.WriteLine("  IRacingGamepadToolbox.Probe --test-dsx             通过 DSX v3 UDP (127.0.0.1:6969) 测试 L2/R2 扳机与 XInput 机身");
-        Console.WriteLine("  IRacingGamepadToolbox.Probe --test-xbox-unfocused  倒计时 5 秒让你切走窗口焦点，实测 Xbox One 后台 4 马达（HID 0x03 / GameInput）");
+        Console.WriteLine("  IRacingGamepadToolbox.Probe --list                 列出所有检测到的 DS5 / Xbox One / 通用Xinput / ViGEmBus / HidHide 状态");
+        Console.WriteLine("  IRacingGamepadToolbox.Probe --test-ds5-hid         原生 USB/BT HID 测试 DS5 阻尼 + 刹车/油门振动 + 左右握把");
+        Console.WriteLine("  IRacingGamepadToolbox.Probe --test-xbox-unfocused  倒计时 5 秒让你切走窗口焦点，实测 Xbox One 后台 4 马达");
         Console.WriteLine("  IRacingGamepadToolbox.Probe --test-remapper        验证 ViGEmBus 虚拟 Xbox 360 挂载与 PCHIP 曲线扫频");
         Console.WriteLine("  IRacingGamepadToolbox.Probe --test-sim             运行离线左右路肩模拟并打印左右握把输出电平");
         Console.WriteLine("  IRacingGamepadToolbox.Probe --diag-physics         打印 12 种典型驾驶工况的各通道电平与左右握把隔离比");

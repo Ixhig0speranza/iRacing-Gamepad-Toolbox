@@ -175,10 +175,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
 
     public void UpdateSettingsHot(AppSettings settings, bool reconnectBackend = false)
     {
-        bool routeChanged = settings.TriggerRoute != _settings.TriggerRoute
-                            || settings.DsxHost != _settings.DsxHost
-                            || settings.DsxPort != _settings.DsxPort
-                            || settings.DsxControllerIndex != _settings.DsxControllerIndex;
+        bool routeChanged = settings.TriggerRoute != _settings.TriggerRoute;
 
         _settings = settings;
         _profileStore.UpdateSettings(settings);
@@ -509,7 +506,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     }
                 }
 
-                // Track exit fail-safe release + continuous DSX UDP response drain & heartbeat
+                // Track exit fail-safe release
                 bool activeNow = dyn.IsActive || _quickTestKind != (int)HardwareQuickTestKind.None || eval.NodeMeters.Values.Any(v => v > 0.01f);
                 lock (_backendLock)
                 {
@@ -524,9 +521,6 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                             _backend.ReleaseAll();
                             outFrame = HapticFrame.Zero;
                         }
-
-                        if (_backend is Hardware.DualSense.DsxUdpBackend dsx)
-                            dsx.PollMaintenance(activeNow);
                     }
                 }
                 wasPreviouslyActive = activeNow;
@@ -675,7 +669,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                 new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.08f, 0.45f, 0.90f), default),
                 TriggerCommand.Released, 0f, 0f),
             HardwareQuickTestKind.LeftTriggerVibration => new HapticFrame(0f, 0f,
-                new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(1.0f, 22f, 0.0f, 0.55f)),
+                new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(1.0f, 18f, 0.0f, 0.55f)),
                 TriggerCommand.Released, LeftTriggerImpulse: absOn ? 1.0f : 0f, RightTriggerImpulse: 0f),
             HardwareQuickTestKind.RightTriggerDamping => new HapticFrame(0f, 0f,
                 TriggerCommand.Released,
@@ -725,9 +719,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
             : ControllerFamily.DualSense;
 
     private static ControllerFamily InferParameterFamilyFromRoute(PreferredTriggerRoute route) =>
-        route is PreferredTriggerRoute.XboxOneAuto
-            or PreferredTriggerRoute.XboxOneBluetoothHid
-            or PreferredTriggerRoute.XboxOneGameInput
+        route is PreferredTriggerRoute.XboxOneNative
             or PreferredTriggerRoute.XInputFallback
             ? ControllerFamily.XboxOne
             : ControllerFamily.DualSense;

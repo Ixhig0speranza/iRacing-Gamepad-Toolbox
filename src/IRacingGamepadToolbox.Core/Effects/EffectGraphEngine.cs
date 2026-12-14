@@ -176,12 +176,57 @@ public sealed class EffectGraphEngine
             }
         }
 
-        // Body mastering: master gain, L/R motor gain, clean 2% deadzone (zero harsh 8% floor!),
-        // gamma shaping, and asymmetric fast-attack / smooth-release motor smoothing.
+        // Body mastering: post-mix spatial contrast gate prevents stacked cornering channels or
+        // non-directional cues (brake pitch / engine) from muddying Left vs Right tire-slip isolation,
+        // followed by master gain, L/R motor gain, clean deadzone, gamma shaping, and asymmetric smoothing.
         float finalLow = 0f;
         float finalHigh = 0f;
         if (bCfg.MasterEnabled || testNodeId?.StartsWith("body.", StringComparison.Ordinal) == true)
         {
+            if (testNodeId is null && bCfg.EnableLeftRightSpatialPan && dynamics.IsActive)
+            {
+                float activeBias = 0f;
+                float activePanStrength = 0f;
+
+                bool kerbDominant = (dynamics.KerbEnergy > 0.15f && Math.Abs(dynamics.KerbSideBias) > 0.18f)
+                                    || (dynamics.SuspensionImpact > 0.15f && Math.Abs(dynamics.ImpactSideBias) > 0.18f);
+                if (kerbDominant)
+                {
+                    activeBias = Math.Abs(dynamics.KerbSideBias) >= Math.Abs(dynamics.ImpactSideBias)
+                        ? dynamics.KerbSideBias
+                        : dynamics.ImpactSideBias;
+                    activePanStrength = Math.Clamp(bCfg.KerbImpactPanStrength, 0f, 1f);
+                }
+                else
+                {
+                    float slipActivity = Math.Max(
+                        Math.Max(dynamics.Understeer, dynamics.Oversteer),
+                        Math.Max(Math.Max(dynamics.TireTension, dynamics.TireScrub), dynamics.DrivenWheelspin));
+                    float lockActivity = Math.Max(dynamics.AbsPulse, dynamics.NonAbsLockup);
+                    if (slipActivity > 0.08f && Math.Abs(dynamics.TireSlipSideBias) > 0.14f)
+                    {
+                        activeBias = dynamics.TireSlipSideBias;
+                        activePanStrength = Math.Clamp(bCfg.TireSlipPanStrength, 0f, 1f);
+                    }
+                    else if (lockActivity > 0.08f && Math.Abs(dynamics.LockupSideBias) > 0.18f)
+                    {
+                        activeBias = dynamics.LockupSideBias;
+                        activePanStrength = Math.Clamp(bCfg.TireSlipPanStrength, 0f, 1f);
+                    }
+                }
+
+                float absBias = Math.Abs(activeBias);
+                if (activePanStrength > 0.05f && absBias > 0.14f)
+                {
+                    float suppress = Math.Clamp(activePanStrength * SmoothStep(0.14f, 0.78f, absBias) * 0.88f, 0f, 0.88f);
+                    float oppositeKeep = 1f - suppress;
+                    if (activeBias < 0f)
+                        bodyHighSum *= oppositeKeep;
+                    else
+                        bodyLowSum *= oppositeKeep;
+                }
+            }
+
             float master = Math.Clamp(bCfg.MasterGain, 0f, 2f);
             float gamma = Math.Clamp(bCfg.ResponseGamma, 0.25f, 3.0f);
             float asymComp = bCfg.EnableLeftRightSpatialPan ? Math.Clamp(bCfg.AsymmetricMotorCompensation, 0.5f, 1.5f) : 1.0f;
@@ -221,6 +266,28 @@ public sealed class EffectGraphEngine
         bool triggerActive = tCfg.MasterEnabled || testNodeId?.StartsWith("l2.", StringComparison.Ordinal) == true || testNodeId?.StartsWith("r2.", StringComparison.Ordinal) == true;
         if (triggerActive)
         {
+            // Threshold-braking & pure-vibration brake-load cue for DS5 L2 (matches Xbox LT feel so L2 never stays silent
+            // under hard braking right below ABS activation or when DS5 physical resistance is disabled!)
+            if (testNodeId is null && dynamics.IsActive && l2Vib.Amplitude < 0.05f && dynamics.SpeedKph > 10f)
+            {
+                bool anyBrakeVibEnabled = tCfg.LeftTrigger.AbsPulse.Enabled || tCfg.LeftTrigger.NonAbsLockup.Enabled;
+                if (anyBrakeVibEnabled && dynamics.Brake > 0.44f && dynamics.GripUtilization > 0.82f)
+                {
+                    float edge = SmoothStep(0.82f, 0.99f, dynamics.GripUtilization);
+                    float edgeGain = Math.Max(tCfg.LeftTrigger.AbsPulse.Gain, tCfg.LeftTrigger.NonAbsLockup.Gain);
+                    float amp = Math.Clamp((0.36f + (0.48f * edge)) * Math.Clamp(edgeGain, 0.5f, 2f), 0f, 0.88f);
+                    float hz = 12f + (8f * edge); // DualSense mechanical sweet spot (12-20 Hz)
+                    l2Vib = new TriggerVibrationCommand(amp, hz, 0.0f, 0.55f);
+                }
+                else if (anyBrakeVibEnabled && tCfg.PureVibrationMode && dynamics.Brake > 0.22f)
+                {
+                    float brakeRamp = SmoothStep(0.22f, 0.95f, dynamics.Brake);
+                    float amp = Math.Clamp(0.24f + (0.42f * brakeRamp * Math.Max(0.45f, dynamics.BrakePitchLoad)), 0f, 0.65f);
+                    float hz = 12f + (10f * brakeRamp);
+                    l2Vib = new TriggerVibrationCommand(amp, hz, 0.0f, 0.55f);
+                }
+            }
+
             float tGain = Math.Clamp(tCfg.MasterGain, 0f, 2.5f);
             leftTrigger = FinalizeTrigger(l2Res, l2Vib, tGain, tCfg.PureVibrationMode);
             rightTrigger = FinalizeTrigger(r2Res, r2Vib, tGain, tCfg.PureVibrationMode);

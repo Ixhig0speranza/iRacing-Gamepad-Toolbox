@@ -87,9 +87,9 @@ public sealed record BodyEffectConfig
 
 public sealed record LeftTriggerEffectsConfig
 {
-    public TriggerVibrationEffectConfig AbsPulse { get; init; } = new() { MinFrequencyHz = 18f, MaxFrequencyHz = 34f, Threshold = 0.05f };
-    public TriggerVibrationEffectConfig NonAbsLockup { get; init; } = new() { MinFrequencyHz = 12f, MaxFrequencyHz = 28f, Threshold = 0.15f };
-    public TriggerVibrationEffectConfig BrakeOnKerb { get; init; } = new() { MinFrequencyHz = 15f, MaxFrequencyHz = 32f, Threshold = 0.12f, Gain = 0.8f };
+    public TriggerVibrationEffectConfig AbsPulse { get; init; } = new() { MinFrequencyHz = 12f, MaxFrequencyHz = 22f, Threshold = 0.05f };
+    public TriggerVibrationEffectConfig NonAbsLockup { get; init; } = new() { MinFrequencyHz = 10f, MaxFrequencyHz = 20f, Threshold = 0.10f };
+    public TriggerVibrationEffectConfig BrakeOnKerb { get; init; } = new() { MinFrequencyHz = 14f, MaxFrequencyHz = 26f, Threshold = 0.12f, Gain = 0.85f };
     public TriggerDampingConfig ProgressiveDamping { get; init; } = new() { BaseStrength = 0.34f, StartPosition = 0.06f, DynamicStiffening = 0.85f };
 }
 
@@ -146,7 +146,7 @@ public sealed record BodyRumbleConfig
     public bool MasterEnabled { get; init; } = true;
     public float MasterGain { get; init; } = 1.0f;
     public float LeftLowMotorGain { get; init; } = 1.0f;
-    public float RightHighMotorGain { get; init; } = 1.20f;
+    public float RightHighMotorGain { get; init; } = 1.25f;
     public float ResponseGamma { get; init; } = 1.0f;
     public float SmoothingTimeMs { get; init; } = 22f;
     public float LowSpeedMuteKph { get; init; } = 3.0f;
@@ -156,11 +156,11 @@ public sealed record BodyRumbleConfig
     // one-sided kerbs, bumps, and cornering tire slip isolate crisply onto the active Left or Right grip.
     public bool EnableLeftRightSpatialPan { get; init; } = true;
     /// <summary>Spatial pan blend for tire slip / scrub / understeer / oversteer / lockup [0, 1].</summary>
-    public float TireSlipPanStrength { get; init; } = 0.90f;
+    public float TireSlipPanStrength { get; init; } = 0.95f;
     /// <summary>Spatial pan blend for left/right kerb & suspension impact [0, 1].</summary>
-    public float KerbImpactPanStrength { get; init; } = 0.85f;
+    public float KerbImpactPanStrength { get; init; } = 0.92f;
     /// <summary>Perceptual balance multiplier boosting lighter high-freq motor relative to heavy low-freq motor [0.5, 1.5].</summary>
-    public float AsymmetricMotorCompensation { get; init; } = 1.08f;
+    public float AsymmetricMotorCompensation { get; init; } = 1.15f;
 
     public BodyEffectConfig GripTension { get; init; } = new() { Gain = 0.85f, HighLowBalance = 0.25f };
     public BodyEffectConfig Understeer { get; init; } = new() { Gain = 1.30f, HighLowBalance = 0.80f };
@@ -170,6 +170,8 @@ public sealed record BodyRumbleConfig
     public BodyEffectConfig TireScrub { get; init; } = new() { Gain = 0.55f, HighLowBalance = 0.35f };
     public BodyEffectConfig KerbAndOffTrack { get; init; } = new() { Gain = 1.85f, HighLowBalance = 0.55f };
     public BodyEffectConfig SuspensionImpact { get; init; } = new() { Gain = 2.00f, HighLowBalance = 0.15f };
-    public BodyEffectConfig EngineRpm { get; init; } = new() { Gain = 0.20f, HighLowBalance = 0.45f };
+    // Disabled by default so flat straightaway cruising stays silent (especially on sensitive DS5 voice-coil actuators)
+    // and never masks left/right tire-slip separation. Users can enable manually in Body Rumble if desired.
+    public BodyEffectConfig EngineRpm { get; init; } = new() { Enabled = false, Gain = 0.20f, HighLowBalance = 0.45f };
     public BodyEffectConfig BrakePitchLoad { get; init; } = new() { Gain = 0.60f, HighLowBalance = 0.20f };
 }

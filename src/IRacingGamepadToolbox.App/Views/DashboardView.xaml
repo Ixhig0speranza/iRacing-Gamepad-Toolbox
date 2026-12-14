@@ -119,15 +119,15 @@
                             <TextBlock x:Name="WhitelistResultText" FontSize="12" Foreground="{StaticResource AccentGreenBrush}" TextWrapping="Wrap" Margin="0,6,0,0" />
                         </StackPanel>
 
-                        <!-- Right: Concise Explanation Panel -->
+                        <!-- Right: Clear Explanation of Why Drivers Are Needed & On vs Off Comparison -->
                         <Border Grid.Column="2" Style="{StaticResource InnerPanel}" Padding="14,12">
                             <StackPanel>
                                 <TextBlock Text="重映射说明" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,6" />
-                                <TextBlock Text="• 仅用力反馈：无需开启重映射，也不必安装 ViGEmBus 或 HidHide。"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,4" />
-                                <TextBlock Text="• 调节摇杆死区与曲线：需在「摇杆调校」开启虚拟手柄重映射，由 ViGEmBus 输出虚拟 Xbox 360 手柄给游戏。"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,4" />
-                                <TextBlock Text="• HidHide 作用：安装后开启重映射时会自动加白名单并隐藏物理手柄，防止游戏直读原始摇杆；关闭或退出时自动恢复可见。"
+                                <TextBlock Text="• 为什么需要驱动：为遵守 iRacing 反作弊规则（不注入游戏），软件无法直接改写物理手柄原始输入；需由 ViGEmBus 生成虚拟 Xbox 360 手柄传递改后的死区与曲线，并由 HidHide 自动对游戏隐藏物理手柄，防止游戏直读原始摇杆。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,5" />
+                                <TextBlock Text="• 不开重映射（仅力反馈模式）：无需安装任何驱动，DS5 / Xbox One / 通用Xinput 的全部力反馈功能（扳机振动、物理阻尼、机身震动、左右轮胎独立定位、预设切换）照常 100% 实时生效，仅「摇杆调校」不生效。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,5" />
+                                <TextBlock Text="• 开启重映射（完整调校模式）：安装 ViGEmBus 与 HidHide 后在「摇杆调校」开启，自定义死区、PCHIP 曲线与转向输出上限即刻生效，且物理手柄原生四马达力反馈与自适应扳机依然完整保留；关闭或退出时自动恢复物理手柄可见。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                             </StackPanel>
                         </Border>

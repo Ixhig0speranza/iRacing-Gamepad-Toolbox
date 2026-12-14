@@ -1,9 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
-using System.Text;
 using IRacingGamepadToolbox.Core.Models;
+using IRacingGamepadToolbox.Core.Profiles;
 using IRacingGamepadToolbox.Hardware.DualSense;
 using IRacingGamepadToolbox.Hardware.XboxOne;
 
@@ -65,43 +63,114 @@ public sealed class HardwareProtocolTests
     }
 
     [Fact]
-    public void DsxUdpBackend_EncodeFrameJson_ClampsFrequencyTo40HzAndEncodesModes()
+    public void DualSenseProtocol_ParsesBluetoothMinimal0x01Report_ButtonsAndTriggersCorrectly()
     {
-        var frame = new HapticFrame(
-            0f, 0f,
-            LeftTrigger: new TriggerCommand(default, new TriggerVibrationCommand(0.8f, 95f, 0.1f)),
-            RightTrigger: new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.2f, 0.3f, 0.75f), default));
+        byte[] report = new byte[10];
+        report[0] = 0x01; // BT minimal input report (before Feature 0x05 handshake)
+        report[1] = 0;    // LX = -1
+        report[2] = 255;  // LY = -1 (inverted Y)
+        report[3] = 128;  // RX ~= 0
+        report[4] = 128;  // RY ~= 0
+        report[5] = 0x48; // Circle (B) + hat=8 (neutral)
+        report[6] = 0x21; // Options (Start) + L1 (LeftShoulder)
+        report[7] = 0x01; // PS Guide button
+        report[8] = 255;  // L2 = 1.0 (at byte 8 in BT 0x01!)
+        report[9] = 128;  // R2 ~= 0.5 (at byte 9 in BT 0x01!)
 
-        string json = DsxUdpBackend.EncodeFrameJson(in frame, controllerIndex: 0);
-        Assert.True(json.Contains("[0,1,17,1,6,40]", StringComparison.Ordinal), $"Unexpected L2 DSX payload: {json}");
-        Assert.True(json.Contains("[0,2,13,2,6]", StringComparison.Ordinal), $"Unexpected R2 DSX payload: {json}");
+        Assert.True(DualSenseProtocol.TryParseInputReport(report, isBluetooth: true, Stopwatch.GetTimestamp(), out var st, out _));
+        Assert.Equal(-1.0f, st.LeftStickX, 1e-2f);
+        Assert.Equal(-1.0f, st.LeftStickY, 1e-2f);
+        Assert.Equal(1.0f, st.LeftTrigger, 1e-2f);
+        Assert.True(st.RightTrigger is > 0.45f and < 0.55f);
+        Assert.True(st.Buttons.HasFlag(GamepadButtons.B));
+        Assert.True(st.Buttons.HasFlag(GamepadButtons.LeftShoulder));
+        Assert.True(st.Buttons.HasFlag(GamepadButtons.Start));
+        Assert.True(st.Buttons.HasFlag(GamepadButtons.Guide));
     }
 
     [Fact]
-    public void DsxUdpBackend_LoopbackServerWithTrailingNullByte_ConnectsAndReadsBattery()
+    public void DualSenseProtocol_VoiceCoilNoiseGateSilencesMicroBuzz_AndPreservesLeftRightSeparation()
     {
-        using var mockServer = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
-        int port = ((IPEndPoint)mockServer.Client.LocalEndPoint!).Port;
-        string? receivedPayload = null;
+        // Micro 3% cruise residual must encode to exact zero on DS5 voice coils
+        var micro = new HapticFrame(0.03f, 0.035f, TriggerCommand.Released, TriggerCommand.Released);
+        byte[] usb = new byte[DualSenseProtocol.UsbOutputReportLength];
+        DualSenseProtocol.BuildUsbOutputReport(usb, in micro, updateRightTrigger: false, updateLeftTrigger: false);
+        Assert.Equal((byte)0, usb[3]); // motor_right (p[2])
+        Assert.Equal((byte)0, usb[4]); // motor_left (p[3])
 
-        var serverTask = Task.Run(() =>
+        // Left slip (Left=0.80, Right=0.08): usb[4] (left) >> usb[3] (right)
+        var leftSlip = new HapticFrame(0.80f, 0.08f, TriggerCommand.Released, TriggerCommand.Released);
+        DualSenseProtocol.BuildUsbOutputReport(usb, in leftSlip, updateRightTrigger: false, updateLeftTrigger: false);
+        Assert.True(usb[4] > 160 && usb[4] > usb[3] * 10, $"Expected DS5 left>>right, got L={usb[4]}, R={usb[3]}");
+
+        // Right slip (Left=0.08, Right=0.80): usb[3] (right) >> usb[4] (left)
+        var rightSlip = new HapticFrame(0.08f, 0.80f, TriggerCommand.Released, TriggerCommand.Released);
+        DualSenseProtocol.BuildUsbOutputReport(usb, in rightSlip, updateRightTrigger: false, updateLeftTrigger: false);
+        Assert.True(usb[3] > 160 && usb[3] > usb[4] * 10, $"Expected DS5 right>>left, got L={usb[4]}, R={usb[3]}");
+    }
+
+    [Fact]
+    public void ProfileStore_MigratesLegacyDsxAndXboxSubRoutesWithoutLosingUserCurveOrOffsets()
+    {
+        string tempPath = Path.Combine(Path.GetTempPath(), $"toolbox_v04_mig_{Guid.NewGuid():N}.json");
+        try
         {
-            var remote = new IPEndPoint(IPAddress.Any, 0);
-            mockServer.Client.ReceiveTimeout = 2000;
-            byte[] req = mockServer.Receive(ref remote);
-            receivedPayload = Encoding.UTF8.GetString(req);
-            byte[] reply = Encoding.UTF8.GetBytes("{\"Status\":\"OK\",\"isControllerConnected\":true,\"BatteryLevel\":70}\0\0");
-            mockServer.Send(reply, reply.Length, remote);
-        });
+            // Simulate legacy v0.3 config with DsxUdp route, custom curve ceiling & offsets, and EngineRpm enabled
+            string legacyJson = """
+            {
+              "schemaVersion": 11,
+              "settings": {
+                "triggerRoute": "DsxUdp",
+                "dsxHost": "127.0.0.1",
+                "dsxPort": 6969,
+                "dsxControllerIndex": 0,
+                "activeProfileId": "lmu-style"
+              },
+              "profiles": [
+                {
+                  "id": "lmu-style",
+                  "name": "LMU",
+                  "input": {
+                    "enableVirtualRemapper": true,
+                    "leftStick": {
+                      "centerOffsetX": 0.012,
+                      "centerOffsetY": -0.008,
+                      "maxOutputX": 0.62,
+                      "deadzoneMode": "Axial"
+                    }
+                  },
+                  "body": {
+                    "engineRpm": { "enabled": true, "gain": 0.2 }
+                  }
+                }
+              ]
+            }
+            """;
+            File.WriteAllText(tempPath, legacyJson);
 
-        using var client = new DsxUdpBackend("127.0.0.1", port, 0);
-        Assert.True(client.TryConnect());
-        serverTask.Wait(2000);
+            var store = new ProfileStore(tempPath);
+            store.LoadOrCreate();
 
-        Assert.NotNull(receivedPayload);
-        Assert.True(receivedPayload!.Contains("\"instructions\"", StringComparison.Ordinal));
-        Assert.True(client.HasServerResponse, "Expected HasServerResponse=true after receiving DSX loopback reply.");
-        Assert.Equal(70, client.Capabilities.BatteryPercent ?? -1);
+            Assert.Equal(PreferredTriggerRoute.Auto, store.Settings.TriggerRoute);
+            var lmu = store.GetActiveProfile();
+            Assert.Equal("lmu-style", lmu.Id);
+            Assert.Equal(0.62f, lmu.Input.LeftStick.MaxOutputX, 1e-3f);
+            Assert.Equal(0.012f, lmu.Input.LeftStick.CenterOffsetX, 1e-4f);
+            Assert.Equal(-0.008f, lmu.Input.LeftStick.CenterOffsetY, 1e-4f);
+            Assert.False(lmu.Body.EngineRpm.Enabled, "v0.4 migration should disable constant EngineRpm cruise buzz by default.");
+
+            // Legacy XboxOneBluetoothHid / XboxOneGameInput also migrate cleanly to XboxOneNative
+            string legacyXboxJson = legacyJson.Replace("\"DsxUdp\"", "\"XboxOneBluetoothHid\"", StringComparison.Ordinal);
+            File.WriteAllText(tempPath, legacyXboxJson);
+            var store2 = new ProfileStore(tempPath);
+            store2.LoadOrCreate();
+            Assert.Equal(PreferredTriggerRoute.XboxOneNative, store2.Settings.TriggerRoute);
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+        }
     }
 
     [Fact]

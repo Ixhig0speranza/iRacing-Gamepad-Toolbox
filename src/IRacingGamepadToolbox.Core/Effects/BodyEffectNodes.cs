@@ -88,12 +88,13 @@ internal sealed class BodyEffectNode(
             float absBias = Math.Abs(clampedBias);
             if (panStrength > 0.01f && absBias > 0.02f)
             {
-                // sideBias in [-1, +1]: -1 -> left=1, right=0; +1 -> left=0, right=1
-                // Blend grows with |sideBias| so straight-line driving keeps pure Low/High motor split,
-                // while one-sided kerbs, impacts, and cornering slip isolate cleanly onto the active grip!
-                float spatialRight = 0.5f + (0.5f * clampedBias);
+                // High-contrast spatial panning: sideBias in [-1, +1] (-1 = Left grip, +1 = Right grip).
+                // Boosts directional contrast so left/right tire slip and one-sided kerbs isolate sharply
+                // onto the slipping side without opposite-grip bleed muddying blind tactile feel.
+                float shapedBias = Math.Sign(clampedBias) * Math.Clamp(MathF.Pow(absBias, 0.55f) * 1.18f, 0f, 1f);
+                float spatialRight = 0.5f + (0.5f * shapedBias);
                 float spatialLeft = 1f - spatialRight;
-                float effectiveBlend = Math.Clamp(panStrength * MathF.Pow(absBias, 0.70f), 0f, 1f);
+                float effectiveBlend = Math.Clamp(panStrength * MathF.Pow(absBias, 0.50f) * 1.15f, 0f, 1f);
 
                 leftShare = (leftShare * (1f - effectiveBlend)) + (spatialLeft * effectiveBlend);
                 rightShare = (rightShare * (1f - effectiveBlend)) + (spatialRight * effectiveBlend);

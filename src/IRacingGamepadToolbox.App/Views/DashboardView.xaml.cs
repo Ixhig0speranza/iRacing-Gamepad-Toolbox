@@ -14,13 +14,10 @@ public partial class DashboardView : UserControl
 
     private static readonly (PreferredTriggerRoute Route, string Label)[] RouteItems =
     [
-        (PreferredTriggerRoute.Auto, "自动侦测 · 根据已连接手柄自动匹配"),
-        (PreferredTriggerRoute.DualSenseNativeHid, "DS5 · USB 或蓝牙直连时使用原生 HID"),
-        (PreferredTriggerRoute.DsxUdp, "DS5 · 开启 DSX v3 映射虚拟手柄时使用 UDP"),
-        (PreferredTriggerRoute.XboxOneAuto, "XBOX · 有线、2.4G 或蓝牙自动择优"),
-        (PreferredTriggerRoute.XboxOneBluetoothHid, "XBOX · 有线、2.4G 或蓝牙使用原生 HID 0x03 后台直驱"),
-        (PreferredTriggerRoute.XboxOneGameInput, "XBOX · 仅前台兼容备选使用 GameInput"),
-        (PreferredTriggerRoute.XInputFallback, "XBOX / 通用 · 仅需机身双马达时使用 XInput")
+        (PreferredTriggerRoute.Auto, "自动侦测"),
+        (PreferredTriggerRoute.DualSenseNativeHid, "DS5"),
+        (PreferredTriggerRoute.XboxOneNative, "Xbox One"),
+        (PreferredTriggerRoute.XInputFallback, "通用Xinput")
     ];
 
     public DashboardView()

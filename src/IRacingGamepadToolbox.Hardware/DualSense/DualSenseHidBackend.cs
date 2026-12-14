@@ -95,8 +95,8 @@ public sealed class DualSenseHidBackend : IHapticBackend
         DualSenseProtocol.EncodeTriggerBlock(frame.LeftTrigger, _curLeftBlock);
         DualSenseProtocol.EncodeTriggerBlock(frame.RightTrigger, _curRightBlock);
 
-        bool leftDirty = !_hasSentInitialTriggers || !_curLeftBlock.AsSpan().SequenceEqual(_lastLeftBlock) || ElapsedSeconds(_lastLeftTriggerTimestamp, now) >= 0.50;
-        bool rightDirty = !_hasSentInitialTriggers || !_curRightBlock.AsSpan().SequenceEqual(_lastRightBlock) || ElapsedSeconds(_lastRightTriggerTimestamp, now) >= 0.50;
+        bool leftDirty = ShouldSendTriggerUpdate(_curLeftBlock, _lastLeftBlock, _lastLeftTriggerTimestamp, now);
+        bool rightDirty = ShouldSendTriggerUpdate(_curRightBlock, _lastRightBlock, _lastRightTriggerTimestamp, now);
 
         bool ok;
         if (_deviceInfo.IsBluetooth)
@@ -152,6 +152,39 @@ public sealed class DualSenseHidBackend : IHapticBackend
         }
 
         _hasSentInitialTriggers = false;
+        Array.Clear(_lastLeftBlock);
+        Array.Clear(_lastRightBlock);
+        _lastLeftBlock[0] = 0x05;
+        _lastRightBlock[0] = 0x05;
+    }
+
+    private bool ShouldSendTriggerUpdate(byte[] curBlock, byte[] lastBlock, long lastTimestamp, long now)
+    {
+        if (!_hasSentInitialTriggers)
+            return true;
+
+        double elapsed = ElapsedSeconds(lastTimestamp, now);
+
+        // Mode transitions (Off <-> Resistance <-> Vibration) MUST transmit immediately with zero latency!
+        if (curBlock[0] != lastBlock[0])
+            return true;
+
+        if (elapsed >= 0.50)
+            return true;
+
+        if (curBlock.AsSpan().SequenceEqual(lastBlock))
+            return false;
+
+        // Within active 0x26 vibration, wait >=75 ms between same-mode tweaks so DualSense firmware
+        // completes full mechanical oscillation cycles instead of resetting the phase timer every 16 ms!
+        if (curBlock[0] == 0x26)
+            return elapsed >= 0.075;
+
+        // Within 0x21 resistance, pace updates to ~35 ms for smooth gear ramp without chatter
+        if (curBlock[0] == 0x21)
+            return elapsed >= 0.035;
+
+        return true;
     }
 
     private void Disconnect()
@@ -160,6 +193,10 @@ public sealed class DualSenseHidBackend : IHapticBackend
         _handle = null;
         _deviceInfo = null;
         _hasSentInitialTriggers = false;
+        Array.Clear(_lastLeftBlock);
+        Array.Clear(_lastRightBlock);
+        _lastLeftBlock[0] = 0x05;
+        _lastRightBlock[0] = 0x05;
     }
 
     public void Dispose()

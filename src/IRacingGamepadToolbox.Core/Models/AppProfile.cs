@@ -1,14 +1,65 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace IRacingGamepadToolbox.Core.Models;
 
+[JsonConverter(typeof(PreferredTriggerRouteJsonConverter))]
 public enum PreferredTriggerRoute
 {
     Auto = 0,
     DualSenseNativeHid = 1,
-    DsxUdp = 2,
-    XboxOneAuto = 3,
-    XboxOneGameInput = 4,
-    XInputFallback = 5,
-    XboxOneBluetoothHid = 6
+    XboxOneNative = 3,
+    XInputFallback = 5
+}
+
+/// <summary>
+/// Backward-compatible JSON converter that transparently migrates legacy v0.1-v0.3 route values
+/// (DsxUdp -> Auto, XboxOneAuto / XboxOneBluetoothHid / XboxOneGameInput -> XboxOneNative).
+/// </summary>
+public sealed class PreferredTriggerRouteJsonConverter : JsonConverter<PreferredTriggerRoute>
+{
+    public override PreferredTriggerRoute Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int num))
+        {
+            return num switch
+            {
+                1 => PreferredTriggerRoute.DualSenseNativeHid,
+                3 or 4 or 6 => PreferredTriggerRoute.XboxOneNative,
+                5 => PreferredTriggerRoute.XInputFallback,
+                _ => PreferredTriggerRoute.Auto
+            };
+        }
+
+        if (reader.TokenType == JsonTokenType.String)
+        {
+            string? text = reader.GetString()?.Trim();
+            if (string.IsNullOrEmpty(text))
+                return PreferredTriggerRoute.Auto;
+
+            if (text.Equals("DualSenseNativeHid", StringComparison.OrdinalIgnoreCase) ||
+                text.Equals("DS5", StringComparison.OrdinalIgnoreCase))
+                return PreferredTriggerRoute.DualSenseNativeHid;
+
+            if (text.Equals("XboxOneNative", StringComparison.OrdinalIgnoreCase) ||
+                text.Equals("XboxOneAuto", StringComparison.OrdinalIgnoreCase) ||
+                text.Equals("XboxOneBluetoothHid", StringComparison.OrdinalIgnoreCase) ||
+                text.Equals("XboxOneGameInput", StringComparison.OrdinalIgnoreCase) ||
+                text.Equals("XboxOne", StringComparison.OrdinalIgnoreCase))
+                return PreferredTriggerRoute.XboxOneNative;
+
+            if (text.Equals("XInputFallback", StringComparison.OrdinalIgnoreCase))
+                return PreferredTriggerRoute.XInputFallback;
+
+            // Legacy DsxUdp or unknown values migrate smoothly to Auto
+            return PreferredTriggerRoute.Auto;
+        }
+
+        return PreferredTriggerRoute.Auto;
+    }
+
+    public override void Write(Utf8JsonWriter writer, PreferredTriggerRoute value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString());
 }
 
 /// <summary>
@@ -79,9 +130,6 @@ public sealed record AppProfile
 public sealed record AppSettings
 {
     public PreferredTriggerRoute TriggerRoute { get; init; } = PreferredTriggerRoute.Auto;
-    public string DsxHost { get; init; } = "127.0.0.1";
-    public int DsxPort { get; init; } = 6969;
-    public int DsxControllerIndex { get; init; }
     public bool AutoSwitchProfileByCar { get; init; } = true;
     public string ActiveProfileId { get; init; } = "iracing-native";
     public bool MinimizeToTray { get; init; }
