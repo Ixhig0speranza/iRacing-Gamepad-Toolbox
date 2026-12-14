@@ -77,9 +77,12 @@ public static class Loc
         {
             if (caps.Transport == ControllerTransport.DsxUdp)
             {
+                int lp = rawName.IndexOf('(');
+                int rp = rawName.IndexOf(')');
+                string ep = (lp >= 0 && rp > lp) ? rawName.Substring(lp + 1, rp - lp - 1) : "127.0.0.1:6969";
                 return rawName.Contains("已连通", StringComparison.Ordinal)
-                    ? "DS5 Wireless · DSX (127.0.0.1:6969) · Connected"
-                    : "DS5 Wireless · DSX (127.0.0.1:6969) · Waiting for DSX";
+                    ? $"DS5 Wireless · DSX ({ep}) · Connected"
+                    : $"DS5 Wireless · DSX ({ep}) · Waiting for DSX";
             }
 
             string transport = caps.Transport == ControllerTransport.BluetoothHid ? "Bluetooth HID" : "USB HID";

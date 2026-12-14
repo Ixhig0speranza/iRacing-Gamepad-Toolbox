@@ -45,8 +45,15 @@ public partial class ProfilesSettingsView : UserControl
         ResetBuiltInBtn.Content = Loc.T("恢复默认", "Reset");
 
         SystemSettingsTitle.Text = Loc.T("系统设置", "System Settings");
+        RuntimeSettingsTitle.Text = Loc.T("运行设置", "Runtime");
         MinimizeTrayCheck.Content = Loc.T("关闭窗口时最小化到系统托盘", "Minimize to system tray on close");
         StartWithWinCheck.Content = Loc.T("Windows 开机自动启动", "Start with Windows");
+
+        DsxSettingsTitle.Text = Loc.T("DSX 无线连接参数", "DSX Wireless Endpoint");
+        DsxHostLabel.Text = Loc.T("主机 IP", "Host IP");
+        DsxPortLabel.Text = Loc.T("UDP 端口", "UDP Port");
+        DsxIndexLabel.Text = Loc.T("手柄序号", "Index");
+        ApplyDsxBtn.Content = Loc.T("保存并重连", "Apply & Reconnect");
 
         LogViewerTitle.Text = Loc.T("日志查看", "Diagnostics Log");
         ExportLogBtn.Content = Loc.T("导出日志", "Export Log");
@@ -76,6 +83,9 @@ public partial class ProfilesSettingsView : UserControl
         AutoSwitchCarCheck.IsChecked = s.AutoSwitchProfileByCar;
         MinimizeTrayCheck.IsChecked = s.MinimizeToTray;
         StartWithWinCheck.IsChecked = s.StartWithWindows;
+        DsxHostBox.Text = string.IsNullOrWhiteSpace(s.DsxHost) ? "127.0.0.1" : s.DsxHost;
+        DsxPortBox.Text = (s.DsxPort is > 0 and <= 65535 ? s.DsxPort : 6969).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        DsxIndexBox.Text = Math.Max(0, s.DsxControllerIndex).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         _loading = false;
         RefreshLog();
@@ -378,6 +388,35 @@ public partial class ProfilesSettingsView : UserControl
             AutoSwitchProfileByCar = AutoSwitchCarCheck.IsChecked == true,
             MinimizeToTray = MinimizeTrayCheck.IsChecked == true
         });
+    }
+
+    private void ApplyDsxBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_engine is null) return;
+        string host = string.IsNullOrWhiteSpace(DsxHostBox.Text) ? "127.0.0.1" : DsxHostBox.Text.Trim();
+        if (!int.TryParse(DsxPortBox.Text.Trim(), out int port) || port < 1 || port > 65535)
+        {
+            DsxApplyStatusText.Text = Loc.T("端口无效（1-65535）", "Invalid port (1-65535)");
+            DsxApplyStatusText.Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+            return;
+        }
+        if (!int.TryParse(DsxIndexBox.Text.Trim(), out int idx) || idx < 0 || idx > 3)
+        {
+            DsxApplyStatusText.Text = Loc.T("序号无效（0-3）", "Invalid index (0-3)");
+            DsxApplyStatusText.Foreground = new SolidColorBrush(Color.FromRgb(248, 113, 113));
+            return;
+        }
+
+        var next = _engine.CurrentSettings with
+        {
+            DsxHost = host,
+            DsxPort = port,
+            DsxControllerIndex = idx
+        };
+        bool reconnect = next.TriggerRoute == PreferredTriggerRoute.DsxUdp;
+        _engine.UpdateSettingsHot(next, reconnectBackend: reconnect);
+        DsxApplyStatusText.Text = Loc.T($"已保存 {host}:{port}", $"Saved {host}:{port}");
+        DsxApplyStatusText.Foreground = new SolidColorBrush(Color.FromRgb(52, 211, 153));
     }
 
     private void Autostart_Changed(object sender, RoutedEventArgs e)

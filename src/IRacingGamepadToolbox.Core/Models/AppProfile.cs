@@ -142,6 +142,12 @@ public sealed record AppSettings
     public string? CustomIconPath { get; init; }
     /// <summary>UI display language ("zh-CN" or "en-US").</summary>
     public string Language { get; init; } = "zh-CN";
+    /// <summary>DSX v3 UDP target host for DS5 Wireless route.</summary>
+    public string DsxHost { get; init; } = "127.0.0.1";
+    /// <summary>DSX v3 UDP incoming port (default 6969).</summary>
+    public int DsxPort { get; init; } = 6969;
+    /// <summary>DSX controller index (default 0).</summary>
+    public int DsxControllerIndex { get; init; }
 }
 
 /// <summary>
