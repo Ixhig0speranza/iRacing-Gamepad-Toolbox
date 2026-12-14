@@ -140,6 +140,10 @@ public sealed record AppSettings
     public bool MinimizeToTray { get; init; }
     public bool StartWithWindows { get; init; }
     public string? CustomIconPath { get; init; }
+    /// <summary>When true, wired DualSense / DualSense Edge uses 48 kHz 4-channel WASAPI voice-coil direct drive (with automatic HID fallback).</summary>
+    public bool EnableUsbHdHaptics { get; init; } = true;
+    /// <summary>When true, holding DualSense Edge Fn + D-Pad adjusts master gain (Up/Down) or cycles presets (Left/Right) blind in-game.</summary>
+    public bool EnableDseFnShortcuts { get; init; } = true;
     /// <summary>UI display language ("zh-CN" or "en-US").</summary>
     public string Language { get; init; } = "zh-CN";
     /// <summary>DSX v3 UDP target host for DS5 Wireless route.</summary>

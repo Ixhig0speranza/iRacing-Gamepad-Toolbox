@@ -46,6 +46,8 @@ public partial class ProfilesSettingsView : UserControl
 
         SystemSettingsTitle.Text = Loc.T("系统设置", "System Settings");
         RuntimeSettingsTitle.Text = Loc.T("运行设置", "Runtime");
+        UsbHdSettingsCheck.Content = Loc.T("启用 DualSense USB 48kHz HD 音圈直驱", "Enable DualSense USB 48kHz HD Voice-Coil Drive");
+        DseFnShortcutCheck.Content = Loc.T("启用 DSE Fn + 十字键 赛中盲操（上下调强弱 / 左右切预设）", "Enable DSE Fn + D-Pad blind shortcuts (Gain / Preset)");
         MinimizeTrayCheck.Content = Loc.T("关闭窗口时最小化到系统托盘", "Minimize to system tray on close");
         StartWithWinCheck.Content = Loc.T("Windows 开机自动启动", "Start with Windows");
 
@@ -81,6 +83,8 @@ public partial class ProfilesSettingsView : UserControl
 
         var s = _engine.CurrentSettings;
         AutoSwitchCarCheck.IsChecked = s.AutoSwitchProfileByCar;
+        UsbHdSettingsCheck.IsChecked = s.EnableUsbHdHaptics;
+        DseFnShortcutCheck.IsChecked = s.EnableDseFnShortcuts;
         MinimizeTrayCheck.IsChecked = s.MinimizeToTray;
         StartWithWinCheck.IsChecked = s.StartWithWindows;
         DsxHostBox.Text = string.IsNullOrWhiteSpace(s.DsxHost) ? "127.0.0.1" : s.DsxHost;
@@ -386,6 +390,8 @@ public partial class ProfilesSettingsView : UserControl
         _engine.UpdateSettingsHot(_engine.CurrentSettings with
         {
             AutoSwitchProfileByCar = AutoSwitchCarCheck.IsChecked == true,
+            EnableUsbHdHaptics = UsbHdSettingsCheck.IsChecked == true,
+            EnableDseFnShortcuts = DseFnShortcutCheck.IsChecked == true,
             MinimizeToTray = MinimizeTrayCheck.IsChecked == true
         });
     }

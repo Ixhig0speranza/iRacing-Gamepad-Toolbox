@@ -110,6 +110,142 @@ public sealed class HardwareProtocolTests
     }
 
     [Fact]
+    public void DualSenseEdge_UsesVibrationV2FlagsAndDynamicOutputReportLengths()
+    {
+        // DualSense Edge (0x0DF2) always uses Vibration v2; standard DualSense (0x0CE6) enables it at fw >= 2.21 (0x0215)
+        Assert.True(DualSenseProtocol.IsDualSenseEdge(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseEdgeProductId));
+        Assert.True(DualSenseProtocol.ShouldUseVibrationV2(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseEdgeProductId));
+        Assert.False(DualSenseProtocol.ShouldUseVibrationV2(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseProductId));
+        Assert.False(DualSenseProtocol.ShouldUseVibrationV2(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseProductId, 0x0214));
+        Assert.True(DualSenseProtocol.ShouldUseVibrationV2(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseProductId, 0x0215));
+
+        // Feature Report 0x20 parsing at offset 44 (little-endian uint16)
+        byte[] feat20 = new byte[64];
+        feat20[0] = DualSenseProtocol.FeatureReportFirmwareInfo;
+        BinaryPrimitives.WriteUInt16LittleEndian(feat20.AsSpan(44, 2), 0x0224);
+        Assert.True(DualSenseProtocol.TryParseFirmwareUpdateVersion(feat20, out ushort parsedVer));
+        Assert.Equal((ushort)0x0224, parsedVer);
+
+        // Dynamic Windows OutputReportByteLength resolution (48 -> 48, DSE USB 64 -> 64, BT 78 -> 78, BT 547 -> 547)
+        Assert.Equal(48, DualSenseProtocol.ResolveOutputBufferLength(isBluetooth: false, reportedOutputReportByteLength: 0));
+        Assert.Equal(64, DualSenseProtocol.ResolveOutputBufferLength(isBluetooth: false, reportedOutputReportByteLength: 64));
+        Assert.Equal(78, DualSenseProtocol.ResolveOutputBufferLength(isBluetooth: true, reportedOutputReportByteLength: 78));
+        Assert.Equal(547, DualSenseProtocol.ResolveOutputBufferLength(isBluetooth: true, reportedOutputReportByteLength: 547));
+
+        // DualSense Edge 64-byte USB output report: valid_flag0 = 0x02 (HAPTICS_SELECT) + trigger flags,
+        // valid_flag2 (usb[1 + 38] = usb[39]) = 0x04 (COMPATIBLE_VIBRATION2), trailing [48..64) zeroed.
+        var frame = new HapticFrame(0.85f, 0.40f, TriggerCommand.Released, TriggerCommand.Released);
+        byte[] usb64 = new byte[64];
+        Array.Fill(usb64, (byte)0xAA);
+        DualSenseProtocol.BuildUsbOutputReport(usb64, in frame, updateRightTrigger: true, updateLeftTrigger: true, useVibrationV2: true);
+        Assert.Equal((byte)0x02, usb64[0]);
+        Assert.Equal((byte)0x0E, usb64[1]); // 0x02 (HAPTICS_SELECT) | 0x04 (R2) | 0x08 (L2), without legacy 0x01
+        Assert.True(usb64[3] > 60 && usb64[4] > 180);
+        Assert.Equal((byte)0x04, usb64[1 + DualSenseProtocol.CommonPayloadValidFlag2Offset]); // valid_flag2 = COMPATIBLE_VIBRATION2
+        for (int i = DualSenseProtocol.UsbOutputReportLength; i < usb64.Length; i++)
+            Assert.Equal((byte)0x00, usb64[i]);
+
+        // DualSense Edge 547-byte Windows Bluetooth output report with rolling sequence counter & CRC-32 at [74..78)
+        byte[] bt547 = new byte[547];
+        Array.Fill(bt547, (byte)0xBB);
+        DualSenseProtocol.BuildBluetoothOutputReport(bt547, in frame, updateRightTrigger: false, updateLeftTrigger: true, useVibrationV2: true, sequenceNumber: 5);
+        Assert.Equal((byte)0x31, bt547[0]);
+        Assert.Equal((byte)0x52, bt547[1]); // (5 << 4) | 0x02
+        Assert.Equal((byte)0x0A, bt547[2]); // 0x02 (HAPTICS_SELECT) | 0x08 (L2)
+        Assert.Equal((byte)0x04, bt547[2 + DualSenseProtocol.CommonPayloadValidFlag2Offset]);
+        uint expectedCrc = DualSenseProtocol.ComputeBluetoothOutputCrc32(bt547.AsSpan(0, 74));
+        uint actualCrc = BinaryPrimitives.ReadUInt32LittleEndian(bt547.AsSpan(74, 4));
+        Assert.Equal(expectedCrc, actualCrc);
+        for (int i = DualSenseProtocol.BtOutputReportLength; i < bt547.Length; i++)
+            Assert.Equal((byte)0x00, bt547[i]);
+    }
+
+    [Fact]
+    public void DualSenseHdHaptics_SynthesizesSilentSpeakerAndStereoVoiceCoils_WhileHidLeavesAudioUnmuted()
+    {
+        // 1. HID AudioHapticsRelease clears HAPTICS_SELECT (0x02) & valid_flag2 so 48 kHz USB audio owns actuators
+        var frameWithTriggers = new HapticFrame(
+            BodyLowMotor: 0.9f,
+            BodyHighMotor: 0.9f,
+            LeftTrigger: new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.1f, 0.4f, 0.8f), default),
+            RightTrigger: TriggerCommand.Released);
+        byte[] usb64 = new byte[64];
+        DualSenseProtocol.BuildUsbOutputReport(usb64, in frameWithTriggers, updateRightTrigger: true, updateLeftTrigger: true, DualSenseBodyRumbleMode.AudioHapticsRelease);
+        Assert.Equal((byte)(0x01 | 0x04 | 0x08), usb64[1]);
+        Assert.Equal((byte)0, usb64[3]);
+        Assert.Equal((byte)0, usb64[4]);
+        Assert.Equal((byte)0, usb64[1 + DualSenseProtocol.CommonPayloadValidFlag2Offset]);
+
+        // 2. Ongoing trigger updates use AudioHapticsPassthrough (trigger bits only, zero motor override)
+        DualSenseProtocol.BuildUsbOutputReport(usb64, in frameWithTriggers, updateRightTrigger: false, updateLeftTrigger: true, DualSenseBodyRumbleMode.AudioHapticsPassthrough);
+        Assert.Equal((byte)0x08, usb64[1]); // L2 trigger bit only
+        Assert.Equal((byte)0x21, usb64[22]); // L2 resistance block intact
+        Assert.Equal((byte)0, usb64[3]);
+        Assert.Equal((byte)0, usb64[4]);
+        Assert.Equal((byte)0, usb64[1 + DualSenseProtocol.CommonPayloadValidFlag2Offset]);
+
+        // 3. 48 kHz 4-channel HD synthesizer keeps ch0/ch1 strictly silent and pans left/right kerbs cleanly on ch2/ch3
+        var synth = new DualSenseHdSynthesizer(48000);
+        float[] pcm = new float[960 * 4]; // 20 ms @ 48 kHz, 4 channels
+
+        var leftKerb = new HapticFrame(0f, 0f, TriggerCommand.Released, TriggerCommand.Released, 0f, 0f,
+            new HdHapticsSnapshot(
+                HasRichChannels: true, MasterGain: 1f, LeftGripGain: 1f, RightGripGain: 1f, SpeedKph: 140f,
+                GripTension: 0f, Understeer: 0f, Oversteer: 0f, TireScrub: 0f, TireSlipBias: 0f,
+                KerbEnergy: 0.9f, KerbPitchHz: 30f, KerbSideBias: -1f, OffTrackRoughness: 0f,
+                SuspensionImpact: 0f, ImpactSideBias: 0f, BrakeLockupAbs: 0f, AbsActive: false, LockupSideBias: 0f,
+                Wheelspin: 0f, ShiftKick: 0f, BrakePitchLoad: 0f, EngineRpm: 0f, NormalizedRpm: 0f,
+                EnableSpatialPan: true, TireSlipPanStrength: 0.95f, KerbImpactPanStrength: 0.95f));
+
+        // Render two blocks (40 ms total) so discrete kerb-tooth impulses fire and measure RMS
+        synth.RenderInterleaved(pcm, 4, 960, in leftKerb);
+        double rmsL = 0, rmsR = 0;
+        for (int b = 0; b < 2; b++)
+        {
+            synth.RenderInterleaved(pcm, 4, 960, in leftKerb);
+            for (int i = 0; i < 960; i++)
+            {
+                Assert.Equal(0f, pcm[(i * 4) + 0]); // Headphone/speaker L must stay exact 0
+                Assert.Equal(0f, pcm[(i * 4) + 1]); // Headphone/speaker R must stay exact 0
+                float chL = pcm[(i * 4) + 2];
+                float chR = pcm[(i * 4) + 3];
+                Assert.InRange(chL, -1.0, 1.0);
+                Assert.InRange(chR, -1.0, 1.0);
+                rmsL += chL * chL;
+                rmsR += chR * chR;
+            }
+        }
+        rmsL = Math.Sqrt(rmsL / 1920.0);
+        rmsR = Math.Sqrt(rmsR / 1920.0);
+        Assert.True(rmsL > 0.05 && rmsL > rmsR * 3.0, $"Expected crisp left-kerb HD audio separation, got rmsL={rmsL:F3}, rmsR={rmsR:F3}");
+
+        // 4. Verify 360 Hz real telemetry road wave replays directly onto the active side even when kerb/slip = 0
+        synth.Reset();
+        var road360 = new HapticFrame(0f, 0f, TriggerCommand.Released, TriggerCommand.Released, 0f, 0f,
+            new HdHapticsSnapshot(
+                HasRichChannels: true, MasterGain: 1f, LeftGripGain: 1f, RightGripGain: 1f, SpeedKph: 140f,
+                GripTension: 0f, Understeer: 0f, Oversteer: 0f, TireScrub: 0f, TireSlipBias: 0f,
+                KerbEnergy: 0f, KerbPitchHz: 0f, KerbSideBias: 0f, OffTrackRoughness: 0f,
+                SuspensionImpact: 0f, ImpactSideBias: 0f, BrakeLockupAbs: 0f, AbsActive: false, LockupSideBias: 0f,
+                Wheelspin: 0f, ShiftKick: 0f, BrakePitchLoad: 0f, EngineRpm: 0f, NormalizedRpm: 0f,
+                EnableSpatialPan: true, TireSlipPanStrength: 0.9f, KerbImpactPanStrength: 0.9f,
+                TelemetryTick: 101,
+                GripUtilization: 0.1f,
+                RoadWaveLeft360: new SubTickWave6(0.9f, -0.8f, 0.85f, -0.75f, 0.8f, -0.7f, IsValid: true),
+                RoadWaveRight360: new SubTickWave6(0f, 0f, 0f, 0f, 0f, 0f, IsValid: true)));
+        synth.RenderInterleaved(pcm, 4, 960, in road360);
+        double roadRmsL = 0, roadRmsR = 0;
+        for (int i = 0; i < 960; i++)
+        {
+            roadRmsL += pcm[(i * 4) + 2] * pcm[(i * 4) + 2];
+            roadRmsR += pcm[(i * 4) + 3] * pcm[(i * 4) + 3];
+        }
+        roadRmsL = Math.Sqrt(roadRmsL / 960.0);
+        roadRmsR = Math.Sqrt(roadRmsR / 960.0);
+        Assert.True(roadRmsL > 0.04 && roadRmsL > roadRmsR * 5.0, $"Expected 360 Hz left road wave replay, got L={roadRmsL:F3}, R={roadRmsR:F3}");
+    }
+
+    [Fact]
     public void ProfileStore_MigratesLegacyDsxAndXboxSubRoutesWithoutLosingUserCurveOrOffsets()
     {
         string tempPath = Path.Combine(Path.GetTempPath(), $"toolbox_v04_mig_{Guid.NewGuid():N}.json");
@@ -459,5 +595,106 @@ public sealed class HardwareProtocolTests
         string zeroJson = DsxUdpBackend.EncodeFrameJson(HapticFrame.Zero, controllerIndex: 0);
         Assert.True(zeroJson.Contains("[0,1,0]", StringComparison.Ordinal) && zeroJson.Contains("[0,2,0]", StringComparison.Ordinal),
             $"Expected Normal(0) release on both triggers, got: {zeroJson}");
+    }
+
+    [Fact]
+    public void DualSenseEdge_ExtendedButtons_FnAndBackPaddles_ParseCorrectlyOnUsbAndBluetooth()
+    {
+        // USB input report 0x01 (64 bytes, off = 1 -> buttons[0..2] at report[8..10])
+        byte[] usb = new byte[64];
+        usb[0] = 0x01;
+        usb[1] = 128; usb[2] = 128; usb[3] = 128; usb[4] = 128;
+        usb[8] = 0x00; // DPadUp (0)
+        usb[9] = 0x00;
+        usb[10] = 0x01 | 0x02 | 0x04 | 0x10 | 0x40; // Guide + Touchpad + MicMute + FnLeft + PaddleLeft
+
+        Assert.True(DualSenseProtocol.TryParseInputReport(usb, isBluetooth: false, timestampTicks: 1000L, out var usbState, out _));
+        Assert.True(usbState.Buttons.HasFlag(GamepadButtons.DPadUp));
+        Assert.True(usbState.Buttons.HasFlag(GamepadButtons.Guide));
+        Assert.True(usbState.Buttons.HasFlag(GamepadButtons.TouchpadClick));
+        Assert.True(usbState.Buttons.HasFlag(GamepadButtons.MicMute));
+        Assert.True(usbState.Buttons.HasFlag(GamepadButtons.DualSenseFnLeft));
+        Assert.True(usbState.Buttons.HasFlag(GamepadButtons.DualSensePaddleLeft));
+        Assert.False(usbState.Buttons.HasFlag(GamepadButtons.DualSenseFnRight));
+        Assert.False(usbState.Buttons.HasFlag(GamepadButtons.DualSensePaddleRight));
+
+        // Bluetooth extended input report 0x31 (78 bytes, off = 2 -> buttons[0..2] at report[9..11])
+        byte[] bt = new byte[78];
+        bt[0] = 0x31;
+        bt[2] = 128; bt[3] = 128; bt[4] = 128; bt[5] = 128;
+        bt[9] = 0x02; // DPadRight (2)
+        bt[11] = 0x20 | 0x80; // FnRight + PaddleRight
+
+        Assert.True(DualSenseProtocol.TryParseInputReport(bt, isBluetooth: true, timestampTicks: 2000L, out var btState, out _));
+        Assert.True(btState.Buttons.HasFlag(GamepadButtons.DPadRight));
+        Assert.True(btState.Buttons.HasFlag(GamepadButtons.DualSenseFnRight));
+        Assert.True(btState.Buttons.HasFlag(GamepadButtons.DualSensePaddleRight));
+        Assert.False(btState.Buttons.HasFlag(GamepadButtons.DualSenseFnLeft));
+    }
+
+    [Fact]
+    public void DualSenseAudioVolumeGuard_RoundTripsAndClampsSafely_AndRejectsCorruptJson()
+    {
+        var rec = new DualSenseAudioVolumeGuardRecord(
+            PnpId: @"USB\VID_054C&PID_0DF2&MI_00\6&3BC964A&0&0000",
+            FriendlyName: "扬声器 (2- DualSense Edge Wireless Controller)",
+            PreviousScalar: 0.0f,
+            PreviousMuted: true,
+            SavedAtUtc: DateTimeOffset.UtcNow);
+
+        string json = DualSenseAudioHapticsEngine.SerializeVolumeGuard(rec);
+        Assert.True(DualSenseAudioHapticsEngine.TryDeserializeVolumeGuard(json, out var restored));
+        Assert.NotNull(restored);
+        Assert.Equal(0.0f, restored!.PreviousScalar, 1e-4f);
+        Assert.True(restored.PreviousMuted);
+        Assert.True(restored.PnpId.Contains("0DF2", StringComparison.OrdinalIgnoreCase));
+
+        // Out-of-range scalar values clamp cleanly into [0, 1], and corrupt JSON returns false without throwing
+        string overJson = DualSenseAudioHapticsEngine.SerializeVolumeGuard(rec with { PreviousScalar = 1.75f });
+        Assert.True(DualSenseAudioHapticsEngine.TryDeserializeVolumeGuard(overJson, out var clamped));
+        Assert.Equal(1.0f, clamped!.PreviousScalar, 1e-4f);
+        Assert.False(DualSenseAudioHapticsEngine.TryDeserializeVolumeGuard("{bad json", out _));
+    }
+
+    [Fact]
+    public void DualSenseHdSynthesizer_RoadDetailGain_Scales360HzSubTickMicroDetailIndependently()
+    {
+        static double Measure360HzRoadRms(float roadDetailGain)
+        {
+            var synth = new DualSenseHdSynthesizer(48000);
+            float[] pcm = new float[960 * 4];
+            var frame = new HapticFrame(0f, 0f, TriggerCommand.Released, TriggerCommand.Released, 0f, 0f,
+                new HdHapticsSnapshot(
+                    HasRichChannels: true, MasterGain: 1f, LeftGripGain: 1f, RightGripGain: 1f, SpeedKph: 150f,
+                    GripTension: 0f, Understeer: 0f, Oversteer: 0f, TireScrub: 0f, TireSlipBias: 0f,
+                    KerbEnergy: 0f, KerbPitchHz: 0f, KerbSideBias: 0f, OffTrackRoughness: 0f,
+                    SuspensionImpact: 0f, ImpactSideBias: 0f, BrakeLockupAbs: 0f, AbsActive: false, LockupSideBias: 0f,
+                    Wheelspin: 0f, ShiftKick: 0f, BrakePitchLoad: 0f, EngineRpm: 0f, NormalizedRpm: 0f,
+                    EnableSpatialPan: true, TireSlipPanStrength: 0.9f, KerbImpactPanStrength: 0.9f,
+                    TelemetryTick: 77,
+                    GripUtilization: 0.1f,
+                    RoadWaveLeft360: new SubTickWave6(0.85f, -0.80f, 0.78f, -0.75f, 0.82f, -0.70f, IsValid: true),
+                    RoadWaveRight360: default,
+                    SteerFfbWave360: default,
+                    RoadDetailGain: roadDetailGain));
+
+            // First slice warms _envRoadDetail; second slice measures steady-state 360 Hz output
+            synth.RenderInterleaved(pcm, 4, 960, in frame);
+            var frame2 = frame with { HdHaptics = frame.HdHaptics with { TelemetryTick = 78 } };
+            synth.RenderInterleaved(pcm, 4, 960, in frame2);
+
+            double sumSq = 0;
+            for (int i = 0; i < 960; i++)
+                sumSq += pcm[(i * 4) + 2] * pcm[(i * 4) + 2];
+            return Math.Sqrt(sumSq / 960.0);
+        }
+
+        double rmsMuted = Measure360HzRoadRms(0.0f);
+        double rmsNormal = Measure360HzRoadRms(1.0f);
+        double rmsBoosted = Measure360HzRoadRms(1.8f);
+
+        Assert.True(rmsMuted < 0.004, $"RoadDetailGain=0% should mute 360 Hz asphalt detail, got {rmsMuted:F4}");
+        Assert.True(rmsNormal > 0.04, $"RoadDetailGain=100% should replay 360 Hz road detail clearly, got {rmsNormal:F4}");
+        Assert.True(rmsBoosted > rmsNormal * 1.35, $"RoadDetailGain=180% ({rmsBoosted:F4}) should boost 360 Hz detail over 100% ({rmsNormal:F4})");
     }
 }

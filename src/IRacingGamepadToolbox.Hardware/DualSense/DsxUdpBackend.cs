@@ -33,8 +33,10 @@ public sealed class DsxUdpBackend : IHapticBackend
     // Optional body-only HID fallback when DSX is set to Native / Emulation Off (zero XInput slot from DSX)
     private SafeFileHandle? _hidBodyHandle;
     private bool _hidBodyIsBluetooth;
-    private readonly byte[] _hidUsbBuf = new byte[DualSenseProtocol.UsbOutputReportLength];
-    private readonly byte[] _hidBtBuf = new byte[DualSenseProtocol.BtOutputReportLength];
+    private bool _hidBodyUseVibrationV2;
+    private bool _hidBodyPreferSetOutputReport;
+    private byte _hidBodyBtSequence;
+    private byte[] _hidBodyOutputBuf = new byte[DualSenseProtocol.UsbOutputReportLength];
     private long _lastHidProbeTimestamp;
     private long _lastHidWriteTimestamp;
     private bool _hidBodyWasNonZero;
@@ -246,17 +248,7 @@ public sealed class DsxUdpBackend : IHapticBackend
             return;
         }
 
-        bool ok;
-        if (_hidBodyIsBluetooth)
-        {
-            DualSenseProtocol.BuildBluetoothOutputReport(_hidBtBuf, in frame, updateRightTrigger: false, updateLeftTrigger: false);
-            ok = Win32Hid.WriteBytes(_hidBodyHandle, _hidBtBuf, out _);
-        }
-        else
-        {
-            DualSenseProtocol.BuildUsbOutputReport(_hidUsbBuf, in frame, updateRightTrigger: false, updateLeftTrigger: false);
-            ok = Win32Hid.WriteBytes(_hidBodyHandle, _hidUsbBuf, out _);
-        }
+        bool ok = WriteBodyOnlyHidFrame(in frame);
 
         if (!ok)
         {
@@ -274,17 +266,58 @@ public sealed class DsxUdpBackend : IHapticBackend
             return;
 
         var zero = HapticFrame.Zero;
+        WriteBodyOnlyHidFrame(in zero);
+        _hidBodyWasNonZero = false;
+    }
+
+    private bool WriteBodyOnlyHidFrame(in HapticFrame frame)
+    {
+        if (_hidBodyHandle is null || _hidBodyHandle.IsInvalid || _hidBodyHandle.IsClosed)
+            return false;
+
         if (_hidBodyIsBluetooth)
         {
-            DualSenseProtocol.BuildBluetoothOutputReport(_hidBtBuf, in zero, updateRightTrigger: false, updateLeftTrigger: false);
-            Win32Hid.WriteBytes(_hidBodyHandle, _hidBtBuf, out _);
+            DualSenseProtocol.BuildBluetoothOutputReport(
+                _hidBodyOutputBuf,
+                in frame,
+                updateRightTrigger: false,
+                updateLeftTrigger: false,
+                _hidBodyUseVibrationV2,
+                _hidBodyBtSequence);
+            _hidBodyBtSequence = (byte)((_hidBodyBtSequence + 1) & 0x0F);
         }
         else
         {
-            DualSenseProtocol.BuildUsbOutputReport(_hidUsbBuf, in zero, updateRightTrigger: false, updateLeftTrigger: false);
-            Win32Hid.WriteBytes(_hidBodyHandle, _hidUsbBuf, out _);
+            DualSenseProtocol.BuildUsbOutputReport(
+                _hidBodyOutputBuf,
+                in frame,
+                updateRightTrigger: false,
+                updateLeftTrigger: false,
+                _hidBodyUseVibrationV2);
         }
-        _hidBodyWasNonZero = false;
+
+        if (_hidBodyPreferSetOutputReport)
+        {
+            if (Win32Hid.SetOutputReport(_hidBodyHandle, _hidBodyOutputBuf))
+                return true;
+            if (Win32Hid.WriteBytes(_hidBodyHandle, _hidBodyOutputBuf, out _))
+            {
+                _hidBodyPreferSetOutputReport = false;
+                return true;
+            }
+            return false;
+        }
+
+        if (Win32Hid.WriteBytes(_hidBodyHandle, _hidBodyOutputBuf, out _))
+            return true;
+
+        if (Win32Hid.SetOutputReport(_hidBodyHandle, _hidBodyOutputBuf))
+        {
+            _hidBodyPreferSetOutputReport = true;
+            return true;
+        }
+
+        return false;
     }
 
     private void TryOpenBodyOnlyHid()
@@ -295,6 +328,8 @@ public sealed class DsxUdpBackend : IHapticBackend
             [HardwareModuleInfo.DualSenseProductId, HardwareModuleInfo.DualSenseEdgeProductId]);
 
         var ordered = devices
+            .Where(d => d.OutputReportByteLength >= DualSenseProtocol.UsbOutputReportLength ||
+                        (d.OutputReportByteLength == 0 && (d.UsagePage == 0 || (d.UsagePage == 0x01 && d.Usage is 0x05 or 0x04))))
             .OrderByDescending(d => d.UsagePage == 0x01 && d.Usage is 0x05 or 0x04)
             .ThenByDescending(d => d.IsBluetooth)
             .ToList();
@@ -305,17 +340,35 @@ public sealed class DsxUdpBackend : IHapticBackend
             if (handle.IsInvalid)
                 continue;
 
-            bool isBt = dev.IsBluetooth || dev.OutputReportByteLength >= DualSenseProtocol.BtOutputReportLength;
+            bool isBt = dev.IsBluetooth;
+            int bufLen = DualSenseProtocol.ResolveOutputBufferLength(isBt, dev.OutputReportByteLength);
+            ushort? firmwareUpdateVersion = null;
+
             if (isBt)
             {
                 // Ensure BT extended mode 0x31 is active without interfering with DSX
-                byte[] feature = new byte[64];
+                byte[] feature = new byte[Math.Max(41, dev.FeatureReportByteLength)];
                 feature[0] = 0x05;
                 Win32Hid.GetFeatureReport(handle, feature);
             }
 
+            if (!DualSenseProtocol.IsDualSenseEdge(dev.ProductId))
+            {
+                byte[] feat20 = new byte[Math.Max(64, dev.FeatureReportByteLength)];
+                feat20[0] = DualSenseProtocol.FeatureReportFirmwareInfo;
+                if (Win32Hid.GetFeatureReport(handle, feat20) &&
+                    DualSenseProtocol.TryParseFirmwareUpdateVersion(feat20, out ushort parsedVer))
+                {
+                    firmwareUpdateVersion = parsedVer;
+                }
+            }
+
             _hidBodyHandle = handle;
             _hidBodyIsBluetooth = isBt;
+            _hidBodyUseVibrationV2 = DualSenseProtocol.ShouldUseVibrationV2(dev.ProductId, firmwareUpdateVersion);
+            _hidBodyPreferSetOutputReport = false;
+            _hidBodyBtSequence = 0;
+            _hidBodyOutputBuf = new byte[bufLen];
             _hidBodyWasNonZero = false;
             _lastHidWriteTimestamp = 0;
             return;
@@ -326,6 +379,9 @@ public sealed class DsxUdpBackend : IHapticBackend
     {
         _hidBodyHandle?.Dispose();
         _hidBodyHandle = null;
+        _hidBodyUseVibrationV2 = false;
+        _hidBodyPreferSetOutputReport = false;
+        _hidBodyBtSequence = 0;
         _hidBodyWasNonZero = false;
     }
 

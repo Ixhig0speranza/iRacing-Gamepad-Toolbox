@@ -251,10 +251,13 @@ public static class Win32Hid
             }
 
             string productName = ReadProductString(handle);
-            bool isBt = path.Contains("BTHENUM", StringComparison.OrdinalIgnoreCase)
-                        || path.Contains("00001124", StringComparison.OrdinalIgnoreCase)
-                        || path.Contains("BTHLEDEVICE", StringComparison.OrdinalIgnoreCase)
-                        || outLen >= 78;
+            bool isBtPath = path.Contains("BTHENUM", StringComparison.OrdinalIgnoreCase)
+                            || path.Contains("00001124", StringComparison.OrdinalIgnoreCase)
+                            || path.Contains("BTHLEDEVICE", StringComparison.OrdinalIgnoreCase);
+            bool isUsbPath = !isBtPath
+                             && path.Contains("vid_", StringComparison.OrdinalIgnoreCase)
+                             && path.Contains("&pid_", StringComparison.OrdinalIgnoreCase);
+            bool isBt = isBtPath || (!isUsbPath && outLen >= 78);
 
             results.Add(new HidDeviceInfo(path, attrs.VendorId, attrs.ProductId, isBt, productName, inLen, outLen, featLen, usagePage, usage));
         }

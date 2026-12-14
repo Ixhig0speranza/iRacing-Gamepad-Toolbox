@@ -55,6 +55,8 @@
                         <Border Style="{StaticResource InnerPanel}" Margin="0,0,0,12" Padding="14,12">
                             <StackPanel>
                                 <TextBlock x:Name="RuntimeSettingsTitle" Text="运行设置" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,10" />
+                                <CheckBox x:Name="UsbHdSettingsCheck" Content="启用 DualSense USB 48kHz HD 音圈直驱" Margin="0,0,0,10" Checked="Settings_Changed" Unchecked="Settings_Changed" />
+                                <CheckBox x:Name="DseFnShortcutCheck" Content="启用 DSE Fn + 十字键 赛中盲操（上下调强弱 / 左右切预设）" Margin="0,0,0,10" Checked="Settings_Changed" Unchecked="Settings_Changed" />
                                 <CheckBox x:Name="MinimizeTrayCheck" Content="关闭窗口时最小化到系统托盘" Margin="0,0,0,10" Checked="Settings_Changed" Unchecked="Settings_Changed" />
                                 <CheckBox x:Name="StartWithWinCheck" Content="Windows 开机自动启动" Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
                             </StackPanel>

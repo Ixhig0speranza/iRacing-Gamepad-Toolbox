@@ -50,6 +50,8 @@ public partial class BodyRumbleView : UserControl
         KerbPanLabel.Text = Loc.T("路肩定位强度", "Kerb Pan Strength");
         SlipPanLabel.Text = Loc.T("滑移定位强度", "Tire Slip Pan Strength");
         AsymCompLabel.Text = Loc.T("马达均衡补偿", "Asym Motor Comp");
+        UsbHdHapticsCheck.Content = Loc.T("启用 USB 48kHz HD 音圈直驱（DSE / DS5 有线）", "Enable USB 48kHz HD Voice-Coil Drive (Wired)");
+        RoadDetailLabel.Text = Loc.T("360Hz 路面与方向机细纹", "360Hz Road & Rack Micro-Detail");
 
         MixerSectionTitle.Text = Loc.T("震动通道调节", "Rumble Channels");
         foreach (var act in _langActions)
@@ -72,10 +74,20 @@ public partial class BodyRumbleView : UserControl
         KerbPanSlider.Value = b.KerbImpactPanStrength * 100.0;
         SlipPanSlider.Value = b.TireSlipPanStrength * 100.0;
         AsymCompSlider.Value = b.AsymmetricMotorCompensation * 100.0;
+        RoadDetailSlider.Value = b.RoadDetailGain * 100.0;
+        if (_engine is not null)
+            UsbHdHapticsCheck.IsChecked = _engine.CurrentSettings.EnableUsbHdHaptics;
 
         UpdateGlobalLabels();
         foreach (var sync in _syncActions)
             sync(b);
+        _loading = false;
+    }
+
+    public void SyncSettings(AppSettings settings)
+    {
+        _loading = true;
+        UsbHdHapticsCheck.IsChecked = settings.EnableUsbHdHaptics;
         _loading = false;
     }
 
@@ -211,6 +223,15 @@ public partial class BodyRumbleView : UserControl
     private void Global_Changed(object sender, RoutedEventArgs e) => CommitGlobal();
     private void GlobalSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e) => CommitGlobal();
 
+    private void UsbHdHaptics_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading || _engine is null) return;
+        _engine.UpdateSettingsHot(_engine.CurrentSettings with
+        {
+            EnableUsbHdHaptics = UsbHdHapticsCheck.IsChecked == true
+        });
+    }
+
     private void CommitGlobal()
     {
         if (_loading || _engine is null) return;
@@ -227,6 +248,7 @@ public partial class BodyRumbleView : UserControl
                 ResponseGamma = (float)GammaSlider.Value,
                 SmoothingTimeMs = (float)SmoothMsSlider.Value,
                 LowSpeedMuteKph = (float)LowSpeedSlider.Value,
+                RoadDetailGain = (float)(RoadDetailSlider.Value / 100.0),
                 EnableLeftRightSpatialPan = SpatialPanCheck.IsChecked == true,
                 KerbImpactPanStrength = (float)(KerbPanSlider.Value / 100.0),
                 TireSlipPanStrength = (float)(SlipPanSlider.Value / 100.0),
@@ -246,5 +268,6 @@ public partial class BodyRumbleView : UserControl
         KerbPanVal.Text = $"{KerbPanSlider.Value:F0}%";
         SlipPanVal.Text = $"{SlipPanSlider.Value:F0}%";
         AsymCompVal.Text = $"{AsymCompSlider.Value:F0}%";
+        RoadDetailVal.Text = $"{RoadDetailSlider.Value:F0}%";
     }
 }

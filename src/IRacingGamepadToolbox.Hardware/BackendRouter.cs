@@ -65,7 +65,7 @@ public static class BackendRouter
         {
             PreferredTriggerRoute.DualSenseNativeHid =>
             [
-                () => new DualSenseHidBackend(usbOnly: false),
+                () => new DualSenseHidBackend(usbOnly: false, enableUsbAudioHaptics: settings.EnableUsbHdHaptics),
                 () => new XInputFallbackBackend(excludedXInputSlotProvider)
             ],
             PreferredTriggerRoute.DsxUdp =>
@@ -85,9 +85,9 @@ public static class BackendRouter
             ],
             _ => // Auto: DS5 USB Wired -> DS5 Wireless (DSX UDP if active) -> DS5 BT HID -> Xbox One HID 0x03 -> GameInput -> Generic XInput
             [
-                () => new DualSenseHidBackend(usbOnly: true),
+                () => new DualSenseHidBackend(usbOnly: true, enableUsbAudioHaptics: settings.EnableUsbHdHaptics),
                 () => new DsxUdpBackend(settings.DsxHost, settings.DsxPort, settings.DsxControllerIndex, excludedXInputSlotProvider, requireServerResponse: true),
-                () => new DualSenseHidBackend(usbOnly: false),
+                () => new DualSenseHidBackend(usbOnly: false, enableUsbAudioHaptics: settings.EnableUsbHdHaptics),
                 () => new XboxOneHidBackend(),
                 () => new GameInputBackend(),
                 () => new XInputFallbackBackend(excludedXInputSlotProvider)

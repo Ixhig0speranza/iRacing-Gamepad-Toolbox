@@ -3,16 +3,81 @@ using IRacingGamepadToolbox.Core.Models;
 
 namespace IRacingGamepadToolbox.Hardware.DualSense;
 
+public enum DualSenseBodyRumbleMode
+{
+    /// <summary>Legacy DualSense v1 compatible vibration (valid_flag0 = 0x03).</summary>
+    LegacyV1 = 0,
+    /// <summary>DualSense Edge / firmware >= 2.21 Vibration v2 (valid_flag0 = 0x02, valid_flag2 = 0x04).</summary>
+    VibrationV2 = 1,
+    /// <summary>One-shot handover packet (valid_flag0 = 0x01, zero motors) that releases HID rumble so 48 kHz USB audio ch 3/4 owns the voice coils.</summary>
+    AudioHapticsRelease = 2,
+    /// <summary>Trigger-only passthrough (valid_flag0 = trigger bits only, valid_flag2 = 0x00) while 48 kHz USB audio drives the voice coils.</summary>
+    AudioHapticsPassthrough = 3
+}
+
 /// <summary>
-/// Clean-room Sony DualSense / DualSense Edge USB (0x02, 48B) and Bluetooth (0x31, 78B + 0xA2 CRC-32)
+/// Clean-room Sony DualSense / DualSense Edge USB (0x02, 48B/64B) and Bluetooth (0x31, 78B/547B + 0xA2 CRC-32)
 /// HID report encoder and input parser built purely from public community HID specifications.
 /// </summary>
 public static class DualSenseProtocol
 {
     public const int UsbOutputReportLength = 48;
     public const int BtOutputReportLength = 78;
+    public const byte FeatureReportFirmwareInfo = 0x20;
+    public const int FirmwareInfoUpdateVersionOffset = 44;
+    public const ushort VibrationV2MinUpdateVersion = (2 << 8) | 21; // Firmware feature version 2.21 (0x0215)
+
+    public const byte ValidFlag0CompatibleVibration = 0x01;
+    public const byte ValidFlag0HapticsSelect = 0x02;
+    public const byte ValidFlag0RightTrigger = 0x04;
+    public const byte ValidFlag0LeftTrigger = 0x08;
+    public const byte ValidFlag2CompatibleVibration2 = 0x04;
+    public const int CommonPayloadValidFlag2Offset = 38;
 
     private static readonly uint[] Crc32Table = BuildCrc32Table();
+
+    public static bool IsDualSenseEdge(ushort productId) =>
+        productId == HardwareModuleInfo.DualSenseEdgeProductId;
+
+    /// <summary>
+    /// DualSense Edge (0x0DF2) always uses Vibration v2 (HAPTICS_SELECT + valid_flag2 COMPATIBLE_VIBRATION2).
+    /// Standard DualSense (0x0CE6) uses Vibration v2 starting from firmware feature version 2.21 (0x0215).
+    /// </summary>
+    public static bool ShouldUseVibrationV2(ushort productId, ushort? firmwareUpdateVersion = null)
+    {
+        if (IsDualSenseEdge(productId))
+            return true;
+
+        return firmwareUpdateVersion.HasValue && firmwareUpdateVersion.Value >= VibrationV2MinUpdateVersion;
+    }
+
+    /// <summary>
+    /// Parses the 16-bit firmware update/feature version at offset 44 of DualSense Feature Report 0x20.
+    /// </summary>
+    public static bool TryParseFirmwareUpdateVersion(ReadOnlySpan<byte> featureReport0x20, out ushort updateVersion)
+    {
+        updateVersion = 0;
+        if (featureReport0x20.Length < FirmwareInfoUpdateVersionOffset + 2 ||
+            featureReport0x20[0] != FeatureReportFirmwareInfo)
+        {
+            return false;
+        }
+
+        updateVersion = BinaryPrimitives.ReadUInt16LittleEndian(
+            featureReport0x20.Slice(FirmwareInfoUpdateVersionOffset, 2));
+        return updateVersion != 0;
+    }
+
+    /// <summary>
+    /// Computes the exact Windows HID output buffer length required by WriteFile / HidD_SetOutputReport.
+    /// DualSense Edge USB commonly reports 64 bytes (vs 48 on standard DualSense), and Windows Bluetooth
+    /// HID can report 78 or 547 bytes.
+    /// </summary>
+    public static int ResolveOutputBufferLength(bool isBluetooth, int reportedOutputReportByteLength)
+    {
+        int minLength = isBluetooth ? BtOutputReportLength : UsbOutputReportLength;
+        return reportedOutputReportByteLength >= minLength ? reportedOutputReportByteLength : minLength;
+    }
 
     /// <summary>
     /// Computes the IEEE 802.3 CRC-32 seeded with Bluetooth HID output header byte 0xA2.
@@ -100,29 +165,56 @@ public static class DualSenseProtocol
     }
 
     public static void BuildUsbOutputReport(
-        Span<byte> buf48,
+        Span<byte> buf,
         in HapticFrame frame,
         bool updateRightTrigger,
-        bool updateLeftTrigger)
+        bool updateLeftTrigger,
+        bool useVibrationV2 = false) =>
+        BuildUsbOutputReport(
+            buf,
+            in frame,
+            updateRightTrigger,
+            updateLeftTrigger,
+            useVibrationV2 ? DualSenseBodyRumbleMode.VibrationV2 : DualSenseBodyRumbleMode.LegacyV1);
+
+    public static void BuildUsbOutputReport(
+        Span<byte> buf,
+        in HapticFrame frame,
+        bool updateRightTrigger,
+        bool updateLeftTrigger,
+        DualSenseBodyRumbleMode bodyMode)
     {
-        buf48.Clear();
-        buf48[0] = 0x02; // USB Output Report ID
-        WriteCommonPayload(buf48[1..], in frame, updateRightTrigger, updateLeftTrigger);
+        if (buf.Length < UsbOutputReportLength)
+            throw new ArgumentException($"USB output report buffer must be at least {UsbOutputReportLength} bytes.", nameof(buf));
+
+        buf.Clear();
+        buf[0] = 0x02; // USB Output Report ID
+        WriteCommonPayload(buf[1..], in frame, updateRightTrigger, updateLeftTrigger, bodyMode);
     }
 
     public static void BuildBluetoothOutputReport(
-        Span<byte> buf78,
+        Span<byte> buf,
         in HapticFrame frame,
         bool updateRightTrigger,
-        bool updateLeftTrigger)
+        bool updateLeftTrigger,
+        bool useVibrationV2 = false,
+        byte sequenceNumber = 0)
     {
-        buf78.Clear();
-        buf78[0] = 0x31; // Bluetooth Extended Output Report ID
-        buf78[1] = 0x02; // Enable HID state payload
-        WriteCommonPayload(buf78[2..], in frame, updateRightTrigger, updateLeftTrigger);
+        if (buf.Length < BtOutputReportLength)
+            throw new ArgumentException($"Bluetooth output report buffer must be at least {BtOutputReportLength} bytes.", nameof(buf));
 
-        uint crc = ComputeBluetoothOutputCrc32(buf78[..74]);
-        BinaryPrimitives.WriteUInt32LittleEndian(buf78[74..78], crc);
+        buf.Clear();
+        buf[0] = 0x31; // Bluetooth Extended Output Report ID
+        buf[1] = (byte)(((sequenceNumber & 0x0F) << 4) | 0x02); // Rolling sequence nibble + enable HID payload at buf[2..]
+        WriteCommonPayload(
+            buf[2..],
+            in frame,
+            updateRightTrigger,
+            updateLeftTrigger,
+            useVibrationV2 ? DualSenseBodyRumbleMode.VibrationV2 : DualSenseBodyRumbleMode.LegacyV1);
+
+        uint crc = ComputeBluetoothOutputCrc32(buf[..74]);
+        BinaryPrimitives.WriteUInt32LittleEndian(buf[74..78], crc);
     }
 
     /// <summary>
@@ -213,6 +305,16 @@ public static class DualSenseProtocol
         if ((b1 & 0x40) != 0) buttons |= GamepadButtons.LeftThumb;
         if ((b1 & 0x80) != 0) buttons |= GamepadButtons.RightThumb;
         if ((b2 & 0x01) != 0) buttons |= GamepadButtons.Guide;   // PS Button
+        if ((b2 & 0x02) != 0) buttons |= GamepadButtons.TouchpadClick;
+        if (!btMinimal01)
+        {
+            if ((b2 & 0x04) != 0) buttons |= GamepadButtons.MicMute;
+            // DualSense Edge (0x0DF2) hardware extension bits (buttons[2] bits 4..7 per hid-playstation / SDL_hidapi_ps5)
+            if ((b2 & 0x10) != 0) buttons |= GamepadButtons.DualSenseFnLeft;
+            if ((b2 & 0x20) != 0) buttons |= GamepadButtons.DualSenseFnRight;
+            if ((b2 & 0x40) != 0) buttons |= GamepadButtons.DualSensePaddleLeft;
+            if ((b2 & 0x80) != 0) buttons |= GamepadButtons.DualSensePaddleRight;
+        }
 
         if (report.Length > off + 52)
         {
@@ -228,25 +330,51 @@ public static class DualSenseProtocol
         Span<byte> p,
         in HapticFrame frame,
         bool updateRightTrigger,
-        bool updateLeftTrigger)
+        bool updateLeftTrigger,
+        DualSenseBodyRumbleMode bodyMode)
     {
-        // Byte 0: validFlag0 — 0x01 (compatible vibration) | 0x02 (haptics enable) | 0x04 (R2) | 0x08 (L2)
-        byte flag0 = 0x03;
-        if (updateRightTrigger) flag0 |= 0x04;
-        if (updateLeftTrigger) flag0 |= 0x08;
+        // Byte 0: validFlag0 —
+        //   VibrationV2 (DualSense Edge 0x0DF2 & DualSense fw >= 2.21):
+        //     valid_flag0 = 0x02 (HAPTICS_SELECT), valid_flag2 (p[38]) = 0x04 (COMPATIBLE_VIBRATION2)
+        //   LegacyV1 (older DualSense):
+        //     valid_flag0 = 0x01 (COMPATIBLE_VIBRATION) | 0x02 (HAPTICS_SELECT)
+        //   AudioHapticsRelease (one-shot switch to 48 kHz USB audio ch 3/4):
+        //     valid_flag0 = 0x01 (gracefully ends HID rumble without HAPTICS_SELECT), zero motors
+        //   AudioHapticsPassthrough (ongoing trigger-only updates while USB audio drives voice coils):
+        //     valid_flag0 = trigger bits only, valid_flag2 = 0x00
+        byte flag0 = bodyMode switch
+        {
+            DualSenseBodyRumbleMode.VibrationV2 => ValidFlag0HapticsSelect,
+            DualSenseBodyRumbleMode.AudioHapticsRelease => ValidFlag0CompatibleVibration,
+            DualSenseBodyRumbleMode.AudioHapticsPassthrough => 0x00,
+            _ => (byte)(ValidFlag0CompatibleVibration | ValidFlag0HapticsSelect)
+        };
+        if (updateRightTrigger) flag0 |= ValidFlag0RightTrigger;
+        if (updateLeftTrigger) flag0 |= ValidFlag0LeftTrigger;
         p[0] = flag0;
         p[1] = 0x00;
 
         // DualSense standard rumble mapping: p[2] = right (high-freq), p[3] = left (low-freq)
-        // Voice-coil actuators are highly sensitive to tiny signals; gate sub-4% noise cleanly to zero.
-        p[2] = EncodeDualSenseBodyMotor(frame.BodyHighMotor);
-        p[3] = EncodeDualSenseBodyMotor(frame.BodyLowMotor);
+        if (bodyMode is DualSenseBodyRumbleMode.LegacyV1 or DualSenseBodyRumbleMode.VibrationV2)
+        {
+            p[2] = EncodeDualSenseBodyMotor(frame.BodyHighMotor);
+            p[3] = EncodeDualSenseBodyMotor(frame.BodyLowMotor);
+        }
+        else
+        {
+            p[2] = 0;
+            p[3] = 0;
+        }
 
         // Adaptive trigger blocks: R2 at p[10..21], L2 at p[21..32]
         if (updateRightTrigger)
             EncodeTriggerBlock(frame.RightTrigger, p.Slice(10, 11));
         if (updateLeftTrigger)
             EncodeTriggerBlock(frame.LeftTrigger, p.Slice(21, 11));
+
+        // Byte 38: validFlag2 — COMPATIBLE_VIBRATION2 (0x04) for DualSense Edge & newer DualSense firmware
+        if (bodyMode == DualSenseBodyRumbleMode.VibrationV2)
+            p[CommonPayloadValidFlag2Offset] = ValidFlag2CompatibleVibration2;
     }
 
     private static byte EncodeDualSenseBodyMotor(float value01)
@@ -257,7 +385,7 @@ public static class DualSenseProtocol
             return 0;
 
         float rescaled = (v - noiseGate) / (1f - noiseGate);
-        float shaped = MathF.Pow(rescaled, 1.12f);
+        float shaped = MathF.Pow(rescaled, 1.05f);
         return (byte)Math.Clamp((int)MathF.Round(shaped * 255f), 1, 255);
     }
 

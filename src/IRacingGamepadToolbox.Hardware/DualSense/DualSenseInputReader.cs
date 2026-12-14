@@ -35,7 +35,9 @@ public sealed class DualSenseInputReader : IPhysicalInputReader
     private volatile bool _streamHealthy;
 
     public string ReaderId => "dualsense-hid-reader";
-    public string DeviceName => _deviceInfo is null ? "未连接" : $"PS5 DualSense ({(_deviceInfo.IsBluetooth ? "BT" : "USB")})";
+    public string DeviceName => _deviceInfo is null
+        ? "未连接"
+        : $"{(DualSenseProtocol.IsDualSenseEdge(_deviceInfo.ProductId) ? "PS5 DualSense Edge" : "PS5 DualSense")} ({(_deviceInfo.IsBluetooth ? "BT" : "USB")})";
     public bool IsConnected => _streamHealthy && _handle is { IsInvalid: false, IsClosed: false };
     public int? LastBatteryPercent { get; private set; }
 

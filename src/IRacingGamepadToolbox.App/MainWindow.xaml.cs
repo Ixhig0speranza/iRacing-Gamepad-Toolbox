@@ -62,9 +62,19 @@ public partial class MainWindow : Window, IDisposable
         ProfilesPage.ProfileSelectionChanged += OnProfileChanged;
 
         _engine.ActiveProfileAutoSwitched += profile =>
-            Dispatcher.BeginInvoke(() => OnProfileChanged(profile));
+            Dispatcher.BeginInvoke(() =>
+            {
+                OnProfileChanged(profile);
+                ProfilesPage.ReloadAll();
+            });
         _engine.ActiveParameterFamilyChanged += family =>
             Dispatcher.BeginInvoke(() => TriggerHapticsPage.SetActiveParameterFamily(family));
+        _engine.SettingsUpdated += settings =>
+            Dispatcher.BeginInvoke(() =>
+            {
+                BodyRumblePage.SyncSettings(settings);
+                ProfilesPage.ReloadAll();
+            });
 
         SourceInitialized += MainWindow_SourceInitialized;
         StateChanged += MainWindow_StateChanged;

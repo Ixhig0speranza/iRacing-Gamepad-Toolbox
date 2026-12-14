@@ -12,6 +12,7 @@ public static class BuiltInProfiles
     public static IReadOnlyList<AppProfile> CreateAll() =>
     [
         CreateIRacingNative(),
+        CreateSoftLinear(),
         CreateForwardRimSteering(),
         CreateLmuStyle(),
         CreateForza8Style(),
@@ -105,6 +106,90 @@ public static class BuiltInProfiles
                 new CurvePoint(0.804, 0.696),
                 new CurvePoint(1.000, 1.000)
             ]
+        }
+    };
+
+    public static AppProfile CreateSoftLinear() => new()
+    {
+        Id = "dse-soft-linear",
+        Name = "柔和线性设置",
+        Description = "柔和耐跑、极轻扳机阻尼：L2/R2 前段零阻尼且动态变重极微，不干扰循迹刹车与出弯半油门线性控制；机身采用对称柔和增益，保留细腻清晰的推头/甩尾与路肩纹理。",
+        CarMatchKeywords = [],
+        Input = new InputRemapperConfig
+        {
+            EnableVirtualRemapper = false,
+            TargetPollRateHz = 250,
+            LeftStick = new StickTuningConfig
+            {
+                InnerDeadzone = 0.02f,
+                OuterSaturation = 0.99f,
+                DeadzoneMode = DeadzoneMode.Radial,
+                MaxOutputX = DefaultSteeringMaxOutputX,
+                SpeedSensitivity = 0.0f,
+                SteeringRateLimit = 0.0f,
+                Curve = new AxisCurveSettings
+                {
+                    Mode = CurveMode.Linear,
+                    ControlPoints =
+                    [
+                        new CurvePoint(0.0, 0.0),
+                        new CurvePoint(0.25, 0.25),
+                        new CurvePoint(0.50, 0.50),
+                        new CurvePoint(0.75, 0.75),
+                        new CurvePoint(1.0, 1.0)
+                    ]
+                }
+            },
+            RightStick = new StickTuningConfig { InnerDeadzone = 0.05f, OuterSaturation = 0.98f },
+            LeftTrigger = new TriggerAxisTuningConfig { InnerDeadzone = 0.01f, OuterSaturation = 0.99f },
+            RightTrigger = new TriggerAxisTuningConfig { InnerDeadzone = 0.01f, OuterSaturation = 0.99f }
+        },
+        Triggers = new TriggerHapticsConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 0.72f,
+            PureVibrationMode = false,
+            LeftTrigger = new LeftTriggerEffectsConfig
+            {
+                AbsPulse = new TriggerVibrationEffectConfig { Gain = 0.75f, Threshold = 0.06f, MinFrequencyHz = 14f, MaxFrequencyHz = 22f },
+                NonAbsLockup = new TriggerVibrationEffectConfig { Gain = 0.78f, Threshold = 0.12f, MinFrequencyHz = 12f, MaxFrequencyHz = 20f },
+                BrakeOnKerb = new TriggerVibrationEffectConfig { Gain = 0.55f, Threshold = 0.16f, MinFrequencyHz = 14f, MaxFrequencyHz = 24f },
+                ProgressiveDamping = new TriggerDampingConfig { Enabled = true, BaseStrength = 0.08f, StartPosition = 0.22f, DynamicStiffening = 0.16f }
+            },
+            RightTrigger = new RightTriggerEffectsConfig
+            {
+                TractionControl = new TriggerVibrationEffectConfig { Gain = 0.72f, Threshold = 0.06f, MinFrequencyHz = 18f, MaxFrequencyHz = 30f },
+                Wheelspin = new TriggerVibrationEffectConfig { Gain = 0.70f, Threshold = 0.14f, MinFrequencyHz = 16f, MaxFrequencyHz = 28f },
+                PowerOversteer = new TriggerVibrationEffectConfig { Gain = 0.75f, Threshold = 0.18f, MinFrequencyHz = 18f, MaxFrequencyHz = 30f },
+                GearShiftKick = new TriggerVibrationEffectConfig { Gain = 0.65f, PulseDurationMs = 65f, MinFrequencyHz = 22f, MaxFrequencyHz = 22f },
+                RedlineCue = new TriggerVibrationEffectConfig { Gain = 0.45f, Threshold = 0.88f, MinFrequencyHz = 28f, MaxFrequencyHz = 36f },
+                ThrottleDamping = new TriggerDampingConfig { Enabled = true, BaseStrength = 0.05f, StartPosition = 0.30f, DynamicStiffening = 0.12f }
+            }
+        },
+        Body = new BodyRumbleConfig
+        {
+            MasterEnabled = true,
+            MasterGain = 0.82f,
+            LeftLowMotorGain = 1.00f,
+            RightHighMotorGain = 1.00f,
+            ResponseGamma = 1.05f,
+            SmoothingTimeMs = 22f,
+            LowSpeedMuteKph = 4.0f,
+            RoadDetailGain = 0.85f,
+            EnableLeftRightSpatialPan = true,
+            TireSlipPanStrength = 0.90f,
+            KerbImpactPanStrength = 0.90f,
+            AsymmetricMotorCompensation = 1.00f,
+            GripTension = new BodyEffectConfig { Gain = 0.85f, HighLowBalance = 0.30f },
+            Understeer = new BodyEffectConfig { Gain = 1.10f, HighLowBalance = 0.75f },
+            Oversteer = new BodyEffectConfig { Gain = 1.15f, HighLowBalance = 0.45f },
+            BrakeLockupAbs = new BodyEffectConfig { Gain = 0.35f, HighLowBalance = 0.50f },
+            Wheelspin = new BodyEffectConfig { Gain = 0.75f, HighLowBalance = 0.75f },
+            TireScrub = new BodyEffectConfig { Gain = 0.62f, HighLowBalance = 0.38f },
+            KerbAndOffTrack = new BodyEffectConfig { Gain = 1.40f, HighLowBalance = 0.52f },
+            SuspensionImpact = new BodyEffectConfig { Gain = 1.45f, HighLowBalance = 0.20f },
+            EngineRpm = new BodyEffectConfig { Enabled = false, Gain = 0.18f, HighLowBalance = 0.45f },
+            BrakePitchLoad = new BodyEffectConfig { Gain = 0.48f, HighLowBalance = 0.25f }
         }
     };
 

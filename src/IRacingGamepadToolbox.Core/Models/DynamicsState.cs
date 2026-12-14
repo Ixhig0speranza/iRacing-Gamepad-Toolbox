@@ -47,4 +47,10 @@ public readonly record struct DynamicsState
     // Raw flags used by waveform pitch/cadence selection
     public bool AbsActiveFlag { get; init; }
     public float KerbPitchHintHz { get; init; }
+
+    // Real 360 Hz telemetry sub-tick waveforms for direct 48 kHz HD voice-coil replay
+    public int TelemetryTick { get; init; }
+    public SubTickWave6 RoadWaveLeft360 { get; init; }
+    public SubTickWave6 RoadWaveRight360 { get; init; }
+    public SubTickWave6 SteerFfbWave360 { get; init; }
 }

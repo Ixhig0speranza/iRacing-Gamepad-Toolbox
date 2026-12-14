@@ -169,6 +169,13 @@ public static class IRacingSharedMemoryParser
         bool hasSubTickRoll = TryReadSubTickShock(row, vars, "RollRate_ST", rollRate, out float rollPeak, out float rollSpan);
         bool hasSubTickPitch = TryReadSubTickShock(row, vars, "PitchRate_ST", pitchRate, out float pitchPeak, out float pitchSpan);
 
+        // Extract raw 6-sample 360 Hz physical waveforms for direct 48 kHz DualSense HD voice-coil playback
+        ExtractSubTickRoadWaves(
+            row, vars, speed, vertAccel, rollRate, steerTorque,
+            out var roadWaveLeft360,
+            out var roadWaveRight360,
+            out var steerFfbWave360);
+
         return new TelemetryFrame
         {
             SessionTime = ReadDouble(row, vars, "SessionTime"),
@@ -228,6 +235,9 @@ public static class IRacingSharedMemoryParser
             HasSubTickPitchRate = hasSubTickPitch,
             PitchRatePeak = pitchPeak,
             PitchRateSpan = pitchSpan,
+            RoadWaveLeft360 = roadWaveLeft360,
+            RoadWaveRight360 = roadWaveRight360,
+            SteerFfbWave360 = steerFfbWave360,
             BrakePressLF = ReadFloat(row, vars, "LFbrakeLinePress"),
             BrakePressRF = ReadFloat(row, vars, "RFbrakeLinePress"),
             BrakePressLR = ReadFloat(row, vars, "LRbrakeLinePress"),
@@ -335,6 +345,116 @@ public static class IRacingSharedMemoryParser
 
         minVal = mn;
         maxVal = mx;
+        return true;
+    }
+
+    private static void ExtractSubTickRoadWaves(
+        ReadOnlySpan<byte> row,
+        IReadOnlyDictionary<string, IRacingVarDesc> vars,
+        float speedMs,
+        float vertAccel,
+        float rollRate,
+        float steerTorque,
+        out SubTickWave6 roadLeft,
+        out SubTickWave6 roadRight,
+        out SubTickWave6 steerFfb)
+    {
+        roadLeft = default;
+        roadRight = default;
+        steerFfb = default;
+
+        if (speedMs < 1.5f)
+            return;
+
+        Span<float> lf = stackalloc float[6];
+        Span<float> rf = stackalloc float[6];
+        Span<float> lr = stackalloc float[6];
+        Span<float> rr = stackalloc float[6];
+        bool hasLf = TryReadSubTickArray6(row, vars, "LFshockVel_ST", lf);
+        bool hasRf = TryReadSubTickArray6(row, vars, "RFshockVel_ST", rf);
+        bool hasLr = TryReadSubTickArray6(row, vars, "LRshockVel_ST", lr);
+        bool hasRr = TryReadSubTickArray6(row, vars, "RRshockVel_ST", rr);
+
+        // 1. Real 360 Hz steering-column FFB AC waveform (available live on ALL iRacing cars)
+        Span<float> stq = stackalloc float[6];
+        if (TryReadSubTickArray6(row, vars, "SteeringWheelTorque_ST", stq))
+        {
+            float mean = (stq[0] + stq[1] + stq[2] + stq[3] + stq[4] + stq[5]) / 6f;
+            float invScale = 1f / 3.8f;
+            steerFfb = new SubTickWave6(
+                Math.Clamp((stq[0] - mean) * invScale, -1f, 1f),
+                Math.Clamp((stq[1] - mean) * invScale, -1f, 1f),
+                Math.Clamp((stq[2] - mean) * invScale, -1f, 1f),
+                Math.Clamp((stq[3] - mean) * invScale, -1f, 1f),
+                Math.Clamp((stq[4] - mean) * invScale, -1f, 1f),
+                Math.Clamp((stq[5] - mean) * invScale, -1f, 1f),
+                IsValid: true);
+        }
+
+        // 2. Real 360 Hz Left/Right wheel & chassis surface waves
+        if (hasLf && hasRf)
+        {
+            Span<float> left = stackalloc float[6];
+            Span<float> right = stackalloc float[6];
+            for (int k = 0; k < 6; k++)
+            {
+                float l = hasLr ? (lf[k] * 0.65f) + (lr[k] * 0.35f) : lf[k];
+                float r = hasRr ? (rf[k] * 0.65f) + (rr[k] * 0.35f) : rf[k];
+                left[k] = Math.Clamp(l / 0.42f, -1f, 1f);
+                right[k] = Math.Clamp(r / 0.42f, -1f, 1f);
+            }
+            roadLeft = new SubTickWave6(left[0], left[1], left[2], left[3], left[4], left[5], IsValid: true);
+            roadRight = new SubTickWave6(right[0], right[1], right[2], right[3], right[4], right[5], IsValid: true);
+            return;
+        }
+
+        // Fallback for iRacing cars with disk-only ShockVel (e.g. GT3 live):
+        // Reconstruct stereo 360 Hz road micro-waves from live VertAccel_ST + RollRate_ST!
+        Span<float> va = stackalloc float[6];
+        Span<float> rrSt = stackalloc float[6];
+        bool hasVa = TryReadSubTickArray6(row, vars, "VertAccel_ST", va);
+        bool hasRoll = TryReadSubTickArray6(row, vars, "RollRate_ST", rrSt);
+        if (hasVa || hasRoll)
+        {
+            float vaMean = hasVa ? (va[0] + va[1] + va[2] + va[3] + va[4] + va[5]) / 6f : vertAccel;
+            float rrMean = hasRoll ? (rrSt[0] + rrSt[1] + rrSt[2] + rrSt[3] + rrSt[4] + rrSt[5]) / 6f : rollRate;
+            Span<float> left = stackalloc float[6];
+            Span<float> right = stackalloc float[6];
+            for (int k = 0; k < 6; k++)
+            {
+                float vAc = hasVa ? (va[k] - vaMean) / 5.5f : 0f;
+                float rAc = hasRoll ? (rrSt[k] - rrMean) / 0.48f : 0f;
+                left[k] = Math.Clamp(vAc + rAc, -1f, 1f);
+                right[k] = Math.Clamp(vAc - rAc, -1f, 1f);
+            }
+            roadLeft = new SubTickWave6(left[0], left[1], left[2], left[3], left[4], left[5], IsValid: true);
+            roadRight = new SubTickWave6(right[0], right[1], right[2], right[3], right[4], right[5], IsValid: true);
+        }
+    }
+
+    private static bool TryReadSubTickArray6(
+        ReadOnlySpan<byte> row,
+        IReadOnlyDictionary<string, IRacingVarDesc> vars,
+        string name,
+        Span<float> dst6)
+    {
+        if (!vars.TryGetValue(name, out var d) ||
+            d.Type != IRacingVarType.SinglePrecision ||
+            d.Offset < 0 ||
+            d.Count < 2 ||
+            d.Offset + (d.Count * 4) > row.Length)
+        {
+            return false;
+        }
+
+        int count = Math.Min(6, d.Count);
+        float last = 0f;
+        for (int k = 0; k < 6; k++)
+        {
+            if (k < count)
+                last = BinaryPrimitives.ReadSingleLittleEndian(row.Slice(d.Offset + (k * 4), 4));
+            dst6[k] = last;
+        }
         return true;
     }
 

@@ -88,6 +88,11 @@ public readonly record struct TelemetryFrame
     public float PitchRatePeak { get; init; }
     public float PitchRateSpan { get; init; }
 
+    // Real 360 Hz 6-sample physical road / steering-rack FFB waveforms for 48 kHz HD voice-coil replay
+    public SubTickWave6 RoadWaveLeft360 { get; init; }
+    public SubTickWave6 RoadWaveRight360 { get; init; }
+    public SubTickWave6 SteerFfbWave360 { get; init; }
+
     // Per-corner brake line pressures & kerb rumble pitch (public iRacing telemetry)
     public float BrakePressLF { get; init; }
     public float BrakePressRF { get; init; }
