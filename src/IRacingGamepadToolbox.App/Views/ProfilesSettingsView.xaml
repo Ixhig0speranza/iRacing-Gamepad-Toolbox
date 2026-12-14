@@ -25,14 +25,30 @@
 
                         <CheckBox x:Name="AutoSwitchCarCheck" Content="按 iRacing 车型自动切换预设" Margin="0,0,0,14" Checked="Settings_Changed" Unchecked="Settings_Changed" />
 
-                        <WrapPanel>
-                            <Button x:Name="NewProfileBtn" Content="新建预设" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Click="NewProfile_Click" />
-                            <Button x:Name="DuplicateProfileBtn" Content="复制预设" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="DuplicateProfile_Click" />
-                            <Button x:Name="DeleteProfileBtn" Content="删除预设" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="DeleteProfile_Click" />
-                            <Button x:Name="ImportJsonBtn" Content="导入 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="ImportJson_Click" />
-                            <Button x:Name="ExportJsonBtn" Content="导出 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="ExportJson_Click" />
-                            <Button x:Name="ResetBuiltInBtn" Content="恢复默认" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="ResetBuiltIn_Click" />
-                        </WrapPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="8" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Row 1: Create / Duplicate / Delete -->
+                            <Button x:Name="NewProfileBtn" Grid.Row="0" Grid.Column="0" Content="新建预设" Style="{StaticResource AccentButton}" Padding="10,8" Click="NewProfile_Click" />
+                            <Button x:Name="DuplicateProfileBtn" Grid.Row="0" Grid.Column="2" Content="复制预设" Style="{StaticResource SubtleButton}" Padding="10,8" Click="DuplicateProfile_Click" />
+                            <Button x:Name="DeleteProfileBtn" Grid.Row="0" Grid.Column="4" Content="删除预设" Style="{StaticResource SubtleButton}" Padding="10,8" Click="DeleteProfile_Click" />
+
+                            <!-- Row 2: Import / Export / Reset -->
+                            <Button x:Name="ImportJsonBtn" Grid.Row="2" Grid.Column="0" Content="导入 JSON" Style="{StaticResource SubtleButton}" Padding="10,8" Click="ImportJson_Click" />
+                            <Button x:Name="ExportJsonBtn" Grid.Row="2" Grid.Column="2" Content="导出 JSON" Style="{StaticResource SubtleButton}" Padding="10,8" Click="ExportJson_Click" />
+                            <Button x:Name="ResetBuiltInBtn" Grid.Row="2" Grid.Column="4" Content="恢复默认" Style="{StaticResource SubtleButton}" Padding="10,8" Click="ResetBuiltIn_Click" />
+                        </Grid>
                     </StackPanel>
                 </Border>
 
