@@ -13,6 +13,7 @@ public enum ControllerTransport
     None = 0,
     UsbHid = 1,
     BluetoothHid = 2,
+    DsxUdp = 3,
     GameInput = 4,
     XInput = 5
 }

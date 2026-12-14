@@ -8,6 +8,7 @@ public enum PreferredTriggerRoute
 {
     Auto = 0,
     DualSenseNativeHid = 1,
+    DsxUdp = 2,
     XboxOneNative = 3,
     XInputFallback = 5
 }
@@ -25,6 +26,7 @@ public sealed class PreferredTriggerRouteJsonConverter : JsonConverter<Preferred
             return num switch
             {
                 1 => PreferredTriggerRoute.DualSenseNativeHid,
+                2 => PreferredTriggerRoute.DsxUdp,
                 3 or 4 or 6 => PreferredTriggerRoute.XboxOneNative,
                 5 => PreferredTriggerRoute.XInputFallback,
                 _ => PreferredTriggerRoute.Auto
@@ -41,6 +43,10 @@ public sealed class PreferredTriggerRouteJsonConverter : JsonConverter<Preferred
                 text.Equals("DS5", StringComparison.OrdinalIgnoreCase))
                 return PreferredTriggerRoute.DualSenseNativeHid;
 
+            if (text.Equals("DsxUdp", StringComparison.OrdinalIgnoreCase) ||
+                text.Equals("DS5Wireless", StringComparison.OrdinalIgnoreCase))
+                return PreferredTriggerRoute.DsxUdp;
+
             if (text.Equals("XboxOneNative", StringComparison.OrdinalIgnoreCase) ||
                 text.Equals("XboxOneAuto", StringComparison.OrdinalIgnoreCase) ||
                 text.Equals("XboxOneBluetoothHid", StringComparison.OrdinalIgnoreCase) ||
@@ -51,7 +57,6 @@ public sealed class PreferredTriggerRouteJsonConverter : JsonConverter<Preferred
             if (text.Equals("XInputFallback", StringComparison.OrdinalIgnoreCase))
                 return PreferredTriggerRoute.XInputFallback;
 
-            // Legacy DsxUdp or unknown values migrate smoothly to Auto
             return PreferredTriggerRoute.Auto;
         }
 

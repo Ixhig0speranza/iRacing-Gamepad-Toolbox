@@ -87,25 +87,32 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Right: Route Notes (Moved from Profiles & Settings to align side-by-side with Controller Connection) -->
+                <!-- Right: Setup Guide (Wired Xbox/DS5 & Wireless DSX) -->
                 <Border Grid.Column="2" Style="{StaticResource StudioCard}">
                     <StackPanel>
-                        <TextBlock x:Name="RouteNotesTitle" Text="通道说明" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,12" />
-                        <Border Style="{StaticResource InnerPanel}" Padding="14,12" Margin="0,0,0,10">
-                            <TextBlock x:Name="RouteNoteDs5"
-                                       Text="• DS5：原生 USB / 蓝牙直连，支持机身双音圈、自适应物理阻尼与变频扳机振动，无需第三方映射软件。"
-                                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" />
+                        <TextBlock x:Name="SetupGuideTitle" Text="配置教程" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,12" />
+
+                        <Border Style="{StaticResource InnerPanel}" Padding="13,10" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock x:Name="WiredGuideHeader" Text="Xbox / DS5 有线配置" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,0,4" />
+                                <TextBlock x:Name="WiredGuideBody"
+                                           Text="连接手柄后选择「Xbox One」或「DS5有线连接」，无需第三方软件即可获得完整力反馈；如需自定义死区与曲线，安装 ViGEmBus 与 HidHide 并在「摇杆调校」开启重映射后校准一次即可。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+                            </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource InnerPanel}" Padding="14,12" Margin="0,0,0,10">
-                            <TextBlock x:Name="RouteNoteXbox"
-                                       Text="• Xbox One：有线 / 2.4G / 蓝牙统一原生四马达直驱，全屏后台稳定输出 LT / RT 扳机脉冲。"
-                                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" />
+
+                        <Border Style="{StaticResource InnerPanel}" Padding="13,10" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock x:Name="WirelessGuideHeader" Text="DS5 无线配置 · 需使用 DSX" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,4" />
+                                <TextBlock x:Name="WirelessGuideBody"
+                                           Text="无线使用 DS5 需先启动 DSX：在 DSX 设置中开启 UDP 传入端口 6969，并将模拟模式设为 Xbox 360；随后在此选择「DS5无线连接」，即可输出完整无线机身震动、扳机振动与物理阻尼。"
+                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+                            </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource InnerPanel}" Padding="14,12">
-                            <TextBlock x:Name="RouteNoteXInput"
-                                       Text="• 通用Xinput：兼容 Xbox 360 及普通两马达手柄，输出左右独立机身震动。"
-                                       FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" />
-                        </Border>
+
+                        <TextBlock x:Name="InGameGuideTip"
+                                   Text="提示：游玩 iRacing 时请关闭游戏内置手柄震动，避免覆盖本工具箱的左右独立定位与扳机反馈。"
+                                   FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" LineHeight="17" />
                     </StackPanel>
                 </Border>
             </Grid>

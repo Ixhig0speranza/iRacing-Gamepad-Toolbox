@@ -11,4 +11,5 @@ public static class HardwareModuleInfo
     public const ushort DualSenseEdgeProductId = 0x0DF2;
 
     public const ushort MicrosoftVendorId = 0x045E;
+    public const int DefaultDsxUdpPort = 6969;
 }

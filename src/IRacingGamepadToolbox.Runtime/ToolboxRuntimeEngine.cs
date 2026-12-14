@@ -411,16 +411,20 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                 bool readerCollidesWithVirtual = reader is XInputPhysicalReader xpr
                     && excludedSlot >= 0
                     && xpr.ConnectedSlot == excludedSlot;
-                bool readerFamilyMismatch = (activeFamily == ControllerFamily.DualSense && reader is XInputPhysicalReader)
-                    || (activeFamily is ControllerFamily.XboxOne or ControllerFamily.GenericXInput && reader is Hardware.DualSense.DualSenseInputReader);
+                bool dsxWirelessRoute = _settings.TriggerRoute == PreferredTriggerRoute.DsxUdp;
+                bool readerFamilyMismatch = dsxWirelessRoute
+                    ? reader is Hardware.DualSense.DualSenseInputReader
+                    : (activeFamily == ControllerFamily.DualSense && reader is XInputPhysicalReader)
+                      || (activeFamily is ControllerFamily.XboxOne or ControllerFamily.GenericXInput && reader is Hardware.DualSense.DualSenseInputReader);
 
                 if (readerCollidesWithVirtual ||
                     ((reader is null || !reader.IsConnected || readerFamilyMismatch) &&
                      (lastDeviceProbe == 0 || ((loopStart - lastDeviceProbe) / (double)Stopwatch.Frequency) >= probeCooldownSec)))
                 {
-                    // Avoid disrupting a working reader if the preferred family device isn't actually attached
+                    // Avoid fighting DSX for the Bluetooth DS5 HID handle when DS5 Wireless (DSX) route is selected
+                    bool allowRawHid = _settings.TriggerRoute != PreferredTriggerRoute.DsxUdp;
                     var nextReader = BackendRouter.OpenBestPhysicalReader(
-                        allowRawHid: true,
+                        allowRawHid: allowRawHid,
                         excludedXInputSlot: excludedSlot,
                         preferredFamily: activeFamily);
 
@@ -565,6 +569,9 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                             _backend.ReleaseAll();
                             outFrame = HapticFrame.Zero;
                         }
+
+                        if (_backend is Hardware.DualSense.DsxUdpBackend dsx)
+                            dsx.PollMaintenance(activeNow);
                     }
                 }
                 wasPreviouslyActive = activeNow;

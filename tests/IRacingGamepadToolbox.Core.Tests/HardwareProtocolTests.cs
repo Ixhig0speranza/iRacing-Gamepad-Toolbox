@@ -151,7 +151,7 @@ public sealed class HardwareProtocolTests
             var store = new ProfileStore(tempPath);
             store.LoadOrCreate();
 
-            Assert.Equal(PreferredTriggerRoute.Auto, store.Settings.TriggerRoute);
+            Assert.Equal(PreferredTriggerRoute.DsxUdp, store.Settings.TriggerRoute);
             var lmu = store.GetActiveProfile();
             Assert.Equal("lmu-style", lmu.Id);
             Assert.Equal(0.62f, lmu.Input.LeftStick.MaxOutputX, 1e-3f);
@@ -436,5 +436,28 @@ public sealed class HardwareProtocolTests
             if (File.Exists(tempPath))
                 File.Delete(tempPath);
         }
+    }
+
+    [Fact]
+    public void DsxUdpBackend_EncodesTriggerVibrationResistanceAndReleaseJson()
+    {
+        var vibFrame = new HapticFrame(
+            BodyLowMotor: 0.7f,
+            BodyHighMotor: 0.3f,
+            LeftTrigger: new TriggerCommand(
+                new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.1f, 0.4f, 0.8f),
+                new TriggerVibrationCommand(0.85f, 18f, 0.0f, 0.55f)),
+            RightTrigger: new TriggerCommand(
+                new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.12f, 0.2f, 0.6f),
+                default));
+
+        string json = DsxUdpBackend.EncodeFrameJson(in vibFrame, controllerIndex: 0);
+        // Left trigger takes vibration mode (17), Right trigger takes resistance mode (13)
+        Assert.True(json.Contains("[0,1,17,0,7,18]", StringComparison.Ordinal), $"Unexpected L2 DSX payload: {json}");
+        Assert.True(json.Contains("[0,2,13,1,5]", StringComparison.Ordinal), $"Unexpected R2 DSX payload: {json}");
+
+        string zeroJson = DsxUdpBackend.EncodeFrameJson(HapticFrame.Zero, controllerIndex: 0);
+        Assert.True(zeroJson.Contains("[0,1,0]", StringComparison.Ordinal) && zeroJson.Contains("[0,2,0]", StringComparison.Ordinal),
+            $"Expected Normal(0) release on both triggers, got: {zeroJson}");
     }
 }

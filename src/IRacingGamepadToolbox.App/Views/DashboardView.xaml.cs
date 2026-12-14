@@ -18,6 +18,7 @@ public partial class DashboardView : UserControl
     [
         PreferredTriggerRoute.Auto,
         PreferredTriggerRoute.DualSenseNativeHid,
+        PreferredTriggerRoute.DsxUdp,
         PreferredTriggerRoute.XboxOneNative,
         PreferredTriggerRoute.XInputFallback
     ];
@@ -41,16 +42,18 @@ public partial class DashboardView : UserControl
         RouteLabelText.Text = Loc.T("连接通道", "Route");
         ReconnectBtn.Content = Loc.T("重连手柄", "Reconnect");
 
-        RouteNotesTitle.Text = Loc.T("通道说明", "Route Notes");
-        RouteNoteDs5.Text = Loc.T(
-            "• DS5：原生 USB / 蓝牙直连，支持机身双音圈、自适应物理阻尼与变频扳机振动，无需第三方映射软件。",
-            "• DS5: Native USB / Bluetooth direct link with dual voice-coil grips, adaptive trigger damping, and variable-frequency trigger rumble.");
-        RouteNoteXbox.Text = Loc.T(
-            "• Xbox One：有线 / 2.4G / 蓝牙统一原生四马达直驱，全屏后台稳定输出 LT / RT 扳机脉冲。",
-            "• Xbox One: Unified wired / 2.4G / Bluetooth native HID 0x03 4-motor output with background-safe LT / RT impulse trigger pulses.");
-        RouteNoteXInput.Text = Loc.T(
-            "• 通用Xinput：兼容 Xbox 360 及普通两马达手柄，输出左右独立机身震动。",
-            "• Generic XInput: Compatible with Xbox 360 and standard 2-motor controllers for independent left/right grip rumble.");
+        SetupGuideTitle.Text = Loc.T("配置教程", "Setup Guide");
+        WiredGuideHeader.Text = Loc.T("Xbox / DS5 有线配置", "Xbox / DS5 Wired Setup");
+        WiredGuideBody.Text = Loc.T(
+            "连接手柄后选择「Xbox One」或「DS5有线连接」，无需第三方软件即可获得完整力反馈；如需自定义死区与曲线，安装 ViGEmBus 与 HidHide 并在「摇杆调校」开启重映射后校准一次即可。",
+            "Connect your controller and select Xbox One or DS5 Wired—no third-party app required for full haptics. For custom stick curves/deadzones, install ViGEmBus & HidHide, enable remapping in Stick Tuning, and calibrate once.");
+        WirelessGuideHeader.Text = Loc.T("DS5 无线配置 · 需使用 DSX", "DS5 Wireless Setup · Requires DSX");
+        WirelessGuideBody.Text = Loc.T(
+            "无线使用 DS5 需先启动 DSX：在 DSX 设置中开启 UDP 传入端口 6969，并将模拟模式设为 Xbox 360；随后在此选择「DS5无线连接」，即可输出完整无线机身震动、扳机振动与物理阻尼。",
+            "Wireless DS5 requires DSX: enable UDP incoming port 6969 in DSX and set controller emulation to Xbox 360 for iRacing. Then select DS5 Wireless here for full wireless grip rumble, adaptive damping, and trigger vibration.");
+        InGameGuideTip.Text = Loc.T(
+            "提示：游玩 iRacing 时请关闭游戏内置手柄震动，避免覆盖本工具箱的左右独立定位与扳机反馈。",
+            "Tip: Turn off iRacing's built-in gamepad vibration so it does not override the toolbox's L/R spatial rumble and trigger pulses.");
 
         RemappingSectionTitle.Text = Loc.T("手柄重映射", "Controller Remapping");
         AddWhitelistBtn.Content = Loc.T("加入白名单", "Add Whitelist");
@@ -192,7 +195,8 @@ public partial class DashboardView : UserControl
         _suppressRouteEvent = true;
         RouteComboBox.Items.Clear();
         RouteComboBox.Items.Add(Loc.T("自动侦测", "Auto Detect"));
-        RouteComboBox.Items.Add("DS5");
+        RouteComboBox.Items.Add(Loc.T("DS5有线连接", "DS5 Wired"));
+        RouteComboBox.Items.Add(Loc.T("DS5无线连接", "DS5 Wireless (DSX)"));
         RouteComboBox.Items.Add("Xbox One");
         RouteComboBox.Items.Add(Loc.T("通用Xinput", "Generic XInput"));
         int idx = Array.IndexOf(RouteOrder, selectedRoute);

@@ -11,10 +11,8 @@
 
                     <ListBox x:Name="ProfileListBox"
                              Height="210"
+                             Margin="0,0,0,14"
                              SelectionChanged="ProfileListBox_SelectionChanged" />
-
-                    <TextBlock x:Name="ProfileDescriptionText" Text="" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,12,0,6" />
-                    <TextBlock x:Name="ProfileKeywordsText" Text="" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
 
                     <CheckBox x:Name="AutoSwitchCarCheck" Content="按 iRacing 车型自动切换预设" Margin="0,0,0,14" Checked="Settings_Changed" Unchecked="Settings_Changed" />
 

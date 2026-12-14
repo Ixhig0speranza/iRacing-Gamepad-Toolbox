@@ -75,6 +75,13 @@ public static class Loc
 
         if (caps.Family == ControllerFamily.DualSense)
         {
+            if (caps.Transport == ControllerTransport.DsxUdp)
+            {
+                return rawName.Contains("已连通", StringComparison.Ordinal)
+                    ? "DS5 Wireless · DSX (127.0.0.1:6969) · Connected"
+                    : "DS5 Wireless · DSX (127.0.0.1:6969) · Waiting for DSX";
+            }
+
             string transport = caps.Transport == ControllerTransport.BluetoothHid ? "Bluetooth HID" : "USB HID";
             return rawName.Contains("Edge", StringComparison.OrdinalIgnoreCase)
                 ? $"DualSense Edge · {transport}"
@@ -103,24 +110,33 @@ public static class Loc
 
     public static string FormatCapabilityNote(HapticCapabilities caps, bool connected)
     {
-        if (!IsEnglish)
-            return string.IsNullOrWhiteSpace(caps.CapabilityNote)
-                ? "连接 DS5 或 XBOX 手柄后将自动识别硬件能力，并自动切换对应的力反馈参数。"
-                : caps.CapabilityNote;
-
         if (!connected)
-            return "Connect a DS5 or Xbox controller to detect hardware capabilities and auto-select matching haptic parameters.";
+        {
+            return T(
+                "连接方式：未检测到手柄 · 支持振动：连接后自动识别机身震动、扳机振动与物理阻尼",
+                "Connection: Not detected · Haptics: Auto-detects grip rumble, trigger vibration & damping upon connection");
+        }
 
         return caps.Family switch
         {
-            ControllerFamily.DualSense =>
-                "DS5 native HID direct link: dual voice-coil grips, adaptive trigger damping, and variable-frequency trigger vibration in fullscreen background.",
-            ControllerFamily.XboxOne => caps.Transport == ControllerTransport.GameInput
-                ? "Xbox One 4-motor via GameInput fallback. Use native HID 0x03 for guaranteed background trigger rumble while iRacing is fullscreen."
-                : "Xbox One native HID 0x03 4-motor direct link (wired / 2.4G / Bluetooth) with background-safe LT/RT impulse trigger vibration.",
-            ControllerFamily.GenericXInput =>
-                "Generic XInput supports dual left/right grip motors without independent trigger rumble motors.",
-            _ => "Connect a DS5 or Xbox controller to detect hardware capabilities and auto-select matching haptic parameters."
+            ControllerFamily.DualSense when caps.Transport == ControllerTransport.DsxUdp => T(
+                "连接方式：DSX 无线协同（UDP 6969） · 支持振动：机身双马达左右独立震动 + L2/R2 变频扳机振动与物理阻尼",
+                "Connection: DSX Wireless (UDP 6969) · Haptics: Independent L/R grip rumble + L2/R2 variable trigger vibration & damping"),
+            ControllerFamily.DualSense when caps.Transport == ControllerTransport.BluetoothHid => T(
+                "连接方式：蓝牙 HID 直连 · 支持振动：机身双音圈左右独立震动 + L2/R2 变频扳机振动与物理阻尼",
+                "Connection: Bluetooth HID Direct · Haptics: Independent L/R voice-coil grips + L2/R2 variable trigger vibration & damping"),
+            ControllerFamily.DualSense => T(
+                "连接方式：USB 有线直连 · 支持振动：机身双音圈左右独立震动 + L2/R2 变频扳机振动与物理阻尼",
+                "Connection: USB Wired Direct · Haptics: Independent L/R voice-coil grips + L2/R2 variable trigger vibration & damping"),
+            ControllerFamily.XboxOne => T(
+                "连接方式：有线 / 2.4G / 蓝牙直连 · 支持振动：机身双马达左右独立震动 + LT/RT 独立扳机振动",
+                "Connection: Wired / 2.4G / Bluetooth · Haptics: Independent L/R grip rumble + LT/RT impulse trigger vibration"),
+            ControllerFamily.GenericXInput => T(
+                "连接方式：通用 XInput 协议 · 支持振动：机身双马达左右独立震动（无独立扳机马达）",
+                "Connection: Generic XInput · Haptics: Independent L/R grip rumble (no independent trigger motors)"),
+            _ => T(
+                "连接方式：未检测到手柄 · 支持振动：连接后自动识别机身震动、扳机振动与物理阻尼",
+                "Connection: Not detected · Haptics: Auto-detects grip rumble, trigger vibration & damping upon connection")
         };
     }
 

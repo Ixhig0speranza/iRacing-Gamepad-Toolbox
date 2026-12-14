@@ -68,6 +68,10 @@ public static class BackendRouter
                 () => new DualSenseHidBackend(),
                 () => new XInputFallbackBackend(excludedXInputSlotProvider)
             ],
+            PreferredTriggerRoute.DsxUdp =>
+            [
+                () => new DsxUdpBackend(excludedSlotProvider: excludedXInputSlotProvider)
+            ],
             // Unified Xbox One 4-Motor Route: wired / 2.4G / Bluetooth HID 0x03 -> GameInput -> XInput fallback
             PreferredTriggerRoute.XboxOneNative =>
             [

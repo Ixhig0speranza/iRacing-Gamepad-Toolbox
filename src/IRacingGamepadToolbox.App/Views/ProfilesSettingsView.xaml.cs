@@ -94,11 +94,6 @@ public partial class ProfilesSettingsView : UserControl
 
     private void UpdateSelectedProfileInfo(AppProfile p)
     {
-        ProfileDescriptionText.Text = Loc.PresetDescription(p);
-        ProfileKeywordsText.Text = p.CarMatchKeywords.Count > 0
-            ? Loc.T($"自动匹配车型关键字: {string.Join(", ", p.CarMatchKeywords)}", $"Auto-match car keywords: {string.Join(", ", p.CarMatchKeywords)}")
-            : Loc.T("自动匹配车型关键字: 无", "Auto-match car keywords: None");
-
         bool isProtectedDefault = BuiltInProfiles.IsProtectedDefaultId(p.Id);
         DeleteProfileBtn.IsEnabled = !isProtectedDefault;
         DeleteProfileBtn.ToolTip = isProtectedDefault
