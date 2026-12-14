@@ -21,9 +21,7 @@
 - **简洁的现代化 UI，支持中英双语**。
 
 ### 快速使用（v1.0 单文件绿色版）
-1. 前往本仓库右侧 **Releases** 页面下载 `iRacing-Gamepad-Toolbox_v1.0_win-x64.zip` 并解压：
-   - 桌面主程序：`IRacingGamepadToolbox.exe`（单文件绿色版，双击即用）
-   - 硬件与遥测诊断工具：`IRacingGamepadToolbox.Probe.exe`
+1. 前往本仓库右侧 **Releases** 页面下载 `iRacing-Gamepad-Toolbox_v1.0_win-x64.zip` 并解压，双击 `IRacingGamepadToolbox.exe` 即可使用（单文件绿色版，无需安装）。
 2. **运行前提**：Windows 10 / 11 (x64) 已安装 [.NET 8.0 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0)。
 3. **游玩提醒**：在 Steam 中启动 iRacing 时请务必关闭 **Steam 输入**；如需自定义摇杆死区与曲线，请安装 **ViGEmBus** 与 **HidHide** 并在「摇杆调校」开启重映射。
 4. **更多文档**：[使用指南 (`docs/user-guide.md`)](docs/user-guide.md) · [架构说明 (`docs/architecture.md`)](docs/architecture.md)。
@@ -60,9 +58,7 @@ dotnet run --project tests/IRacingGamepadToolbox.Core.Tests -c Release
 - **Clean modern UI with live Chinese & English support**.
 
 ### Quick Start (v1.0 Portable Single-File)
-1. Download `iRacing-Gamepad-Toolbox_v1.0_win-x64.zip` from **Releases** and extract:
-   - Main app: `IRacingGamepadToolbox.exe` (portable single-file)
-   - Diagnostics CLI: `IRacingGamepadToolbox.Probe.exe`
+1. Download `iRacing-Gamepad-Toolbox_v1.0_win-x64.zip` from **Releases**, extract, and run `IRacingGamepadToolbox.exe` directly (portable single-file, no installer required).
 2. **Requirement**: Windows 10 / 11 (x64) with [.NET 8.0 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0).
 3. **Important Tips**: Disable **Steam Input** for iRacing. For custom stick deadzones and curves, install **ViGEmBus** and **HidHide**, then enable virtual remapping in **Stick Tuning**.
 4. **Docs**: [User Guide (`docs/user-guide.md`)](docs/user-guide.md) · [Architecture (`docs/architecture.md`)](docs/architecture.md).

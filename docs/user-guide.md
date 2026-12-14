@@ -7,9 +7,7 @@
 
 ## 一、快速上手（直接运行 v1.0 单文件绿色版）
 
-从 GitHub Releases 下载 `iRacing-Gamepad-Toolbox_v1.0_win-x64.zip` 并解压，包含以下文件：
-- **桌面图形化主程序（单文件）**：`IRacingGamepadToolbox.exe`
-- **硬件与遥测诊断工具（单文件）**：`IRacingGamepadToolbox.Probe.exe`
+从 GitHub Releases 下载 `iRacing-Gamepad-Toolbox_v1.0_win-x64.zip` 并解压，直接双击运行单文件主程序 `IRacingGamepadToolbox.exe` 即可。
 
 首次双击启动 `IRacingGamepadToolbox.exe` 后：
 1. 程序会自动在同目录生成 `iracing-gamepad-toolbox-config.json` 保存你的配置与预设（旧版 v0.1–v0.3 配置会自动平滑迁移，自定义曲线与中心偏移不会丢失）。
