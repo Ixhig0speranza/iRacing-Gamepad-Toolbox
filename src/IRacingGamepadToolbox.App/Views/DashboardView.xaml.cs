@@ -39,6 +39,8 @@ public partial class DashboardView : UserControl
     public void ApplyLanguage()
     {
         ConnectionSectionTitle.Text = Loc.T("手柄连接", "Controller Connection");
+        ConnModePrefixRun.Text = Loc.T("连接方式：", "Connection: ");
+        HapticsSupportPrefixRun.Text = Loc.T("支持震动：", "Haptics: ");
         RouteLabelText.Text = Loc.T("连接通道", "Route");
         ReconnectBtn.Content = Loc.T("重连手柄", "Reconnect");
 
@@ -101,7 +103,9 @@ public partial class DashboardView : UserControl
 
         var caps = snap.BackendCapabilities;
         BackendNameText.Text = Loc.FormatBackendName(snap.ActiveBackendName, caps, snap.BackendConnected);
-        CapabilityNoteText.Text = Loc.FormatCapabilityNote(caps, snap.BackendConnected);
+        var (connMode, hapticsSupport) = Loc.FormatConnectionDetails(caps, snap.BackendConnected);
+        ConnModeValueRun.Text = connMode;
+        HapticsSupportValueRun.Text = hapticsSupport;
 
         bool isXboxMode = snap.ActiveParameterFamily == ControllerFamily.XboxOne;
         string maskKey = isXboxMode ? "XboxIconMaskBrush" : "DualSenseIconMaskBrush";

@@ -67,79 +67,59 @@ public static class Loc
 
     public static string FormatBackendName(string rawName, HapticCapabilities caps, bool connected)
     {
-        if (!IsEnglish)
-            return rawName;
-
         if (!connected)
-            return "No compatible controller detected";
+            return T("未检测到手柄", "No Controller Detected");
 
-        if (caps.Family == ControllerFamily.DualSense)
+        return caps.Family switch
         {
-            if (caps.Transport == ControllerTransport.DsxUdp)
-            {
-                int lp = rawName.IndexOf('(');
-                int rp = rawName.IndexOf(')');
-                string ep = (lp >= 0 && rp > lp) ? rawName.Substring(lp + 1, rp - lp - 1) : "127.0.0.1:6969";
-                return rawName.Contains("已连通", StringComparison.Ordinal)
-                    ? $"DS5 Wireless · DSX ({ep}) · Connected"
-                    : $"DS5 Wireless · DSX ({ep}) · Waiting for DSX";
-            }
-
-            string transport = caps.Transport == ControllerTransport.BluetoothHid ? "Bluetooth HID" : "USB HID";
-            return rawName.Contains("Edge", StringComparison.OrdinalIgnoreCase)
-                ? $"DualSense Edge · {transport}"
-                : $"DualSense · {transport}";
-        }
-
-        if (caps.Family == ControllerFamily.XboxOne)
-        {
-            if (caps.Transport == ControllerTransport.GameInput)
-                return "Xbox One 4-Motor · GameInput";
-            return caps.Transport == ControllerTransport.BluetoothHid
-                ? "Xbox One 4-Motor · Bluetooth HID 0x03"
-                : "Xbox One 4-Motor · Native HID 0x03";
-        }
-
-        if (caps.Family == ControllerFamily.GenericXInput)
-        {
-            int idx = rawName.IndexOf('#');
-            return idx >= 0
-                ? $"Generic XInput · Slot {rawName[idx..]}"
-                : "Generic XInput Controller";
-        }
-
-        return rawName;
+            ControllerFamily.DualSense when caps.Transport == ControllerTransport.DsxUdp =>
+                T("检测到 DSX 无线连接", "DSX Wireless Connected"),
+            ControllerFamily.DualSense =>
+                T("检测到 DS5 有线连接", "DS5 Wired Connected"),
+            ControllerFamily.XboxOne =>
+                T("检测到 XBOX 连接", "XBOX Connected"),
+            ControllerFamily.GenericXInput =>
+                T("检测到手柄连接", "Controller Connected"),
+            _ => T("检测到手柄连接", "Controller Connected")
+        };
     }
 
-    public static string FormatCapabilityNote(HapticCapabilities caps, bool connected)
+    public static (string ConnectionMode, string HapticsSupport) FormatConnectionDetails(HapticCapabilities caps, bool connected)
     {
         if (!connected)
         {
-            return T(
-                "连接方式：未检测到手柄 · 支持振动：连接后自动识别机身震动、扳机振动与物理阻尼",
-                "Connection: Not detected · Haptics: Auto-detects grip rumble, trigger vibration & damping upon connection");
+            return (
+                T("等待接入 USB / 蓝牙 / 2.4G 或 DSX", "Waiting for USB / Bluetooth / 2.4G or DSX"),
+                T("连接后自动识别握把、扳机与阻尼能力", "Auto-detects grips, triggers & damping on connect")
+            );
         }
 
         return caps.Family switch
         {
-            ControllerFamily.DualSense when caps.Transport == ControllerTransport.DsxUdp => T(
-                "连接方式：DSX 无线协同（UDP 6969） · 支持振动：机身双马达左右独立震动 + L2/R2 变频扳机振动与物理阻尼",
-                "Connection: DSX Wireless (UDP 6969) · Haptics: Independent L/R grip rumble + L2/R2 variable trigger vibration & damping"),
-            ControllerFamily.DualSense when caps.Transport == ControllerTransport.BluetoothHid => T(
-                "连接方式：蓝牙 HID 直连 · 支持振动：机身双音圈左右独立震动 + L2/R2 变频扳机振动与物理阻尼",
-                "Connection: Bluetooth HID Direct · Haptics: Independent L/R voice-coil grips + L2/R2 variable trigger vibration & damping"),
-            ControllerFamily.DualSense => T(
-                "连接方式：USB 有线直连 · 支持振动：机身双音圈左右独立震动 + L2/R2 变频扳机振动与物理阻尼",
-                "Connection: USB Wired Direct · Haptics: Independent L/R voice-coil grips + L2/R2 variable trigger vibration & damping"),
-            ControllerFamily.XboxOne => T(
-                "连接方式：有线 / 2.4G / 蓝牙直连 · 支持振动：机身双马达左右独立震动 + LT/RT 独立扳机振动",
-                "Connection: Wired / 2.4G / Bluetooth · Haptics: Independent L/R grip rumble + LT/RT impulse trigger vibration"),
-            ControllerFamily.GenericXInput => T(
-                "连接方式：通用 XInput 协议 · 支持振动：机身双马达左右独立震动（无独立扳机马达）",
-                "Connection: Generic XInput · Haptics: Independent L/R grip rumble (no independent trigger motors)"),
-            _ => T(
-                "连接方式：未检测到手柄 · 支持振动：连接后自动识别机身震动、扳机振动与物理阻尼",
-                "Connection: Not detected · Haptics: Auto-detects grip rumble, trigger vibration & damping upon connection")
+            ControllerFamily.DualSense when caps.Transport == ControllerTransport.DsxUdp => (
+                T("DSX 无线协同（UDP 协议）", "DSX Wireless (UDP)"),
+                T("左右独立握把震动 + L2/R2 变频扳机振动与物理阻尼", "L/R independent grips + L2/R2 trigger rumble & damping")
+            ),
+            ControllerFamily.DualSense when caps.Transport == ControllerTransport.BluetoothHid => (
+                T("DS5 蓝牙直连（原生 HID）", "DS5 Bluetooth Direct (Native HID)"),
+                T("左右独立双音圈震动 + L2/R2 变频扳机振动与物理阻尼", "L/R voice-coil grips + L2/R2 trigger rumble & damping")
+            ),
+            ControllerFamily.DualSense => (
+                T("DS5 USB 有线直连（原生 HID）", "DS5 USB Wired Direct (Native HID)"),
+                T("左右独立双音圈震动 + L2/R2 变频扳机振动与物理阻尼", "L/R voice-coil grips + L2/R2 trigger rumble & damping")
+            ),
+            ControllerFamily.XboxOne => (
+                T("Xbox 有线 / 2.4G / 蓝牙直连（原生四马达）", "Xbox Wired / 2.4G / Bluetooth (Native 4-Motor)"),
+                T("左右独立握把震动 + LT/RT 独立扳机振动", "L/R independent grips + LT/RT impulse trigger rumble")
+            ),
+            ControllerFamily.GenericXInput => (
+                T("通用 XInput 协议连接", "Generic XInput Connection"),
+                T("左右独立握把双马达震动（无独立扳机马达）", "L/R independent dual grips (no trigger motors)")
+            ),
+            _ => (
+                T("标准手柄连接", "Standard Controller"),
+                T("机身左右握把震动", "Dual grip rumble")
+            )
         };
     }
 

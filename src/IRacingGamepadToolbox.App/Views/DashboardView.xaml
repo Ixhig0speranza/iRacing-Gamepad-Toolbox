@@ -14,79 +14,83 @@
 
                 <!-- Left: Controller & Haptic Channel -->
                 <Border Grid.Column="0" Style="{StaticResource StudioCard}">
-                    <DockPanel>
-                        <!-- Bottom-docked Channel Selector Row so Left card fills height cleanly with zero bottom gap -->
-                        <Border DockPanel.Dock="Bottom" Style="{StaticResource InnerPanel}" Padding="12,10" Margin="0,12,0,0">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Background="#15151B" BorderBrush="#262630" BorderThickness="1" CornerRadius="10" Width="46" Height="38" Margin="0,0,12,0">
+                                    <Rectangle x:Name="ControllerFamilyIcon"
+                                               Width="31" Height="22"
+                                               Fill="{StaticResource AccentCyanBrush}"
+                                               OpacityMask="{StaticResource DualSenseIconMaskBrush}"
+                                               RenderOptions.BitmapScalingMode="HighQuality" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="ConnectionSectionTitle" Text="手柄连接" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    <TextBlock x:Name="BackendNameText" Text="未检测到手柄" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                            <Border x:Name="AutoModeBadge"
+                                    Grid.Column="1"
+                                    Background="#0D262E"
+                                    BorderBrush="#1C5A6B"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="9,3"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    HorizontalAlignment="Right">
+                                <TextBlock x:Name="AutoModeBadgeText" Text="自动参数：DS5" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                            </Border>
+                        </Grid>
+
+                        <!-- Dedicated Two-Line High-Contrast Connection Mode & Supported Haptics -->
+                        <Border Style="{StaticResource InnerPanel}" Padding="12,10" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock TextWrapping="Wrap" LineHeight="19" Margin="0,0,0,5">
+                                    <Run x:Name="ConnModePrefixRun" Text="连接方式：" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                                    <Run x:Name="ConnModeValueRun" Text="等待接入 USB / 蓝牙 / 2.4G 或 DSX" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+                                </TextBlock>
+                                <TextBlock TextWrapping="Wrap" LineHeight="19">
+                                    <Run x:Name="HapticsSupportPrefixRun" Text="支持震动：" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" />
+                                    <Run x:Name="HapticsSupportValueRun" Text="连接后自动识别握把、扳机与阻尼能力" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 4 Hardware Capability Pills (Tightly paired above Channel Selector) -->
+                        <WrapPanel Margin="0,0,0,10">
+                            <Border x:Name="CapBodyBadge" CornerRadius="7" Padding="9,4" Margin="0,0,6,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
+                                <TextBlock x:Name="CapBodyText" Text="机身双马达" FontSize="11" />
+                            </Border>
+                            <Border x:Name="CapTrigVibBadge" CornerRadius="7" Padding="9,4" Margin="0,0,6,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
+                                <TextBlock x:Name="CapTrigVibText" Text="扳机振动" FontSize="11" />
+                            </Border>
+                            <Border x:Name="CapDampBadge" CornerRadius="7" Padding="9,4" Margin="0,0,6,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
+                                <TextBlock x:Name="CapDampText" Text="物理阻尼（仅DS5）" FontSize="11" />
+                            </Border>
+                            <Border x:Name="CapBgBadge" CornerRadius="7" Padding="9,4" Margin="0,0,0,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
+                                <TextBlock x:Name="CapBgText" Text="后台稳定" FontSize="11" />
+                            </Border>
+                        </WrapPanel>
+
+                        <!-- Channel Selector Row -->
+                        <Border Style="{StaticResource InnerPanel}" Padding="12,10">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="RouteLabelText" Grid.Column="0" Text="连接通道" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock x:Name="RouteLabelText" Grid.Column="0" Text="连接通道" FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
                                 <ComboBox x:Name="RouteComboBox" Grid.Column="1" MinWidth="120" SelectionChanged="RouteComboBox_SelectionChanged" />
                                 <Button x:Name="ReconnectBtn" Grid.Column="2" Content="重连手柄" Style="{StaticResource AccentButton}" Margin="8,0,0,0" Padding="12,7" Click="ReconnectButton_Click" />
                             </Grid>
                         </Border>
-
-                        <StackPanel>
-                            <Grid Margin="0,0,0,12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Border Background="#15151B" BorderBrush="#262630" BorderThickness="1" CornerRadius="10" Width="48" Height="38" Margin="0,0,12,0">
-                                        <Rectangle x:Name="ControllerFamilyIcon"
-                                                   Width="32" Height="23"
-                                                   Fill="{StaticResource AccentCyanBrush}"
-                                                   OpacityMask="{StaticResource DualSenseIconMaskBrush}"
-                                                   RenderOptions.BitmapScalingMode="HighQuality" />
-                                    </Border>
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock x:Name="ConnectionSectionTitle" Text="手柄连接" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock x:Name="BackendNameText" Text="正在检测已连接手柄..." FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
-                                    </StackPanel>
-                                </StackPanel>
-                                <Border x:Name="AutoModeBadge"
-                                        Grid.Column="1"
-                                        Background="#0D262E"
-                                        BorderBrush="#1C5A6B"
-                                        BorderThickness="1"
-                                        CornerRadius="10"
-                                        Padding="9,3"
-                                        Margin="8,0,0,0"
-                                        VerticalAlignment="Center"
-                                        HorizontalAlignment="Right">
-                                    <TextBlock x:Name="AutoModeBadgeText" Text="自动参数：DS5" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                                </Border>
-                            </Grid>
-
-                            <TextBlock x:Name="CapabilityNoteText"
-                                       Text="连接方式：未检测到手柄 · 支持振动：连接后自动识别机身震动、扳机振动与物理阻尼"
-                                       FontSize="12"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                       TextWrapping="Wrap"
-                                       LineHeight="19"
-                                       Margin="0,0,0,12" />
-
-                            <!-- 4 Hardware Capability Pills -->
-                            <WrapPanel>
-                                <Border x:Name="CapBodyBadge" CornerRadius="7" Padding="9,4" Margin="0,0,6,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
-                                    <TextBlock x:Name="CapBodyText" Text="机身双马达" FontSize="11" />
-                                </Border>
-                                <Border x:Name="CapTrigVibBadge" CornerRadius="7" Padding="9,4" Margin="0,0,6,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
-                                    <TextBlock x:Name="CapTrigVibText" Text="扳机振动" FontSize="11" />
-                                </Border>
-                                <Border x:Name="CapDampBadge" CornerRadius="7" Padding="9,4" Margin="0,0,6,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
-                                    <TextBlock x:Name="CapDampText" Text="物理阻尼（仅DS5）" FontSize="11" />
-                                </Border>
-                                <Border x:Name="CapBgBadge" CornerRadius="7" Padding="9,4" Margin="0,0,0,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
-                                    <TextBlock x:Name="CapBgText" Text="后台稳定" FontSize="11" />
-                                </Border>
-                            </WrapPanel>
-                        </StackPanel>
-                    </DockPanel>
+                    </StackPanel>
                 </Border>
 
                 <!-- Right: Setup Guide (Wider, Roomy, Concise) -->
