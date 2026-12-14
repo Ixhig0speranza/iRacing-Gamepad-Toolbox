@@ -65,12 +65,12 @@ public static class BackendRouter
         {
             PreferredTriggerRoute.DualSenseNativeHid =>
             [
-                () => new DualSenseHidBackend(),
+                () => new DualSenseHidBackend(usbOnly: false),
                 () => new XInputFallbackBackend(excludedXInputSlotProvider)
             ],
             PreferredTriggerRoute.DsxUdp =>
             [
-                () => new DsxUdpBackend(settings.DsxHost, settings.DsxPort, settings.DsxControllerIndex, excludedXInputSlotProvider)
+                () => new DsxUdpBackend(settings.DsxHost, settings.DsxPort, settings.DsxControllerIndex, excludedXInputSlotProvider, requireServerResponse: false)
             ],
             // Unified Xbox One 4-Motor Route: wired / 2.4G / Bluetooth HID 0x03 -> GameInput -> XInput fallback
             PreferredTriggerRoute.XboxOneNative =>
@@ -83,9 +83,11 @@ public static class BackendRouter
             [
                 () => new XInputFallbackBackend(excludedXInputSlotProvider)
             ],
-            _ => // Auto: DS5 native HID -> Xbox One native HID 0x03 -> GameInput -> Generic XInput fallback
+            _ => // Auto: DS5 USB Wired -> DS5 Wireless (DSX UDP if active) -> DS5 BT HID -> Xbox One HID 0x03 -> GameInput -> Generic XInput
             [
-                () => new DualSenseHidBackend(),
+                () => new DualSenseHidBackend(usbOnly: true),
+                () => new DsxUdpBackend(settings.DsxHost, settings.DsxPort, settings.DsxControllerIndex, excludedXInputSlotProvider, requireServerResponse: true),
+                () => new DualSenseHidBackend(usbOnly: false),
                 () => new XboxOneHidBackend(),
                 () => new GameInputBackend(),
                 () => new XInputFallbackBackend(excludedXInputSlotProvider)

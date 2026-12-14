@@ -18,6 +18,7 @@ public sealed class DualSenseHidBackend : IHapticBackend
         HardwareModuleInfo.DualSenseEdgeProductId
     ];
 
+    private readonly bool _usbOnly;
     private SafeFileHandle? _handle;
     private HidDeviceInfo? _deviceInfo;
     private readonly byte[] _usbBuf = new byte[DualSenseProtocol.UsbOutputReportLength];
@@ -32,6 +33,15 @@ public sealed class DualSenseHidBackend : IHapticBackend
     private long _lastRightTriggerTimestamp;
     private bool _hasSentInitialTriggers;
     private int _consecutiveWriteFailures;
+
+    public DualSenseHidBackend(bool usbOnly = false)
+    {
+        _usbOnly = usbOnly;
+    }
+
+    public static bool HasConnectedDevice(bool usbOnly = false) =>
+        Win32Hid.EnumerateHidDevices(HardwareModuleInfo.SonyVendorId, SupportedPids)
+            .Any(d => !usbOnly || !d.IsBluetooth);
 
     public string BackendId => "dualsense-hid";
     public bool IsConnected => _handle is { IsInvalid: false, IsClosed: false };
@@ -58,7 +68,9 @@ public sealed class DualSenseHidBackend : IHapticBackend
         Disconnect();
 
         var devices = Win32Hid.EnumerateHidDevices(HardwareModuleInfo.SonyVendorId, SupportedPids)
+            .Where(d => !_usbOnly || !d.IsBluetooth)
             .OrderByDescending(d => d.UsagePage == 0x01 && d.Usage is 0x05 or 0x04 ? 2 : 0)
+            .ThenBy(d => d.IsBluetooth ? 1 : 0)
             .ThenByDescending(d => d.OutputReportByteLength >= DualSenseProtocol.UsbOutputReportLength ? 1 : 0)
             .ToList();
         foreach (var dev in devices)

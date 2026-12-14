@@ -495,6 +495,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         long hzWindowStart = prevTick;
         int hzFrames = 0;
         long lastBackendProbe = 0;
+        long lastAutoTransportCheck = 0;
         string lastMatchedCarPath = string.Empty;
         bool wasPreviouslyActive = false;
 
@@ -507,6 +508,16 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                 prevTick = loopStart;
 
                 EnsureBackendConnected(loopStart, ref lastBackendProbe);
+
+                // Auto-route hot-switch watcher (every 2.5s): automatically switches between
+                // DS5 Wired (USB) <-> DS5 Wireless (DSX) when cable is plugged/unplugged even while idle!
+                if (_settings.TriggerRoute == PreferredTriggerRoute.Auto &&
+                    !_reconnectRequested &&
+                    ((loopStart - lastAutoTransportCheck) / (double)Stopwatch.Frequency) >= 2.5)
+                {
+                    lastAutoTransportCheck = loopStart;
+                    CheckAutoDs5HotSwitch();
+                }
 
                 // Select telemetry source: Offline simulator takes precedence when active
                 ITelemetrySource source = _offlineSim.IsConnected ? _offlineSim : _iracingSource;
@@ -636,6 +647,40 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                 _backend?.Dispose();
                 _backend = null;
             }
+        }
+    }
+
+    private void CheckAutoDs5HotSwitch()
+    {
+        ControllerTransport? curTransport = null;
+        ControllerFamily curFamily = ControllerFamily.Unknown;
+        lock (_backendLock)
+        {
+            if (_backend is { IsConnected: true })
+            {
+                curFamily = _backend.Capabilities.Family;
+                curTransport = _backend.Capabilities.Transport;
+            }
+        }
+
+        if (curFamily != ControllerFamily.DualSense)
+            return;
+
+        if (curTransport == ControllerTransport.UsbHid && !Hardware.DualSense.DualSenseHidBackend.HasConnectedDevice(usbOnly: true))
+        {
+            _log.Info("Backend", "检测到 DS5 有线已断开，自动重新侦测无线 DSX 或其他通道...");
+            _reconnectRequested = true;
+        }
+        else if (curTransport == ControllerTransport.DsxUdp && Hardware.DualSense.DualSenseHidBackend.HasConnectedDevice(usbOnly: true))
+        {
+            _log.Info("Backend", "检测到 DS5 已插入 USB 数据线，自动切换为 DS5 有线连接...");
+            _reconnectRequested = true;
+        }
+        else if (curTransport == ControllerTransport.BluetoothHid &&
+                 (!Hardware.DualSense.DualSenseHidBackend.HasConnectedDevice(usbOnly: false) ||
+                  Hardware.DualSense.DualSenseHidBackend.HasConnectedDevice(usbOnly: true)))
+        {
+            _reconnectRequested = true;
         }
     }
 

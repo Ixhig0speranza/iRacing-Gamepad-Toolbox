@@ -26,6 +26,7 @@ public sealed class DsxUdpBackend : IHapticBackend
     private readonly int _port;
     private readonly int _controllerIndex;
     private readonly Func<int>? _excludedSlotProvider;
+    private readonly bool _requireServerResponse;
     private UdpClient? _udp;
     private IPEndPoint? _endpoint;
 
@@ -45,8 +46,9 @@ public sealed class DsxUdpBackend : IHapticBackend
     private bool _remoteConnected;
 
     public string BackendId => "dsx-udp";
-    public bool IsConnected => _udp is not null;
+    public bool IsConnected => _udp is not null && (!_requireServerResponse || HasServerResponse);
     public bool HasServerResponse => _lastResponseTimestamp > 0 && ((Stopwatch.GetTimestamp() - _lastResponseTimestamp) / (double)Stopwatch.Frequency) < 8.0;
+    public bool IsRemoteControllerConnected => _remoteConnected;
 
     public string DisplayName => HasServerResponse
         ? $"DS5 无线连接 · DSX ({_host}:{_port}){(_remoteConnected ? " · 已连通" : "")}"
@@ -70,12 +72,14 @@ public sealed class DsxUdpBackend : IHapticBackend
         string host = "127.0.0.1",
         int port = HardwareModuleInfo.DefaultDsxUdpPort,
         int controllerIndex = 0,
-        Func<int>? excludedSlotProvider = null)
+        Func<int>? excludedSlotProvider = null,
+        bool requireServerResponse = false)
     {
         _host = string.IsNullOrWhiteSpace(host) ? "127.0.0.1" : host;
         _port = port is > 0 and <= 65535 ? port : HardwareModuleInfo.DefaultDsxUdpPort;
         _controllerIndex = Math.Max(0, controllerIndex);
         _excludedSlotProvider = excludedSlotProvider;
+        _requireServerResponse = requireServerResponse;
     }
 
     public bool TryConnect()
@@ -110,6 +114,20 @@ public sealed class DsxUdpBackend : IHapticBackend
                 DrainResponses();
                 if (HasServerResponse)
                     break;
+            }
+
+            if (_requireServerResponse)
+            {
+                bool hasBtDualSense = Win32Hid.EnumerateHidDevices(
+                    HardwareModuleInfo.SonyVendorId,
+                    [HardwareModuleInfo.DualSenseProductId, HardwareModuleInfo.DualSenseEdgeProductId])
+                    .Any(d => d.IsBluetooth);
+
+                if (!HasServerResponse || (!_remoteConnected && !hasBtDualSense))
+                {
+                    Dispose();
+                    return false;
+                }
             }
 
             return true;
