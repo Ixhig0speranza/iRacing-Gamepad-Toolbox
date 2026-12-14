@@ -28,9 +28,13 @@ public static class BackendRouter
         return null;
     }
 
-    public static IPhysicalInputReader? OpenBestPhysicalReader(bool allowRawHid, int excludedXInputSlot = -1)
+    public static IPhysicalInputReader? OpenBestPhysicalReader(
+        bool allowRawHid,
+        int excludedXInputSlot = -1,
+        ControllerFamily preferredFamily = ControllerFamily.Unknown)
     {
-        if (allowRawHid)
+        bool preferDs5 = allowRawHid && preferredFamily != ControllerFamily.XboxOne && preferredFamily != ControllerFamily.GenericXInput;
+        if (preferDs5)
         {
             var ds5 = new DualSenseInputReader();
             if (ds5.TryOpen())
@@ -42,6 +46,15 @@ public static class BackendRouter
         if (xinput.TryOpen(excludedXInputSlot))
             return xinput;
         xinput.Dispose();
+
+        // Fallback to DualSense HID if Xbox/XInput wasn't present even when preferredFamily was Xbox
+        if (allowRawHid && !preferDs5)
+        {
+            var ds5Fallback = new DualSenseInputReader();
+            if (ds5Fallback.TryOpen())
+                return ds5Fallback;
+            ds5Fallback.Dispose();
+        }
 
         return null;
     }

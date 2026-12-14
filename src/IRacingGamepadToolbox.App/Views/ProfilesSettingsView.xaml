@@ -26,7 +26,9 @@
                         <CheckBox x:Name="AutoSwitchCarCheck" Content="按 iRacing 车型自动切换预设" Margin="0,0,0,14" Checked="Settings_Changed" Unchecked="Settings_Changed" />
 
                         <WrapPanel>
-                            <Button Content="复制预设" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Click="DuplicateProfile_Click" />
+                            <Button Content="新建预设" Style="{StaticResource AccentButton}" Margin="0,0,8,8" Click="NewProfile_Click" />
+                            <Button Content="复制预设" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="DuplicateProfile_Click" />
+                            <Button x:Name="DeleteProfileBtn" Content="删除预设" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="DeleteProfile_Click" />
                             <Button Content="导入 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="ImportJson_Click" />
                             <Button Content="导出 JSON" Style="{StaticResource SubtleButton}" Margin="0,0,8,8" Click="ExportJson_Click" />
                             <Button Content="恢复默认" Style="{StaticResource SubtleButton}" Margin="0,0,0,8" Click="ResetBuiltIn_Click" />

@@ -27,6 +27,7 @@ public static class Win32Hid
     public const uint FileShareWrite = 0x00000002;
     public const uint OpenExisting = 3;
     public const uint FileAttributeNormal = 0x00000080;
+    public const uint FileFlagOverlapped = 0x40000000;
 
     private const uint DigcfPresent = 0x00000002;
     private const uint DigcfDeviceInterface = 0x00000010;
@@ -265,6 +266,12 @@ public static class Win32Hid
     {
         uint access = (read ? GenericRead : 0u) | (write ? GenericWrite : 0u);
         return CreateFile(devicePath, access, FileShareRead | FileShareWrite, IntPtr.Zero, OpenExisting, FileAttributeNormal, IntPtr.Zero);
+    }
+
+    public static SafeFileHandle OpenDeviceOverlapped(string devicePath, bool read, bool write)
+    {
+        uint access = (read ? GenericRead : 0u) | (write ? GenericWrite : 0u);
+        return CreateFile(devicePath, access, FileShareRead | FileShareWrite, IntPtr.Zero, OpenExisting, FileAttributeNormal | FileFlagOverlapped, IntPtr.Zero);
     }
 
     private static string ReadProductString(SafeFileHandle handle)

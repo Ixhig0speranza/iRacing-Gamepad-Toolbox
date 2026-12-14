@@ -21,6 +21,10 @@ public static class BuiltInProfiles
         CreateLightPureVibration()
     ];
 
+    public static bool IsBuiltInId(string profileId) =>
+        !string.IsNullOrWhiteSpace(profileId) &&
+        CreateAll().Any(p => string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase));
+
     public static StickTuningConfig CreateForwardRimLeftStickTuning() => new()
     {
         InnerDeadzone = 0.02f,

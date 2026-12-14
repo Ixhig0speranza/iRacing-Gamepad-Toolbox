@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Win32;
 using IRacingGamepadToolbox.Core.Models;
 using IRacingGamepadToolbox.Core.Profiles;
@@ -73,6 +74,10 @@ public partial class ProfilesSettingsView : UserControl
         ProfileKeywordsText.Text = p.CarMatchKeywords.Count > 0
             ? $"自动匹配车型关键字: {string.Join(", ", p.CarMatchKeywords)}"
             : "自动匹配车型关键字: 无";
+
+        bool isBuiltIn = BuiltInProfiles.IsBuiltInId(p.Id);
+        DeleteProfileBtn.IsEnabled = !isBuiltIn;
+        DeleteProfileBtn.ToolTip = isBuiltIn ? "内置预设不可删除，仅支持删除新建或复制的自定义预设" : "删除当前选中的自定义预设";
     }
 
     private void ProfileListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -91,21 +96,194 @@ public partial class ProfilesSettingsView : UserControl
         ProfileSelectionChanged?.Invoke(chosen);
     }
 
+    private void NewProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_engine is null) return;
+
+        int nextIndex = 1;
+        while (_engine.Store.Profiles.Any(p => string.Equals(p.Name, $"自定义预设 {nextIndex}", StringComparison.OrdinalIgnoreCase)))
+            nextIndex++;
+
+        if (!ShowNewPresetDialog($"自定义预设 {nextIndex}", _engine.CurrentProfile.Name, out string presetName, out bool useCurrentAsBase))
+            return;
+
+        bool keepRemapperState = _engine.CurrentProfile.Input.EnableVirtualRemapper;
+        AppProfile template = useCurrentAsBase ? _engine.CurrentProfile : BuiltInProfiles.CreateIRacingNative();
+        string id = $"custom-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..4]}";
+        var created = template with
+        {
+            Id = id,
+            Name = presetName,
+            Description = useCurrentAsBase ? $"基于「{_engine.CurrentProfile.Name}」新建的自定义预设。" : "基于「默认」模板新建的自定义预设。",
+            CarMatchKeywords = [],
+            Input = template.Input with { EnableVirtualRemapper = keepRemapperState }
+        };
+
+        _engine.ApplyProfileHot(created, persist: true);
+        _engine.Log.Info("Profile", $"新建预设: {created.Name}");
+        ReloadAll();
+        ProfileSelectionChanged?.Invoke(created);
+    }
+
     private void DuplicateProfile_Click(object sender, RoutedEventArgs e)
     {
         if (_engine is null) return;
         var cur = _engine.CurrentProfile;
-        string id = $"custom-{DateTime.Now:yyyyMMdd-HHmmss}";
+        string id = $"custom-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..4]}";
         var copy = cur with
         {
             Id = id,
-            Name = $"{cur.Name} · 自定义",
-            Description = $"基于「{cur.Name}」复制创建的个人自定义预设。",
+            Name = $"{cur.Name} · 副本",
+            Description = $"基于「{cur.Name}」复制创建的自定义预设。",
             CarMatchKeywords = []
         };
         _engine.ApplyProfileHot(copy, persist: true);
+        _engine.Log.Info("Profile", $"复制预设: {copy.Name}");
         ReloadAll();
         ProfileSelectionChanged?.Invoke(copy);
+    }
+
+    private void DeleteProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_engine is null) return;
+        var cur = _engine.CurrentProfile;
+        if (BuiltInProfiles.IsBuiltInId(cur.Id))
+        {
+            MessageBox.Show("内置预设不可删除，仅支持删除用户新建或复制的自定义预设。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var confirm = MessageBox.Show(
+            $"确定删除自定义预设「{cur.Name}」吗？此操作无法撤销。",
+            "删除预设",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes)
+            return;
+
+        bool keepRemapperState = cur.Input.EnableVirtualRemapper;
+        if (!_engine.Store.DeleteProfile(cur.Id))
+            return;
+
+        var fallback = _engine.Store.GetActiveProfile();
+        if (fallback.Input.EnableVirtualRemapper != keepRemapperState)
+            fallback = fallback with { Input = fallback.Input with { EnableVirtualRemapper = keepRemapperState } };
+
+        _engine.ApplyProfileHot(fallback, persist: true);
+        _engine.Log.Info("Profile", $"已删除预设: {cur.Name}，当前切换为: {fallback.Name}");
+        ReloadAll();
+        ProfileSelectionChanged?.Invoke(fallback);
+    }
+
+    private bool ShowNewPresetDialog(string defaultName, string currentProfileName, out string chosenName, out bool useCurrentAsBase)
+    {
+        chosenName = defaultName;
+        useCurrentAsBase = false;
+
+        var owner = Window.GetWindow(this);
+        var dlg = new Window
+        {
+            Title = "新建预设",
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = owner is not null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+            Owner = owner,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStyle = WindowStyle.None,
+            Background = new SolidColorBrush(Color.FromRgb(12, 12, 16)),
+            Foreground = (Brush)FindResource("TextPrimaryBrush")
+        };
+
+        var rootBorder = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(12, 12, 16)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(42, 42, 52)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(20)
+        };
+
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock
+        {
+            Text = "新建预设",
+            FontSize = 15,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("TextPrimaryBrush"),
+            Margin = new Thickness(0, 0, 0, 14)
+        });
+
+        stack.Children.Add(new TextBlock
+        {
+            Text = "预设名称",
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            Margin = new Thickness(0, 0, 0, 6)
+        });
+
+        var nameBox = new TextBox { Text = defaultName, Margin = new Thickness(0, 0, 0, 14) };
+        stack.Children.Add(nameBox);
+
+        stack.Children.Add(new TextBlock
+        {
+            Text = "初始模板",
+            FontSize = 12,
+            Foreground = (Brush)FindResource("TextSecondaryBrush"),
+            Margin = new Thickness(0, 0, 0, 6)
+        });
+
+        var templateCombo = new ComboBox { Margin = new Thickness(0, 0, 0, 18) };
+        templateCombo.Items.Add("从「默认」模板新建");
+        templateCombo.Items.Add($"基于当前「{currentProfileName}」新建");
+        templateCombo.SelectedIndex = 0;
+        stack.Children.Add(templateCombo);
+
+        var btnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var cancelBtn = new Button
+        {
+            Content = "取消",
+            Style = (Style)FindResource("SubtleButton"),
+            IsCancel = true,
+            Padding = new Thickness(16, 7, 16, 7),
+            Margin = new Thickness(0, 0, 10, 0)
+        };
+        var okBtn = new Button
+        {
+            Content = "创建",
+            Style = (Style)FindResource("AccentButton"),
+            IsDefault = true,
+            Padding = new Thickness(18, 7, 18, 7)
+        };
+
+        okBtn.Click += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(nameBox.Text))
+            {
+                MessageBox.Show(dlg, "请输入有效的预设名称。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            dlg.DialogResult = true;
+        };
+
+        btnRow.Children.Add(cancelBtn);
+        btnRow.Children.Add(okBtn);
+        stack.Children.Add(btnRow);
+        rootBorder.Child = stack;
+        dlg.Content = rootBorder;
+        dlg.Loaded += (_, _) =>
+        {
+            nameBox.Focus();
+            nameBox.SelectAll();
+        };
+
+        if (dlg.ShowDialog() == true)
+        {
+            chosenName = nameBox.Text.Trim();
+            useCurrentAsBase = templateCombo.SelectedIndex == 1;
+            return true;
+        }
+
+        return false;
     }
 
     private void ImportJson_Click(object sender, RoutedEventArgs e)

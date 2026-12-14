@@ -162,6 +162,7 @@ public sealed record RuntimeSnapshot
 
     public bool RemapperActive { get; init; }
     public int VirtualXInputSlot { get; init; } = -1;
+    public string ActiveInputReaderName { get; init; } = "未绑定";
     public string RemapperStatusMessage { get; init; } = "未启用（仅力反馈模式）";
     public bool ViGEmAvailable { get; init; }
     public bool HidHideDetected { get; init; }

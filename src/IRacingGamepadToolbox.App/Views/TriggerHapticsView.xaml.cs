@@ -80,11 +80,6 @@ public partial class TriggerHapticsView : UserControl
         bool isXbox = _activeFamily == ControllerFamily.XboxOne;
         bool pureVib = PureVibCheck.IsChecked == true;
 
-        ActiveModePill.Background = new SolidColorBrush(isXbox ? Color.FromRgb(12, 34, 24) : Color.FromRgb(13, 38, 46));
-        ActiveModePill.BorderBrush = new SolidColorBrush(isXbox ? Color.FromRgb(29, 98, 67) : Color.FromRgb(28, 90, 107));
-        ActiveModeText.Foreground = (Brush)FindResource(isXbox ? "AccentGreenBrush" : "AccentCyanBrush");
-        ActiveModeText.Text = isXbox ? "自动切换：XBOX 参数" : "自动切换：DS5 参数";
-
         LeftColumnHeader.Text = isXbox ? "LT 刹车调节" : "L2 刹车调节";
         RightColumnHeader.Text = isXbox ? "RT 油门调节" : "R2 油门调节";
 

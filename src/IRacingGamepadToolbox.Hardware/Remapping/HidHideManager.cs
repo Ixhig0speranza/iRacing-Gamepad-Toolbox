@@ -90,7 +90,9 @@ public static class HidHideManager
         string s = devicePath.Trim();
         if (s.StartsWith(@"\\?\", StringComparison.Ordinal))
             s = s[4..];
-        int guidIdx = s.IndexOf("#{", StringComparison.Ordinal);
+        // CRITICAL: Use LastIndexOf("#{") — Bluetooth HID paths start with "hid#{00001124-...}_vid&..."
+        // so IndexOf("#{") would truncate the entire Bluetooth DS5/Xbox Instance ID down to "HID"!
+        int guidIdx = s.LastIndexOf("#{", StringComparison.Ordinal);
         if (guidIdx > 0)
             s = s[..guidIdx];
 
@@ -111,8 +113,12 @@ public static class HidHideManager
             if (dev.VendorId == HardwareModuleInfo.MicrosoftVendorId && dev.ProductId == VirtualXbox360ProductId)
                 continue;
 
-            bool isPhysicalDualSense = dev.VendorId == HardwareModuleInfo.SonyVendorId
-                && dev.ProductId is HardwareModuleInfo.DualSenseProductId or HardwareModuleInfo.DualSenseEdgeProductId;
+            bool isPhysicalDualSense = (dev.VendorId == HardwareModuleInfo.SonyVendorId
+                && dev.ProductId is HardwareModuleInfo.DualSenseProductId or HardwareModuleInfo.DualSenseEdgeProductId)
+                || dev.DevicePath.Contains("VID_054C&PID_0CE6", StringComparison.OrdinalIgnoreCase)
+                || dev.DevicePath.Contains("VID_054C&PID_0DF2", StringComparison.OrdinalIgnoreCase)
+                || dev.DevicePath.Contains("VID&0002054C_PID&0CE6", StringComparison.OrdinalIgnoreCase)
+                || dev.DevicePath.Contains("VID&0002054C_PID&0DF2", StringComparison.OrdinalIgnoreCase);
 
             bool isXboxGipChildHid = dev.VendorId == HardwareModuleInfo.MicrosoftVendorId
                 && dev.ProductId == XboxOneProtocol.MicrosoftXboxGipHidProductId;

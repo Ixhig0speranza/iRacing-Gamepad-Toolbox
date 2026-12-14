@@ -144,7 +144,7 @@ public partial class StickStudioView : UserControl
 
     private void ApplyRemapperLockState(bool enabled, RuntimeSnapshot snap)
     {
-        string key = $"{enabled}|{snap.ViGEmAvailable}|{snap.RemapperActive}|{snap.VirtualXInputSlot}|{snap.HidHideDetected}|{snap.HidHideSelfWhitelisted}|{snap.HidHidePhysicalCloaked}|{snap.HidHideCloakedCount}|{snap.RemapperStatusMessage}";
+        string key = $"{enabled}|{snap.ViGEmAvailable}|{snap.RemapperActive}|{snap.VirtualXInputSlot}|{snap.ActiveInputReaderName}|{snap.HidHideDetected}|{snap.HidHideSelfWhitelisted}|{snap.HidHidePhysicalCloaked}|{snap.HidHideCloakedCount}|{snap.RemapperStatusMessage}";
         if (string.Equals(key, _lastBannerKey, StringComparison.Ordinal))
             return;
         _lastBannerKey = key;
@@ -189,14 +189,15 @@ public partial class StickStudioView : UserControl
         }
 
         string slotTag = snap.VirtualXInputSlot >= 0 ? $"XInput #{snap.VirtualXInputSlot}" : "ViGEmBus";
+        string srcTag = string.IsNullOrWhiteSpace(snap.ActiveInputReaderName) ? "未绑定" : snap.ActiveInputReaderName;
         if (snap.HidHidePhysicalCloaked)
         {
             SetBanner(
                 bg: Color.FromRgb(11, 31, 22),
                 border: Color.FromRgb(29, 98, 67),
                 titleColor: Color.FromRgb(52, 211, 153),
-                title: $"虚拟重映射运行中 · 虚拟 Xbox 360 {slotTag} · 已自动隐藏物理手柄",
-                detail: $"已通过 HidHide 自动对游戏隐藏 {snap.HidHideCloakedCount} 个物理手柄接口，死区、曲线与最大转向上限已实时生效；关闭重映射或退出程序会自动恢复物理手柄可见。若 iRacing 先于本工具启动，请重启 iRacing 并在游戏内点一次 Configure Controls 绑定虚拟 Xbox 360。");
+                title: $"虚拟重映射运行中 · 输入源 {srcTag} → 虚拟 Xbox 360 {slotTag} · 已自动隐藏物理手柄",
+                detail: $"已通过 HidHide 自动对游戏隐藏 {snap.HidHideCloakedCount} 个物理手柄接口，死区、曲线与转向输出上限已实时生效；关闭重映射或退出程序会自动恢复物理手柄可见。若 iRacing 先于本工具启动，请重启 iRacing 并在游戏内点一次 Configure Controls 绑定虚拟 Xbox 360。");
         }
         else if (snap.HidHideDetected && !snap.HidHideSelfWhitelisted)
         {

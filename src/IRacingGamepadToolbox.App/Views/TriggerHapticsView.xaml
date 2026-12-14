@@ -14,10 +14,7 @@
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <CheckBox x:Name="MasterEnabledCheck" Content="启用扳机力反馈" FontSize="14" FontWeight="SemiBold" Margin="0,0,20,0" Checked="Global_Changed" Unchecked="Global_Changed" />
-                        <CheckBox x:Name="PureVibCheck" Content="纯振动模式（仅DS5）" FontSize="13" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,18,0" Checked="Global_Changed" Unchecked="Global_Changed" />
-                        <Border x:Name="ActiveModePill" Background="#0D262E" BorderBrush="#1C5A6B" BorderThickness="1" CornerRadius="10" Padding="10,3" VerticalAlignment="Center">
-                            <TextBlock x:Name="ActiveModeText" Text="自动切换：DS5 参数" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                        </Border>
+                        <CheckBox x:Name="PureVibCheck" Content="纯振动模式（仅DS5）" FontSize="13" Foreground="{StaticResource AccentAmberBrush}" Checked="Global_Changed" Unchecked="Global_Changed" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0">

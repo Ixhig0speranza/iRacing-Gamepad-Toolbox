@@ -57,6 +57,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
     private RemappedGamepadState _latestRemappedInput = RemappedGamepadState.Neutral;
     private volatile bool _remapperActive;
     private volatile int _virtualXInputSlot = -1;
+    private volatile string _activeInputReaderName = "未绑定";
     private volatile string _remapperStatusMessage = "未启用（仅力反馈模式）";
     private volatile bool _vigemInstalled;
     private volatile bool _hidHideDetected;
@@ -300,6 +301,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         ViGEmX360Sink? vigem = null;
         bool vigemFailedThisToggle = false;
         bool prevRemapperRequested = false;
+        ControllerFamily prevBackendFamily = ControllerFamily.Unknown;
 
         long prevTick = Stopwatch.GetTimestamp();
         long hzWindowStart = prevTick;
@@ -317,33 +319,30 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                 double targetPeriodSec = 1.0 / targetHz;
 
                 bool remapperWanted = profile.Input.EnableVirtualRemapper;
-                if (remapperWanted != prevRemapperRequested)
+                ControllerFamily activeFamily = ActiveParameterFamily;
+                bool remapperToggled = remapperWanted != prevRemapperRequested;
+                bool familyChanged = activeFamily != prevBackendFamily;
+                if (remapperToggled)
                 {
                     prevRemapperRequested = remapperWanted;
                     vigemFailedThisToggle = false;
+                    lastDeviceProbe = 0; // Immediate physical reader re-probe on toggle
                 }
-
-                // Ensure physical reader is bound first (excluding our own ViGEm virtual slot) so we NEVER self-loop!
-                int excludedSlot = vigem is { IsActive: true } ? vigem.VirtualXInputSlot : -1;
-                double probeCooldownSec = remapperWanted ? 2.5 : 3.0;
-                bool readerCollidesWithVirtual = reader is XInputPhysicalReader xpr
-                    && excludedSlot >= 0
-                    && xpr.ConnectedSlot == excludedSlot;
-
-                if (readerCollidesWithVirtual ||
-                    ((reader is null || !reader.IsConnected) &&
-                     ((loopStart - lastDeviceProbe) / (double)Stopwatch.Frequency) >= probeCooldownSec))
+                if (familyChanged)
                 {
-                    reader?.Dispose();
-                    reader = BackendRouter.OpenBestPhysicalReader(allowRawHid: remapperWanted, excludedXInputSlot: excludedSlot);
-                    lastDeviceProbe = loopStart;
+                    prevBackendFamily = activeFamily;
+                    lastDeviceProbe = 0; // Immediate reader switch when DS5 <-> Xbox changes!
                 }
 
-                // Manage ViGEmBus lifecycle safely: NEVER retry-loop on failure (prevents USB plug/unplug spam!)
+                // Manage HidHide auto-cloaking BEFORE plugging virtual X360 or opening DS5 so we always
+                // whitelist ourselves first and hide all physical DS5/Xbox HID interfaces cleanly.
                 if (remapperWanted)
                 {
                     if (vigem is null && !vigemFailedThisToggle)
                     {
+                        EnsureHidHideAutoCloak();
+                        lastCloakCheck = loopStart;
+
                         var candidate = new ViGEmX360Sink();
                         if (candidate.TryStart())
                         {
@@ -352,20 +351,10 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                             _remapperStatusMessage = vigem.StatusMessage;
                             _log.Info("Remapper", vigem.StatusMessage);
 
-                            // Automatically whitelist self and cloak physical controller(s) via HidHide so iRacing
-                            // can ONLY see our virtual Xbox 360 (and never reads raw physical input!).
+                            // Re-verify cloak list now that virtual X360 (PID 028E, excluded) is online
                             EnsureHidHideAutoCloak();
                             lastCloakCheck = loopStart;
-
-                            // Immediately re-verify physical reader doesn't collide with the newly plugged virtual slot
-                            if (reader is XInputPhysicalReader curXpr &&
-                                vigem.VirtualXInputSlot >= 0 &&
-                                curXpr.ConnectedSlot == vigem.VirtualXInputSlot)
-                            {
-                                reader.Dispose();
-                                reader = BackendRouter.OpenBestPhysicalReader(allowRawHid: true, excludedXInputSlot: vigem.VirtualXInputSlot);
-                                lastDeviceProbe = loopStart;
-                            }
+                            lastDeviceProbe = 0;
                         }
                         else
                         {
@@ -373,6 +362,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                             _remapperStatusMessage = candidate.StatusMessage;
                             _log.Warn("Remapper", candidate.StatusMessage);
                             candidate.Dispose();
+                            RestoreHidHideAutoCloak();
                             vigemFailedThisToggle = true;
                         }
                     }
@@ -404,6 +394,49 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     RestoreHidHideAutoCloak();
                     _virtualXInputSlot = -1;
                     _remapperStatusMessage = "未启用（仅力反馈模式）";
+                }
+
+                // Ensure physical reader matches the active controller family (DS5 -> DualSenseInputReader even if
+                // an idle 2.4G Xbox dongle sits on XInput #0!) and NEVER collides with our own ViGEm virtual slot!
+                int excludedSlot = vigem is { IsActive: true } ? vigem.VirtualXInputSlot : -1;
+                double probeCooldownSec = remapperWanted ? 1.5 : 2.5;
+                bool readerCollidesWithVirtual = reader is XInputPhysicalReader xpr
+                    && excludedSlot >= 0
+                    && xpr.ConnectedSlot == excludedSlot;
+                bool readerFamilyMismatch = (activeFamily == ControllerFamily.DualSense && reader is XInputPhysicalReader)
+                    || (activeFamily is ControllerFamily.XboxOne or ControllerFamily.GenericXInput && reader is Hardware.DualSense.DualSenseInputReader);
+
+                if (readerCollidesWithVirtual ||
+                    ((reader is null || !reader.IsConnected || readerFamilyMismatch) &&
+                     (lastDeviceProbe == 0 || ((loopStart - lastDeviceProbe) / (double)Stopwatch.Frequency) >= probeCooldownSec)))
+                {
+                    // Avoid disrupting a working reader if the preferred family device isn't actually attached
+                    var nextReader = BackendRouter.OpenBestPhysicalReader(
+                        allowRawHid: true,
+                        excludedXInputSlot: excludedSlot,
+                        preferredFamily: activeFamily);
+
+                    if (nextReader is not null)
+                    {
+                        if (reader is null || reader.ReaderId != nextReader.ReaderId || !reader.IsConnected || readerCollidesWithVirtual)
+                        {
+                            reader?.Dispose();
+                            reader = nextReader;
+                            _activeInputReaderName = reader.DeviceName;
+                            _log.Info("Remapper", $"物理输入源已绑定: {reader.DeviceName}");
+                        }
+                        else
+                        {
+                            nextReader.Dispose();
+                        }
+                    }
+                    else if (readerCollidesWithVirtual || (reader is not null && !reader.IsConnected))
+                    {
+                        reader?.Dispose();
+                        reader = null;
+                        _activeInputReaderName = "未绑定";
+                    }
+                    lastDeviceProbe = loopStart;
                 }
 
                 double dt = (loopStart - prevTick) / (double)Stopwatch.Frequency;
@@ -551,6 +584,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     ActiveParameterFamily = ActiveParameterFamily,
                     RemapperActive = _remapperActive,
                     VirtualXInputSlot = _virtualXInputSlot,
+                    ActiveInputReaderName = _activeInputReaderName,
                     RemapperStatusMessage = _remapperStatusMessage,
                     ViGEmAvailable = _vigemInstalled,
                     HidHideDetected = _hidHideDetected,

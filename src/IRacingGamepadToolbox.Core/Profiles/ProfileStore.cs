@@ -175,6 +175,23 @@ public sealed class ProfileStore
         Save();
     }
 
+    public bool DeleteProfile(string profileId)
+    {
+        if (string.IsNullOrWhiteSpace(profileId) || BuiltInProfiles.IsBuiltInId(profileId))
+            return false;
+
+        int removed = Profiles.RemoveAll(p => string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase));
+        if (removed == 0)
+            return false;
+
+        EnsureDefaults();
+        if (string.Equals(Settings.ActiveProfileId, profileId, StringComparison.OrdinalIgnoreCase))
+            Settings = Settings with { ActiveProfileId = Profiles[0].Id };
+
+        Save();
+        return true;
+    }
+
     public AppProfile GetActiveProfile()
     {
         return Profiles.FirstOrDefault(p => string.Equals(p.Id, Settings.ActiveProfileId, StringComparison.OrdinalIgnoreCase))

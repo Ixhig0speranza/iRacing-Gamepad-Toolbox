@@ -57,7 +57,10 @@ public sealed class DualSenseHidBackend : IHapticBackend
     {
         Disconnect();
 
-        var devices = Win32Hid.EnumerateHidDevices(HardwareModuleInfo.SonyVendorId, SupportedPids);
+        var devices = Win32Hid.EnumerateHidDevices(HardwareModuleInfo.SonyVendorId, SupportedPids)
+            .OrderByDescending(d => d.UsagePage == 0x01 && d.Usage is 0x05 or 0x04 ? 2 : 0)
+            .ThenByDescending(d => d.OutputReportByteLength >= DualSenseProtocol.UsbOutputReportLength ? 1 : 0)
+            .ToList();
         foreach (var dev in devices)
         {
             var handle = Win32Hid.OpenDevice(dev.DevicePath, read: true, write: true);

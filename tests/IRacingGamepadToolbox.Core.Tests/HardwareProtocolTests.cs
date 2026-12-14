@@ -330,5 +330,54 @@ public sealed class HardwareProtocolTests
             IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.DevicePathToInstanceId(hidPath));
         Assert.Equal(@"USB\VID_37D7&PID_2815\0000516B2CE5D579",
             IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.DevicePathToInstanceId(gipPath));
+
+        string ds5Usb = @"\\?\hid#vid_054c&pid_0ce6&mi_03#8&2a1b3c4d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
+        string ds5Bt = @"\\?\hid#{00001124-0000-1000-8000-00805f9b34fb}_vid&0002054c_pid&0ce6#8&11223344&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
+        Assert.Equal(@"HID\VID_054C&PID_0CE6&MI_03\8&2A1B3C4D&0&0000",
+            IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.DevicePathToInstanceId(ds5Usb));
+        Assert.Equal(@"HID\{00001124-0000-1000-8000-00805F9B34FB}_VID&0002054C_PID&0CE6\8&11223344&0&0000",
+            IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.DevicePathToInstanceId(ds5Bt));
+    }
+
+    [Fact]
+    public void ProfileStore_CreatesAndDeletesCustomPreset_WhileProtectingBuiltIns()
+    {
+        string tempPath = Path.Combine(Path.GetTempPath(), $"toolbox_preset_crud_{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new ProfileStore(tempPath);
+            store.LoadOrCreate();
+            int initialCount = store.Profiles.Count;
+
+            // Built-in presets MUST be protected from deletion
+            Assert.False(store.DeleteProfile("iracing-native"));
+            Assert.False(store.DeleteProfile("lmu-style"));
+            Assert.Equal(initialCount, store.Profiles.Count);
+
+            // Create and persist custom preset
+            var custom = BuiltInProfiles.CreateIRacingNative() with
+            {
+                Id = "custom-test-01",
+                Name = "我的 GT3 赛道预设"
+            };
+            store.UpsertProfile(custom);
+            store.UpdateSettings(store.Settings with { ActiveProfileId = custom.Id });
+            Assert.Equal(initialCount + 1, store.Profiles.Count);
+
+            // Reload from disk and verify custom preset persists
+            var reloaded = new ProfileStore(tempPath);
+            reloaded.LoadOrCreate();
+            Assert.Equal("custom-test-01", reloaded.GetActiveProfile().Id);
+
+            // Delete custom preset -> succeeds and falls back safely to built-in default
+            Assert.True(reloaded.DeleteProfile("custom-test-01"));
+            Assert.Equal(initialCount, reloaded.Profiles.Count);
+            Assert.True(!string.Equals("custom-test-01", reloaded.GetActiveProfile().Id, StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            if (File.Exists(tempPath))
+                File.Delete(tempPath);
+        }
     }
 }
