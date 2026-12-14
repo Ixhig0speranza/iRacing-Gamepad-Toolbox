@@ -511,9 +511,12 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     var matched = _profileStore.MatchProfileForCar(session);
                     if (matched is not null && !string.Equals(matched.Id, _activeProfile.Id, StringComparison.OrdinalIgnoreCase))
                     {
-                        ApplyProfileHot(matched, persist: true);
-                        _log.Info("Profile", $"识别到车型 [{session.CarScreenName}]，自动切换预设 -> {matched.Name}");
-                        ActiveProfileAutoSwitched?.Invoke(matched);
+                        // CRITICAL: Never let car auto-switch silently turn off an active virtual remapper
+                        // or overwrite the user's active stick/deadzone/curve tuning mid-session!
+                        var preserved = matched with { Input = _activeProfile.Input };
+                        ApplyProfileHot(preserved, persist: true);
+                        _log.Info("Profile", $"识别到车型 [{session.CarScreenName}]，自动切换力反馈预设 -> {preserved.Name}（已保留当前摇杆与重映射状态）");
+                        ActiveProfileAutoSwitched?.Invoke(preserved);
                     }
                 }
 

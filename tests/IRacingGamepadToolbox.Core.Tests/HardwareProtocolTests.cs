@@ -337,6 +337,13 @@ public sealed class HardwareProtocolTests
             IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.DevicePathToInstanceId(ds5Usb));
         Assert.Equal(@"HID\{00001124-0000-1000-8000-00805F9B34FB}_VID&0002054C_PID&0CE6\8&11223344&0&0000",
             IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.DevicePathToInstanceId(ds5Bt));
+
+        // Parent container filter: hide DS5 USB MI_03 and BT HID parents, NEVER hide audio MI_00 or virtual X360 028E!
+        Assert.True(IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.IsSafeControllerParentContainerId(@"USB\VID_054C&PID_0CE6&MI_03\6&23EF1F9A&0&0003"));
+        Assert.True(IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.IsSafeControllerParentContainerId(@"BTHENUM\{00001124-0000-1000-8000-00805F9B34FB}_VID&0002054C_PID&0CE6\7&ABC256E&0&48188D95FB26_C00000000"));
+        Assert.False(IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.IsSafeControllerParentContainerId(@"USB\VID_054C&PID_0CE6&MI_00\6&23EF1F9A&0&0000"));
+        Assert.False(IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.IsSafeControllerParentContainerId(@"USB\VID_045E&PID_028E&IG_00\2&30366DED&0&00"));
+        Assert.False(IRacingGamepadToolbox.Hardware.Remapping.HidHideManager.IsSafeControllerParentContainerId(@"USB\VID_054C&PID_0CE6\5&230B0289&0&1"));
     }
 
     [Fact]

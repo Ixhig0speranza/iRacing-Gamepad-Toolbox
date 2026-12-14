@@ -47,6 +47,15 @@ public static class HidHideManager
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint QueryDosDeviceW(string lpDeviceName, char[] lpTargetPath, uint ucchMax);
 
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern int CM_Locate_DevNodeW(out uint pdnDevInst, string pDeviceID, uint ulFlags);
+
+    [DllImport("cfgmgr32.dll")]
+    private static extern int CM_Get_Parent(out uint pdnParent, uint dnDevInst, uint ulFlags);
+
+    [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+    private static extern int CM_Get_Device_IDW(uint dnDevInst, char[] buffer, int bufferLen, uint ulFlags);
+
     public static HidHideStatus QueryStatus()
     {
         using var handle = Win32Hid.OpenDevice(ControlDevicePath, read: true, write: false);
@@ -134,7 +143,16 @@ public static class HidHideManager
             {
                 string id = DevicePathToInstanceId(dev.DevicePath);
                 if (!string.IsNullOrWhiteSpace(id))
+                {
                     ids.Add(id);
+
+                    // Match official Nefarius HidHideClient behavior: ALSO hide the parent HIDClass base container
+                    // (e.g. USB\VID_054C&PID_0CE6&MI_03\... or BTHENUM\{00001124-...}_VID&0002054C_PID&0CE6\...)
+                    // so DirectInput / RawInput / legacy HID callers cannot see the physical DualSense through its parent node!
+                    string parentId = TryGetParentInstanceId(id);
+                    if (IsSafeControllerParentContainerId(parentId))
+                        ids.Add(parentId);
+                }
             }
         }
 
@@ -258,11 +276,65 @@ public static class HidHideManager
         if (removed > 0)
             WriteMultiSzIoctl(handle, IoctlSetBlacklist, blacklist);
 
-        if (!current.WasPreviouslyActive && blacklist.Count == 0)
+        if (blacklist.Count == 0 && (!current.WasPreviouslyActive || removed > 0))
             WriteBoolIoctl(handle, IoctlSetActive, false);
 
         message = $"已自动解除 HidHide 物理手柄隐藏（恢复 {removed} 个接口）";
         return true;
+    }
+
+    public static bool IsSafeControllerParentContainerId(string? parentId)
+    {
+        if (string.IsNullOrWhiteSpace(parentId))
+            return false;
+
+        // Never hide our virtual Xbox 360 (PID 0x028E), generic hubs, or DualSense USB audio interfaces (MI_00)
+        if (parentId.Contains("PID_028E", StringComparison.OrdinalIgnoreCase) ||
+            parentId.Contains("ROOT_HUB", StringComparison.OrdinalIgnoreCase) ||
+            parentId.Contains("&MI_00", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        // DualSense / DualSense Edge USB HID interface parent (USB\VID_054C&PID_0CE6&MI_03\...)
+        if (parentId.StartsWith(@"USB\VID_054C&PID_0CE6&MI_", StringComparison.OrdinalIgnoreCase) ||
+            parentId.StartsWith(@"USB\VID_054C&PID_0DF2&MI_", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // Bluetooth HID parent device for DualSense or Xbox controllers (BTHENUM\{00001124-...}_VID&...)
+        if (parentId.StartsWith(@"BTHENUM\{00001124-", StringComparison.OrdinalIgnoreCase) &&
+            (parentId.Contains("054C", StringComparison.OrdinalIgnoreCase) ||
+             parentId.Contains("045E", StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string TryGetParentInstanceId(string childInstanceId)
+    {
+        try
+        {
+            if (CM_Locate_DevNodeW(out uint devInst, childInstanceId, 0) != 0)
+                return string.Empty;
+            if (CM_Get_Parent(out uint parentInst, devInst, 0) != 0)
+                return string.Empty;
+
+            char[] buf = new char[512];
+            if (CM_Get_Device_IDW(parentInst, buf, buf.Length, 0) != 0)
+                return string.Empty;
+
+            int nul = Array.IndexOf(buf, '\0');
+            string text = nul >= 0 ? new string(buf, 0, nul) : new string(buf);
+            return text.Trim().ToUpperInvariant();
+        }
+        catch
+        {
+            return string.Empty;
+        }
     }
 
     /// <summary>

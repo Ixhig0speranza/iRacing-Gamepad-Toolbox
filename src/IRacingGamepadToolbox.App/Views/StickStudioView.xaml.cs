@@ -197,7 +197,7 @@ public partial class StickStudioView : UserControl
                 border: Color.FromRgb(29, 98, 67),
                 titleColor: Color.FromRgb(52, 211, 153),
                 title: $"虚拟重映射运行中 · 输入源 {srcTag} → 虚拟 Xbox 360 {slotTag} · 已自动隐藏物理手柄",
-                detail: $"已通过 HidHide 自动对游戏隐藏 {snap.HidHideCloakedCount} 个物理手柄接口，死区、曲线与转向输出上限已实时生效；关闭重映射或退出程序会自动恢复物理手柄可见。若 iRacing 先于本工具启动，请重启 iRacing 并在游戏内点一次 Configure Controls 绑定虚拟 Xbox 360。");
+                detail: $"已通过 HidHide 自动对游戏隐藏 {snap.HidHideCloakedCount} 个物理手柄接口（含父容器），死区、曲线与转向输出上限已实时生效。若此前在 iRacing 中直连绑定过 DualSense 或物理手柄，请重启 iRacing 并在 Configure Controls 重新校准一次转向，将游戏绑定切换至 Controller (XBOX 360 For Windows)。");
         }
         else if (snap.HidHideDetected && !snap.HidHideSelfWhitelisted)
         {
