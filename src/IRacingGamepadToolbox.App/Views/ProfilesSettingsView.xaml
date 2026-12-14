@@ -4,76 +4,56 @@
              Foreground="{StaticResource TextPrimaryBrush}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
         <StackPanel Margin="0,0,0,20">
-            <Grid Margin="0,0,0,16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.25*" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="1.0*" />
-                </Grid.ColumnDefinitions>
+            <!-- Section 1: Preset Management (Full-Width Clean Card) -->
+            <Border Style="{StaticResource StudioCard}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock x:Name="ProfileMgmtTitle" Text="预设管理" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12" />
 
-                <!-- Left: Preset Management & Car Auto-Switch -->
-                <Border Grid.Column="0" Style="{StaticResource StudioCard}">
-                    <StackPanel>
-                        <TextBlock x:Name="ProfileMgmtTitle" Text="预设管理" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12" />
+                    <ListBox x:Name="ProfileListBox"
+                             Height="210"
+                             SelectionChanged="ProfileListBox_SelectionChanged" />
 
-                        <ListBox x:Name="ProfileListBox"
-                                 Height="210"
-                                 SelectionChanged="ProfileListBox_SelectionChanged" />
+                    <TextBlock x:Name="ProfileDescriptionText" Text="" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,12,0,6" />
+                    <TextBlock x:Name="ProfileKeywordsText" Text="" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
 
-                        <TextBlock x:Name="ProfileDescriptionText" Text="" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" Margin="0,12,0,6" />
-                        <TextBlock x:Name="ProfileKeywordsText" Text="" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,14" />
+                    <CheckBox x:Name="AutoSwitchCarCheck" Content="按 iRacing 车型自动切换预设" Margin="0,0,0,14" Checked="Settings_Changed" Unchecked="Settings_Changed" />
 
-                        <CheckBox x:Name="AutoSwitchCarCheck" Content="按 iRacing 车型自动切换预设" Margin="0,0,0,14" Checked="Settings_Changed" Unchecked="Settings_Changed" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
 
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="6" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="6" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="6" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="6" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
+                        <Button x:Name="NewProfileBtn" Grid.Column="0" Content="新建预设" Style="{StaticResource AccentButton}" Padding="8,8" Click="NewProfile_Click" />
+                        <Button x:Name="DeleteProfileBtn" Grid.Column="2" Content="删除预设" Style="{StaticResource SubtleButton}" Padding="8,8" Click="DeleteProfile_Click" />
+                        <Button x:Name="ImportJsonBtn" Grid.Column="4" Content="导入预设" Style="{StaticResource SubtleButton}" Padding="8,8" Click="ImportJson_Click" />
+                        <Button x:Name="ExportJsonBtn" Grid.Column="6" Content="导出预设" Style="{StaticResource SubtleButton}" Padding="8,8" Click="ExportJson_Click" />
+                        <Button x:Name="ResetBuiltInBtn" Grid.Column="8" Content="恢复默认" Style="{StaticResource SubtleButton}" Padding="8,8" Click="ResetBuiltIn_Click" />
+                    </Grid>
+                </StackPanel>
+            </Border>
 
-                            <Button x:Name="NewProfileBtn" Grid.Column="0" Content="新建预设" Style="{StaticResource AccentButton}" Padding="6,8" Click="NewProfile_Click" />
-                            <Button x:Name="DeleteProfileBtn" Grid.Column="2" Content="删除预设" Style="{StaticResource SubtleButton}" Padding="6,8" Click="DeleteProfile_Click" />
-                            <Button x:Name="ImportJsonBtn" Grid.Column="4" Content="导入预设" Style="{StaticResource SubtleButton}" Padding="6,8" Click="ImportJson_Click" />
-                            <Button x:Name="ExportJsonBtn" Grid.Column="6" Content="导出预设" Style="{StaticResource SubtleButton}" Padding="6,8" Click="ExportJson_Click" />
-                            <Button x:Name="ResetBuiltInBtn" Grid.Column="8" Content="恢复默认" Style="{StaticResource SubtleButton}" Padding="6,8" Click="ResetBuiltIn_Click" />
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <!-- Right: System Settings -->
-                <Border Grid.Column="2" Style="{StaticResource StudioCard}">
-                    <StackPanel>
-                        <TextBlock x:Name="SystemSettingsTitle" Text="系统设置" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,16" />
-
-                        <Border Style="{StaticResource InnerPanel}" Margin="0,0,0,14" Padding="14,14">
-                            <StackPanel>
-                                <TextBlock x:Name="RuntimeSettingsTitle" Text="运行设置" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,12" />
-                                <CheckBox x:Name="MinimizeTrayCheck" Content="关闭窗口时最小化到系统托盘" Margin="0,0,0,12" Checked="Settings_Changed" Unchecked="Settings_Changed" />
-                                <CheckBox x:Name="StartWithWinCheck" Content="Windows 开机自动启动" Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InnerPanel}" Padding="14,14">
-                            <StackPanel>
-                                <TextBlock x:Name="RouteNotesTitle" Text="通道说明" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,8" />
-                                <TextBlock x:Name="RouteNoteDs5" Text="• DS5：原生 USB / 蓝牙直连，支持机身双音圈、自适应物理阻尼与变频扳机振动，无需第三方映射软件。"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,6" />
-                                <TextBlock x:Name="RouteNoteXbox" Text="• Xbox One：有线 / 2.4G / 蓝牙统一原生四马达直驱，全屏后台稳定输出 LT / RT 扳机脉冲。"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,6" />
-                                <TextBlock x:Name="RouteNoteXInput" Text="• 通用Xinput：兼容 Xbox 360 及普通两马达手柄，输出左右独立机身震动。"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </Border>
-            </Grid>
+            <!-- Section 2: System Settings (Compact Full-Width Strip) -->
+            <Border Style="{StaticResource StudioCard}" Margin="0,0,0,16" Padding="20,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SystemSettingsTitle" Grid.Column="0" Text="系统设置" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,28,0" />
+                    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                        <CheckBox x:Name="MinimizeTrayCheck" Content="关闭窗口时最小化到系统托盘" Margin="0,2,28,2" Checked="Settings_Changed" Unchecked="Settings_Changed" />
+                        <CheckBox x:Name="StartWithWinCheck" Content="Windows 开机自动启动" Margin="0,2,0,2" Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
+                    </WrapPanel>
+                </Grid>
+            </Border>
 
             <!-- Diagnostic Log Viewer -->
             <Border Style="{StaticResource StudioCard}">

@@ -45,20 +45,8 @@ public partial class ProfilesSettingsView : UserControl
         ResetBuiltInBtn.Content = Loc.T("恢复默认", "Reset");
 
         SystemSettingsTitle.Text = Loc.T("系统设置", "System Settings");
-        RuntimeSettingsTitle.Text = Loc.T("运行设置", "Runtime");
         MinimizeTrayCheck.Content = Loc.T("关闭窗口时最小化到系统托盘", "Minimize to system tray on close");
         StartWithWinCheck.Content = Loc.T("Windows 开机自动启动", "Start with Windows");
-
-        RouteNotesTitle.Text = Loc.T("通道说明", "Route Notes");
-        RouteNoteDs5.Text = Loc.T(
-            "• DS5：原生 USB / 蓝牙直连，支持机身双音圈、自适应物理阻尼与变频扳机振动，无需第三方映射软件。",
-            "• DS5: Native USB / Bluetooth direct link with dual voice-coil grips, adaptive trigger damping, and variable-frequency trigger rumble.");
-        RouteNoteXbox.Text = Loc.T(
-            "• Xbox One：有线 / 2.4G / 蓝牙统一原生四马达直驱，全屏后台稳定输出 LT / RT 扳机脉冲。",
-            "• Xbox One: Unified wired / 2.4G / Bluetooth native HID 0x03 4-motor output with background-safe LT / RT impulse trigger pulses.");
-        RouteNoteXInput.Text = Loc.T(
-            "• 通用Xinput：兼容 Xbox 360 及普通两马达手柄，输出左右独立机身震动。",
-            "• Generic XInput: Compatible with Xbox 360 and standard 2-motor controllers for independent left/right grip rumble.");
 
         LogViewerTitle.Text = Loc.T("日志查看", "Diagnostics Log");
         ExportLogBtn.Content = Loc.T("导出日志", "Export Log");

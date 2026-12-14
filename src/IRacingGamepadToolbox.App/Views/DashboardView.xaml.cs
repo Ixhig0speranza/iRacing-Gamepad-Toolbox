@@ -41,6 +41,17 @@ public partial class DashboardView : UserControl
         RouteLabelText.Text = Loc.T("连接通道", "Route");
         ReconnectBtn.Content = Loc.T("重连手柄", "Reconnect");
 
+        RouteNotesTitle.Text = Loc.T("通道说明", "Route Notes");
+        RouteNoteDs5.Text = Loc.T(
+            "• DS5：原生 USB / 蓝牙直连，支持机身双音圈、自适应物理阻尼与变频扳机振动，无需第三方映射软件。",
+            "• DS5: Native USB / Bluetooth direct link with dual voice-coil grips, adaptive trigger damping, and variable-frequency trigger rumble.");
+        RouteNoteXbox.Text = Loc.T(
+            "• Xbox One：有线 / 2.4G / 蓝牙统一原生四马达直驱，全屏后台稳定输出 LT / RT 扳机脉冲。",
+            "• Xbox One: Unified wired / 2.4G / Bluetooth native HID 0x03 4-motor output with background-safe LT / RT impulse trigger pulses.");
+        RouteNoteXInput.Text = Loc.T(
+            "• 通用Xinput：兼容 Xbox 360 及普通两马达手柄，输出左右独立机身震动。",
+            "• Generic XInput: Compatible with Xbox 360 and standard 2-motor controllers for independent left/right grip rumble.");
+
         RemappingSectionTitle.Text = Loc.T("手柄重映射", "Controller Remapping");
         AddWhitelistBtn.Content = Loc.T("加入白名单", "Add Whitelist");
         ForceUnhideBtn.Content = Loc.T("恢复手柄可见", "Restore Visibility");
