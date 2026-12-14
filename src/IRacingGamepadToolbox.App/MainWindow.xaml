@@ -137,7 +137,7 @@
                                 <Rectangle Height="1" Fill="#1A1A22" Margin="0,0,0,10" />
 
                                 <TextBlock x:Name="SidebarPresetTitle" Text="当前预设" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
-                                <TextBlock x:Name="SidebarPresetName" Text="默认" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,10" />
+                                <TextBlock x:Name="SidebarPresetName" Text="默认设置" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,10" />
                                 <Button x:Name="EmergencyReleaseBtn" Content="⏹ 释放马达" Style="{StaticResource SubtleButton}" FontSize="12" Padding="10,7" Click="EmergencyRelease_Click" />
                             </StackPanel>
                         </Border>

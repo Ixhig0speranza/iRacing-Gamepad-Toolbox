@@ -285,11 +285,11 @@ public sealed class HardwareProtocolTests
         var (_, rtShift) = shaper.Evaluate(in shiftDyn, default, default, pureDs5Cfg, 1f / 60f);
         Assert.True(rtShift >= 0.95f, $"Expected full-rail unchopped gear-shift punch on RT, got {rtShift:F3}");
 
-        // 5. Built-in 「前顶摇杆转向」 preset preserves exact 7-point left-stick curve
+        // 5. Built-in 「前顶摇杆设置」 preset preserves exact 7-point left-stick curve
         var fwd = IRacingGamepadToolbox.Core.Profiles.BuiltInProfiles.CreateAll()
             .FirstOrDefault(p => p.Id == "forward-rim-steer");
         Assert.NotNull(fwd);
-        Assert.Equal("前顶摇杆转向", fwd!.Name);
+        Assert.Equal("前顶摇杆设置", fwd!.Name);
         Assert.Equal(7, fwd.Input.LeftStick.Curve.ControlPoints.Count);
         Assert.Equal(0.544, fwd.Input.LeftStick.Curve.ControlPoints[3].X, 1e-3);
         Assert.Equal(0.154, fwd.Input.LeftStick.Curve.ControlPoints[3].Y, 1e-3);

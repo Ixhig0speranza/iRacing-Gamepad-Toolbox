@@ -6,7 +6,7 @@ namespace IRacingGamepadToolbox.Core.Profiles;
 
 public sealed record ToolboxConfigurationFile
 {
-    public const int CurrentSchemaVersion = 12;
+    public const int CurrentSchemaVersion = 13;
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public AppSettings Settings { get; init; } = new();
     public List<AppProfile> Profiles { get; init; } = [];
@@ -57,6 +57,9 @@ public sealed class ProfileStore
                 // Migrate older built-in profiles cleanly to latest calibrated body/Xbox-trigger defaults
                 if (parsed.SchemaVersion < ToolboxConfigurationFile.CurrentSchemaVersion)
                 {
+                    if (parsed.SchemaVersion < 13)
+                        Profiles.RemoveAll(p => string.Equals(p.Id, "light-pure-vib", StringComparison.OrdinalIgnoreCase));
+
                     var freshBuiltIns = BuiltInProfiles.CreateAll().ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
                     for (int i = 0; i < Profiles.Count; i++)
                     {

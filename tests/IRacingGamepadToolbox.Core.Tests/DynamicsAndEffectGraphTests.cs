@@ -943,10 +943,14 @@ public sealed class DynamicsAndEffectGraphTests
     public void BuiltInProfiles_ContainFlagshipThreeAndRoundTripJsonAndCarMatch()
     {
         var all = BuiltInProfiles.CreateAll();
-        Assert.True(all.Count >= 7);
-        Assert.Equal("默认", all.First(p => p.Id == "iracing-native").Name);
-        Assert.Equal("LMU", all.First(p => p.Id == "lmu-style").Name);
-        Assert.Equal("极限竞速 8", all.First(p => p.Id == "forza8-style").Name);
+        Assert.Equal(7, all.Count);
+        Assert.Equal("默认设置", all.First(p => p.Id == "iracing-native").Name);
+        Assert.Equal("LMU设置", all.First(p => p.Id == "lmu-style").Name);
+        Assert.Equal("极限竞速8设置", all.First(p => p.Id == "forza8-style").Name);
+        Assert.Equal("GT3设置", all.First(p => p.Id == "gt3-abs").Name);
+        Assert.Equal("方程式设置", all.First(p => p.Id == "formula-noabs").Name);
+        Assert.Equal("纳斯卡设置", all.First(p => p.Id == "oval-nascar").Name);
+        Assert.False(all.Any(p => p.Id == "light-pure-vib"));
         var lmuCheck = all.First(p => p.Id == "lmu-style");
         Assert.Equal(DeadzoneMode.Axial, lmuCheck.Input.LeftStick.DeadzoneMode);
         Assert.Equal(0.68f, lmuCheck.Input.LeftStick.MaxOutputX, 1e-3f);

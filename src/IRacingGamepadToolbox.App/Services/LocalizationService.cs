@@ -36,14 +36,13 @@ public static class Loc
 
         return profile.Id switch
         {
-            "iracing-native" => "Default",
-            "forward-rim-steer" => "Forward-Rim Steer",
-            "lmu-style" => "LMU",
-            "forza-motorsport" => "Forza Motorsport",
-            "gt3-abs" => "GT3 / ABS",
-            "formula-no-abs" => "Formula / No-ABS",
-            "oval-nascar" => "Oval / NASCAR",
-            "pure-vibration-light" => "Pure Vibration Light",
+            "iracing-native" => "Default Preset",
+            "forward-rim-steer" => "Forward-Rim Preset",
+            "lmu-style" => "LMU Preset",
+            "forza8-style" => "Forza 8 Preset",
+            "gt3-abs" => "GT3 Preset",
+            "formula-noabs" => "Formula Preset",
+            "oval-nascar" => "NASCAR Preset",
             _ => profile.Name
         };
     }
@@ -58,11 +57,10 @@ public static class Loc
             "iracing-native" => "1:1 linear steering, zero speed attenuation, and balanced 100% native FFB for calibration or custom tuning.",
             "forward-rim-steer" => "7-point PCHIP curve with axial deadzone designed for pushing the stick forward and sweeping along the upper rim.",
             "lmu-style" => "Progressive steering response with high-speed attenuation and strong tire-limit cues inspired by Le Mans Ultimate.",
-            "forza-motorsport" => "Responsive motorsport curve with crisp grip-limit and trigger impulse feedback inspired by Forza Motorsport.",
-            "gt3-abs" => "Tuned for GT3 / GTE / LMP cars with native ABS brake pulses, TC cut alerts, and sharp left/right tire slip cues.",
-            "formula-no-abs" => "Tuned for Formula and non-ABS open-wheelers with early lockup chatter, wheelspin alerts, and punchy suspension impacts.",
+            "forza8-style" => "Responsive motorsport curve with crisp grip-limit and trigger impulse feedback inspired by Forza Motorsport.",
+            "gt3-abs" => "Tuned for GT3 / GT4 / MX-5 cars with native ABS brake pulses, TC cut alerts, and sharp left/right tire slip cues.",
+            "formula-noabs" => "Tuned for Formula and non-ABS open-wheelers with early lockup chatter, wheelspin alerts, and punchy suspension impacts.",
             "oval-nascar" => "Tuned for high-speed ovals with smooth steering stability, tire scrub, and right-side load feedback.",
-            "pure-vibration-light" => "Disables DS5 mechanical trigger damping while preserving crisp ABS, TC, shift, and body rumble vibrations.",
             _ => string.IsNullOrWhiteSpace(profile.Description) ? "Custom profile" : profile.Description
         };
     }

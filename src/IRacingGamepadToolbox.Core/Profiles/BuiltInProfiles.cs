@@ -17,8 +17,7 @@ public static class BuiltInProfiles
         CreateForza8Style(),
         CreateGt3Abs(),
         CreateFormulaNoAbs(),
-        CreateOvalNascar(),
-        CreateLightPureVibration()
+        CreateOvalNascar()
     ];
 
     public static bool IsBuiltInId(string profileId) =>
@@ -59,7 +58,7 @@ public static class BuiltInProfiles
     public static AppProfile CreateForwardRimSteering() => new()
     {
         Id = "forward-rim-steer",
-        Name = "前顶摇杆转向",
+        Name = "前顶摇杆设置",
         Description = "专为左摇杆前顶贴边推转向调校：前中段超细腻 7 点 PCHIP 曲线（0~55% 极精密控角，70~100% 顺滑衔接满舵）+ 车速敏感转向衰减与完整四马达力反馈。",
         CarMatchKeywords = [],
         Input = CreateLmuStyle().Input with
@@ -104,7 +103,7 @@ public static class BuiltInProfiles
     public static AppProfile CreateIRacingNative() => new()
     {
         Id = "iracing-native",
-        Name = "默认",
+        Name = "默认设置",
         Description = "1:1 纯线性摇杆、零速度衰减、均衡 100% 原味力反馈，适合校准转向与从零自由微调。",
         CarMatchKeywords = [],
         Input = new InputRemapperConfig
@@ -142,7 +141,7 @@ public static class BuiltInProfiles
     public static AppProfile CreateLmuStyle() => new()
     {
         Id = "lmu-style",
-        Name = "LMU",
+        Name = "LMU设置",
         Description = "耐力赛轴向独立死区 + 5 点顺滑控角 PCHIP 曲线 + 68% 最大转向上限与车速衰减，零自动反打，突出路肩、推头/甩尾与清晰刹车反馈。",
         CarMatchKeywords = ["lmdh", "lmh", "lmp2", "lmp3", "gte", "499p", "cadillacvseries", "porsche963", "acuraarx", "bmw m hybrid"],
         Input = new InputRemapperConfig
@@ -233,7 +232,7 @@ public static class BuiltInProfiles
     public static AppProfile CreateForza8Style() => new()
     {
         Id = "forza8-style",
-        Name = "极限竞速 8",
+        Name = "极限竞速8设置",
         Description = "极低死区 + 饱满跟手微 S 曲线 + 温和转向速率过渡，无自动反打，力反馈主打 Forza 标志性低阈值渐进扳机脉冲与顺滑左右路肩体感。",
         CarMatchKeywords = [],
         Input = new InputRemapperConfig
@@ -318,7 +317,7 @@ public static class BuiltInProfiles
     public static AppProfile CreateGt3Abs() => new()
     {
         Id = "gt3-abs",
-        Name = "GT3 / 带 ABS 专用",
+        Name = "GT3设置",
         Description = "针对 GT3/GT4/MX-5 调校：强 ABS 与 TC 反馈，扎实刹车渐进阻尼与清晰入弯极限。",
         CarMatchKeywords = ["gt3", "gt4", "mx5", "gr86", "ferrari296", "bmwm4", "porsche992r", "mercedesamg", "audir8", "mclaren", "lamborghini", "mustanggt3", "corvettez06gt3"],
         Input = CreateLmuStyle().Input with { EnableVirtualRemapper = false },
@@ -340,7 +339,7 @@ public static class BuiltInProfiles
     public static AppProfile CreateFormulaNoAbs() => new()
     {
         Id = "formula-noabs",
-        Name = "Formula / 无 ABS 专用",
+        Name = "方程式设置",
         Description = "针对 F4/F3/SF23/保时捷杯调校：强化非 ABS 刹车抱死抖动与高抓地高速稳定性。",
         CarMatchKeywords = ["formula", "f4", "f3", "sf23", "sfl", "dallara", "ir04", "ir18", "skipbarber", "vee", "ff1600", "porsche992cup", "911cup", "porsche cup"],
         Input = CreateLmuStyle().Input with { EnableVirtualRemapper = false },
@@ -378,7 +377,7 @@ public static class BuiltInProfiles
     public static AppProfile CreateOvalNascar() => new()
     {
         Id = "oval-nascar",
-        Name = "Oval / 纳斯卡专用",
+        Name = "纳斯卡设置",
         Description = "针对椭圆赛道高速长弯调校：极细腻中心微调转向 + 强化前轮推头磨胎与持续侧向抓地张力。",
         CarMatchKeywords = ["stockcar", "nascar", "arca", "truck", "xfinity", "nextgen", "latemodel", "streetstock", "legends"],
         Input = new InputRemapperConfig
@@ -427,27 +426,6 @@ public static class BuiltInProfiles
             TireScrub = new BodyEffectConfig { Gain = 0.90f, HighLowBalance = 0.30f },
             Understeer = new BodyEffectConfig { Gain = 1.40f, HighLowBalance = 0.80f },
             Oversteer = new BodyEffectConfig { Gain = 1.35f, HighLowBalance = 0.40f }
-        }
-    };
-
-    public static AppProfile CreateLightPureVibration() => new()
-    {
-        Id = "light-pure-vib",
-        Name = "纯振动轻手模式",
-        Description = "关闭全部 DS5 扳机基础阻尼，只保留轻量清晰的 ABS/打滑/换挡振动与温和机身震动，长时间耐力赛不累手指。",
-        CarMatchKeywords = [],
-        Input = CreateIRacingNative().Input,
-        Triggers = new TriggerHapticsConfig
-        {
-            MasterEnabled = true,
-            MasterGain = 0.90f,
-            PureVibrationMode = true
-        },
-        Body = new BodyRumbleConfig
-        {
-            MasterEnabled = true,
-            MasterGain = 0.75f,
-            EngineRpm = new BodyEffectConfig { Enabled = false }
         }
     };
 }
