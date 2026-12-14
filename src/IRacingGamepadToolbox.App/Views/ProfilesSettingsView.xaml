@@ -62,31 +62,33 @@
 
                         <Border Style="{StaticResource InnerPanel}" Padding="14,12">
                             <StackPanel>
-                                <TextBlock x:Name="DsxSettingsTitle" Text="DSX 无线连接参数" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,10" />
+                                <TextBlock x:Name="DsxSettingsTitle" Text="DSX 无线连接参数" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,12" />
 
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="1.5*" />
-                                        <ColumnDefinition Width="10" />
-                                        <ColumnDefinition Width="0.9*" />
-                                        <ColumnDefinition Width="10" />
-                                        <ColumnDefinition Width="0.7*" />
+                                        <ColumnDefinition Width="86" />
+                                        <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="DsxHostLabel" Grid.Column="0" Text="主机 IP" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBox x:Name="DsxHostBox" Grid.Column="1" Text="127.0.0.1" />
+                                </Grid>
 
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock x:Name="DsxHostLabel" Text="主机 IP" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                        <TextBox x:Name="DsxHostBox" Text="127.0.0.1" />
-                                    </StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="86" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="DsxPortLabel" Grid.Column="0" Text="UDP 端口" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBox x:Name="DsxPortBox" Grid.Column="1" Text="6969" />
+                                </Grid>
 
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock x:Name="DsxPortLabel" Text="UDP 端口" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                        <TextBox x:Name="DsxPortBox" Text="6969" />
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="4">
-                                        <TextBlock x:Name="DsxIndexLabel" Text="手柄序号" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
-                                        <TextBox x:Name="DsxIndexBox" Text="0" />
-                                    </StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="86" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="DsxIndexLabel" Grid.Column="0" Text="手柄序号" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <TextBox x:Name="DsxIndexBox" Grid.Column="1" Text="0" />
                                 </Grid>
 
                                 <Grid>
