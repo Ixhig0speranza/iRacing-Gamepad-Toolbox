@@ -14,9 +14,9 @@ namespace IRacingGamepadToolbox.Hardware;
 /// </summary>
 public static class BackendRouter
 {
-    public static IHapticBackend? ConnectBest(AppSettings settings)
+    public static IHapticBackend? ConnectBest(AppSettings settings, Func<int>? excludedXInputSlotProvider = null)
     {
-        var candidates = BuildCandidates(settings);
+        var candidates = BuildCandidates(settings, excludedXInputSlotProvider);
         foreach (var factory in candidates)
         {
             IHapticBackend backend = factory();
@@ -59,32 +59,32 @@ public static class BackendRouter
         return null;
     }
 
-    private static List<Func<IHapticBackend>> BuildCandidates(AppSettings settings)
+    private static List<Func<IHapticBackend>> BuildCandidates(AppSettings settings, Func<int>? excludedXInputSlotProvider)
     {
         return settings.TriggerRoute switch
         {
             PreferredTriggerRoute.DualSenseNativeHid =>
             [
                 () => new DualSenseHidBackend(),
-                () => new XInputFallbackBackend()
+                () => new XInputFallbackBackend(excludedXInputSlotProvider)
             ],
             // Unified Xbox One 4-Motor Route: wired / 2.4G / Bluetooth HID 0x03 -> GameInput -> XInput fallback
             PreferredTriggerRoute.XboxOneNative =>
             [
                 () => new XboxOneHidBackend(),
                 () => new GameInputBackend(),
-                () => new XInputFallbackBackend()
+                () => new XInputFallbackBackend(excludedXInputSlotProvider)
             ],
             PreferredTriggerRoute.XInputFallback =>
             [
-                () => new XInputFallbackBackend()
+                () => new XInputFallbackBackend(excludedXInputSlotProvider)
             ],
             _ => // Auto: DS5 native HID -> Xbox One native HID 0x03 -> GameInput -> Generic XInput fallback
             [
                 () => new DualSenseHidBackend(),
                 () => new XboxOneHidBackend(),
                 () => new GameInputBackend(),
-                () => new XInputFallbackBackend()
+                () => new XInputFallbackBackend(excludedXInputSlotProvider)
             ]
         };
     }

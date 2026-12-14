@@ -126,10 +126,10 @@ public sealed class ViGEmX360Sink : IVirtualControllerSink
                         Thread.Sleep(250);
                     }
 
-                    // Detect which XInput user index Windows assigned to our new virtual Xbox 360 so the
-                    // physical input reader never accidentally reads our own virtual controller.
+                    // Detect which XInput user index Windows assigned to our new virtual Xbox 360 so neither the
+                    // physical input reader nor XInputFallbackBackend ever targets our own virtual controller.
                     int assignedSlot = -1;
-                    for (int attempt = 0; attempt < 24; attempt++)
+                    for (int attempt = 0; attempt < 40; attempt++)
                     {
                         uint diff = XInputNative.GetConnectedSlotsMask() & ~xinputBeforeMask;
                         if (diff != 0)

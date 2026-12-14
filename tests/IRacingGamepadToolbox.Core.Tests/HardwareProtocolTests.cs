@@ -387,4 +387,27 @@ public sealed class HardwareProtocolTests
                 File.Delete(tempPath);
         }
     }
+
+    [Fact]
+    public void XInputFallbackBackend_ExcludesVirtualX360Slot_AndTargetsAllPhysicalSlots()
+    {
+        // Virtual X360 on slot #0 + physical Xbox controller on slot #1 -> MUST skip #0 and target ONLY #1!
+        uint maskWithVirtualAndPhysical = 0b0011u;
+        uint selected = IRacingGamepadToolbox.Hardware.Native.XInputFallbackBackend.SelectPhysicalSlotsMask(
+            maskWithVirtualAndPhysical, excludedSlot: 0);
+        Assert.Equal(0b0010u, selected);
+        Assert.Equal("槽位 #1", IRacingGamepadToolbox.Hardware.Native.XInputFallbackBackend.FormatSlotsLabel(selected));
+
+        // Only virtual X360 on slot #0 connected (no physical XInput controller) -> MUST return 0 (not connected)!
+        uint onlyVirtual = IRacingGamepadToolbox.Hardware.Native.XInputFallbackBackend.SelectPhysicalSlotsMask(
+            0b0001u, excludedSlot: 0);
+        Assert.Equal(0u, onlyVirtual);
+        Assert.Equal("未连接", IRacingGamepadToolbox.Hardware.Native.XInputFallbackBackend.FormatSlotsLabel(onlyVirtual));
+
+        // Remapper off (excludedSlot = -1) with dongle on #0 + physical controller on #1 -> drives BOTH physical slots!
+        uint bothPhysical = IRacingGamepadToolbox.Hardware.Native.XInputFallbackBackend.SelectPhysicalSlotsMask(
+            0b0011u, excludedSlot: -1);
+        Assert.Equal(0b0011u, bothPhysical);
+        Assert.Equal("槽位 #0, #1", IRacingGamepadToolbox.Hardware.Native.XInputFallbackBackend.FormatSlotsLabel(bothPhysical));
+    }
 }

@@ -355,6 +355,14 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                             EnsureHidHideAutoCloak();
                             lastCloakCheck = loopStart;
                             lastDeviceProbe = 0;
+
+                            // If XInput fallback backend was active before virtual X360 mounted, force immediate
+                            // physical slot re-verification so virtual slot is never targeted for grip rumble.
+                            lock (_backendLock)
+                            {
+                                if (_backend is XInputFallbackBackend)
+                                    _reconnectRequested = true;
+                            }
                         }
                         else
                         {
@@ -655,7 +663,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                 if (_disposed || _cts is null || _cts.IsCancellationRequested)
                     return;
 
-                next = BackendRouter.ConnectBest(settingsSnapshot);
+                next = BackendRouter.ConnectBest(settingsSnapshot, () => _virtualXInputSlot);
 
                 lock (_backendLock)
                 {

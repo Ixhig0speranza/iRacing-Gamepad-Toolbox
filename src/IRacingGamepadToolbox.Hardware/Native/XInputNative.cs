@@ -104,11 +104,13 @@ public static class XInputNative
         }
     }
 
-    public static uint GetConnectedSlotsMask()
+    public static uint GetConnectedSlotsMask(int excludedSlot = -1)
     {
         uint mask = 0;
         for (int i = 0; i < 4; i++)
         {
+            if (i == excludedSlot)
+                continue;
             if (TryGetState(i, out _))
                 mask |= (1u << i);
         }
@@ -127,11 +129,13 @@ public static class XInputNative
         return -1;
     }
 
-    public static int SetVibrationAllConnected(float lowMotor, float highMotor)
+    public static int SetVibrationAllConnected(float lowMotor, float highMotor, int excludedSlot = -1)
     {
         int sent = 0;
         for (int i = 0; i < 4; i++)
         {
+            if (i == excludedSlot)
+                continue;
             if (TryGetState(i, out _) && TrySetVibration(i, lowMotor, highMotor))
                 sent++;
         }
@@ -141,14 +145,35 @@ public static class XInputNative
 
 /// <summary>
 /// Universal XInput fallback backend (2 grip motors, zero focus restriction, no independent trigger motors).
+/// Strictly excludes our own ViGEmBus virtual Xbox 360 slot and drives all connected physical XInput slots
+/// so idle dongles or virtual remapping slots can never steal grip rumble from the real physical controller.
 /// </summary>
 public sealed class XInputFallbackBackend : IHapticBackend
 {
-    private int _slot = -1;
+    private readonly Func<int>? _excludedSlotProvider;
+    private uint _activeSlotsMask;
+    private uint _lastVibratedMask;
+    private long _lastScanTimestamp;
+
+    public XInputFallbackBackend(Func<int>? excludedSlotProvider = null)
+    {
+        _excludedSlotProvider = excludedSlotProvider;
+    }
 
     public string BackendId => "xinput";
-    public string DisplayName => _slot >= 0 ? $"XInput 手柄 (槽位 {_slot})" : "XInput 通用手柄 (未连接)";
-    public bool IsConnected => _slot >= 0;
+
+    public string DisplayName
+    {
+        get
+        {
+            uint liveMask = SelectPhysicalSlotsMask(_activeSlotsMask, GetExcludedSlot());
+            return liveMask != 0
+                ? $"XInput 通用手柄 · {FormatSlotsLabel(liveMask)}"
+                : "XInput 通用手柄 · 未连接";
+        }
+    }
+
+    public bool IsConnected => SelectPhysicalSlotsMask(_activeSlotsMask, GetExcludedSlot()) != 0;
 
     public HapticCapabilities Capabilities => new()
     {
@@ -162,28 +187,83 @@ public sealed class XInputFallbackBackend : IHapticBackend
         CapabilityNote = "XInput 仅支持左右握把双马达，无独立扳机通道。"
     };
 
+    public static uint SelectPhysicalSlotsMask(uint connectedMask, int excludedSlot)
+    {
+        uint valid = connectedMask & 0x0Fu;
+        if (excludedSlot is >= 0 and < 4)
+            valid &= ~(1u << excludedSlot);
+        return valid;
+    }
+
+    public static string FormatSlotsLabel(uint slotsMask)
+    {
+        var parts = new List<string>(4);
+        for (int i = 0; i < 4; i++)
+        {
+            if ((slotsMask & (1u << i)) != 0)
+                parts.Add($"#{i}");
+        }
+        return parts.Count > 0 ? $"槽位 {string.Join(", ", parts)}" : "未连接";
+    }
+
     public bool TryConnect()
     {
-        _slot = XInputNative.FindFirstConnectedSlot();
-        return _slot >= 0;
+        int excluded = GetExcludedSlot();
+        _activeSlotsMask = XInputNative.GetConnectedSlotsMask(excluded);
+        _lastScanTimestamp = Stopwatch.GetTimestamp();
+        return _activeSlotsMask != 0;
     }
 
     public void Submit(in HapticFrame frame)
     {
-        if (_slot < 0)
+        int excluded = GetExcludedSlot();
+        long now = Stopwatch.GetTimestamp();
+
+        // Periodically rescan physical XInput slots (excluding virtual X360) so hot-plugged or woken
+        // controllers start vibrating immediately and a newly-mounted virtual slot is never vibrated.
+        bool virtualCollided = excluded is >= 0 and < 4 && (_activeSlotsMask & (1u << excluded)) != 0;
+        if (virtualCollided || _activeSlotsMask == 0 || ((now - _lastScanTimestamp) / (double)Stopwatch.Frequency) >= 0.40)
+        {
+            _activeSlotsMask = XInputNative.GetConnectedSlotsMask(excluded);
+            _lastScanTimestamp = now;
+        }
+
+        uint targetMask = SelectPhysicalSlotsMask(_activeSlotsMask, excluded);
+        if (targetMask == 0)
             return;
 
-        if (!XInputNative.TrySetVibration(_slot, frame.BodyLowMotor, frame.BodyHighMotor))
-            _slot = -1;
+        uint survivingMask = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            uint bit = 1u << i;
+            if ((targetMask & bit) == 0)
+                continue;
+
+            if (XInputNative.TrySetVibration(i, frame.BodyLowMotor, frame.BodyHighMotor))
+            {
+                survivingMask |= bit;
+                _lastVibratedMask |= bit;
+            }
+        }
+
+        _activeSlotsMask = survivingMask;
     }
 
     public void ReleaseAll()
     {
-        if (_slot >= 0)
-            XInputNative.TrySetVibration(_slot, 0f, 0f);
+        int excluded = GetExcludedSlot();
+        uint releaseMask = SelectPhysicalSlotsMask(_activeSlotsMask | _lastVibratedMask, excluded);
+        for (int i = 0; i < 4; i++)
+        {
+            if ((releaseMask & (1u << i)) != 0)
+                XInputNative.TrySetVibration(i, 0f, 0f);
+        }
+        _lastVibratedMask = 0;
     }
 
     public void Dispose() => ReleaseAll();
+
+    private int GetExcludedSlot() => _excludedSlotProvider?.Invoke() ?? -1;
 }
 
 /// <summary>
