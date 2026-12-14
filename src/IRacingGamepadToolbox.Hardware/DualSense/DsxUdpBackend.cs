@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
 using IRacingGamepadToolbox.Core.Contracts;
 using IRacingGamepadToolbox.Core.Models;
 using IRacingGamepadToolbox.Hardware.Native;
@@ -13,7 +14,9 @@ namespace IRacingGamepadToolbox.Hardware.DualSense;
 /// Clean-room DSX v3 UDP JSON wireless companion backend (127.0.0.1:6969).
 /// Keeps DualSense wired HID completely untouched while enabling wireless DS5 haptics via DSX:
 ///   - L2/R2 adaptive trigger damping and 4-40 Hz variable vibration over DSX UDP JSON
-///   - Left/right grip rumble via XInput (strictly excluding our own ViGEmBus virtual slot) with DS5 4% voice-coil gate.
+///   - Left/right grip rumble works in BOTH DSX Native (Emulation Off, recommended with Toolbox Remapping)
+///     and DSX Xbox 360 Emulation: uses XInput when a non-virtual XInput slot exists, otherwise sends
+///     body-only (flag0 = 0x03, trigger update bits OFF) HID reports so DSX retains exclusive trigger control.
 /// </summary>
 public sealed class DsxUdpBackend : IHapticBackend
 {
@@ -25,6 +28,15 @@ public sealed class DsxUdpBackend : IHapticBackend
     private readonly Func<int>? _excludedSlotProvider;
     private UdpClient? _udp;
     private IPEndPoint? _endpoint;
+
+    // Optional body-only HID fallback when DSX is set to Native / Emulation Off (zero XInput slot from DSX)
+    private SafeFileHandle? _hidBodyHandle;
+    private bool _hidBodyIsBluetooth;
+    private readonly byte[] _hidUsbBuf = new byte[DualSenseProtocol.UsbOutputReportLength];
+    private readonly byte[] _hidBtBuf = new byte[DualSenseProtocol.BtOutputReportLength];
+    private long _lastHidProbeTimestamp;
+    private long _lastHidWriteTimestamp;
+    private bool _hidBodyWasNonZero;
 
     private string _lastPayload = string.Empty;
     private long _lastSendTimestamp;
@@ -136,12 +148,16 @@ public sealed class DsxUdpBackend : IHapticBackend
         if (_udp is null || _endpoint is null)
             return;
 
-        // Forward left/right body rumble via XInput to DSX's emulated Xbox 360 slot (strictly skipping our own ViGEm slot)
-        // with the exact same 4% DS5 voice-coil noise gate so flat-cruise silence matches DS5 Wired.
+        // 1. Body rumble:
+        //    - If DSX emulates an Xbox 360 slot (non-virtual XInput), send XInput rumble with DS5 4% noise gate.
+        //    - If DSX is in Native / Emulation Off mode (zero non-virtual XInput slot), drive DS5 body voice coils
+        //      directly via shared HID with trigger-update bits OFF (flag0 = 0x03) so DSX owns L2/R2 cleanly!
         int excluded = _excludedSlotProvider?.Invoke() ?? -1;
         float low = ShapeDs5VoiceCoil(frame.BodyLowMotor);
         float high = ShapeDs5VoiceCoil(frame.BodyHighMotor);
-        XInputNative.SetVibrationAllConnected(low, high, excluded);
+        int sentXInput = XInputNative.SetVibrationAllConnected(low, high, excluded);
+        if (sentXInput == 0)
+            SubmitBodyOnlyHid(in frame);
 
         long now = Stopwatch.GetTimestamp();
         double elapsed = _lastSendTimestamp > 0 ? (now - _lastSendTimestamp) / (double)Stopwatch.Frequency : 99.0;
@@ -167,6 +183,7 @@ public sealed class DsxUdpBackend : IHapticBackend
     {
         int excluded = _excludedSlotProvider?.Invoke() ?? -1;
         XInputNative.SetVibrationAllConnected(0f, 0f, excluded);
+        ReleaseBodyOnlyHid();
 
         if (_udp is not null && _endpoint is not null)
         {
@@ -186,6 +203,112 @@ public sealed class DsxUdpBackend : IHapticBackend
         string leftParam = BuildTriggerParameters(controllerIndex, triggerSide: 1, frame.LeftTrigger);
         string rightParam = BuildTriggerParameters(controllerIndex, triggerSide: 2, frame.RightTrigger);
         return $"{{\"instructions\":[{{\"type\":1,\"parameters\":[{leftParam}]}},{{\"type\":1,\"parameters\":[{rightParam}]}}]}}";
+    }
+
+    private void SubmitBodyOnlyHid(in HapticFrame frame)
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (_hidBodyHandle is null || _hidBodyHandle.IsInvalid || _hidBodyHandle.IsClosed)
+        {
+            if (_lastHidProbeTimestamp > 0 && ((now - _lastHidProbeTimestamp) / (double)Stopwatch.Frequency) < 2.0)
+                return;
+            _lastHidProbeTimestamp = now;
+            TryOpenBodyOnlyHid();
+        }
+
+        if (_hidBodyHandle is null || _hidBodyHandle.IsInvalid || _hidBodyHandle.IsClosed)
+            return;
+
+        bool isZero = frame.BodyLowMotor <= 0.04f && frame.BodyHighMotor <= 0.04f;
+        double minIntervalSec = _hidBodyIsBluetooth ? (1.0 / 38.0) : (1.0 / 62.0);
+        if (!(isZero && _hidBodyWasNonZero) &&
+            _lastHidWriteTimestamp > 0 &&
+            ((now - _lastHidWriteTimestamp) / (double)Stopwatch.Frequency) < minIntervalSec)
+        {
+            return;
+        }
+
+        bool ok;
+        if (_hidBodyIsBluetooth)
+        {
+            DualSenseProtocol.BuildBluetoothOutputReport(_hidBtBuf, in frame, updateRightTrigger: false, updateLeftTrigger: false);
+            ok = Win32Hid.WriteBytes(_hidBodyHandle, _hidBtBuf, out _);
+        }
+        else
+        {
+            DualSenseProtocol.BuildUsbOutputReport(_hidUsbBuf, in frame, updateRightTrigger: false, updateLeftTrigger: false);
+            ok = Win32Hid.WriteBytes(_hidBodyHandle, _hidUsbBuf, out _);
+        }
+
+        if (!ok)
+        {
+            CloseBodyOnlyHid();
+            return;
+        }
+
+        _hidBodyWasNonZero = !isZero;
+        _lastHidWriteTimestamp = now;
+    }
+
+    private void ReleaseBodyOnlyHid()
+    {
+        if (_hidBodyHandle is null || _hidBodyHandle.IsInvalid || _hidBodyHandle.IsClosed)
+            return;
+
+        var zero = HapticFrame.Zero;
+        if (_hidBodyIsBluetooth)
+        {
+            DualSenseProtocol.BuildBluetoothOutputReport(_hidBtBuf, in zero, updateRightTrigger: false, updateLeftTrigger: false);
+            Win32Hid.WriteBytes(_hidBodyHandle, _hidBtBuf, out _);
+        }
+        else
+        {
+            DualSenseProtocol.BuildUsbOutputReport(_hidUsbBuf, in zero, updateRightTrigger: false, updateLeftTrigger: false);
+            Win32Hid.WriteBytes(_hidBodyHandle, _hidUsbBuf, out _);
+        }
+        _hidBodyWasNonZero = false;
+    }
+
+    private void TryOpenBodyOnlyHid()
+    {
+        CloseBodyOnlyHid();
+        var devices = Win32Hid.EnumerateHidDevices(
+            HardwareModuleInfo.SonyVendorId,
+            [HardwareModuleInfo.DualSenseProductId, HardwareModuleInfo.DualSenseEdgeProductId]);
+
+        var ordered = devices
+            .OrderByDescending(d => d.UsagePage == 0x01 && d.Usage is 0x05 or 0x04)
+            .ThenByDescending(d => d.IsBluetooth)
+            .ToList();
+
+        foreach (var dev in ordered)
+        {
+            var handle = Win32Hid.OpenDevice(dev.DevicePath, read: true, write: true);
+            if (handle.IsInvalid)
+                continue;
+
+            bool isBt = dev.IsBluetooth || dev.OutputReportByteLength >= DualSenseProtocol.BtOutputReportLength;
+            if (isBt)
+            {
+                // Ensure BT extended mode 0x31 is active without interfering with DSX
+                byte[] feature = new byte[64];
+                feature[0] = 0x05;
+                Win32Hid.GetFeatureReport(handle, feature);
+            }
+
+            _hidBodyHandle = handle;
+            _hidBodyIsBluetooth = isBt;
+            _hidBodyWasNonZero = false;
+            _lastHidWriteTimestamp = 0;
+            return;
+        }
+    }
+
+    private void CloseBodyOnlyHid()
+    {
+        _hidBodyHandle?.Dispose();
+        _hidBodyHandle = null;
+        _hidBodyWasNonZero = false;
     }
 
     private static float ShapeDs5VoiceCoil(float value01)
@@ -283,6 +406,7 @@ public sealed class DsxUdpBackend : IHapticBackend
     public void Dispose()
     {
         ReleaseAll();
+        CloseBodyOnlyHid();
         _udp?.Dispose();
         _udp = null;
         _endpoint = null;

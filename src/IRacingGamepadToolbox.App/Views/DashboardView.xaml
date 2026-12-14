@@ -105,13 +105,13 @@
                             <StackPanel>
                                 <TextBlock x:Name="WirelessGuideHeader" Text="DS5 无线配置 · 需使用 DSX" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,4" />
                                 <TextBlock x:Name="WirelessGuideBody"
-                                           Text="无线使用 DS5 需先启动 DSX：在 DSX 设置中开启 UDP 传入端口 6969，并将模拟模式设为 Xbox 360；随后在此选择「DS5无线连接」，即可输出完整无线机身震动、扳机振动与物理阻尼。"
+                                           Text="无线使用 DS5 需先启动 DSX：开启 UDP 传入端口 6969，并将 DSX 模拟模式设为「关闭 / 原生模式」（若使用工具箱重映射，切勿在 DSX 中再模拟 Xbox 360 以免出现双手柄冲突），随后选择「DS5无线连接」即可。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                             </StackPanel>
                         </Border>
 
                         <TextBlock x:Name="InGameGuideTip"
-                                   Text="提示：游玩 iRacing 时请关闭游戏内置手柄震动，避免覆盖本工具箱的左右独立定位与扳机反馈。"
+                                   Text="提示：游玩 iRacing 时请务必关闭 Steam 输入，避免 Steam 劫持手柄导致虚拟重映射或力反馈失效。"
                                    FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" LineHeight="17" />
                     </StackPanel>
                 </Border>

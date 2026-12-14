@@ -412,19 +412,18 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                     && excludedSlot >= 0
                     && xpr.ConnectedSlot == excludedSlot;
                 bool dsxWirelessRoute = _settings.TriggerRoute == PreferredTriggerRoute.DsxUdp;
-                bool readerFamilyMismatch = dsxWirelessRoute
-                    ? reader is Hardware.DualSense.DualSenseInputReader
-                    : (activeFamily == ControllerFamily.DualSense && reader is XInputPhysicalReader)
-                      || (activeFamily is ControllerFamily.XboxOne or ControllerFamily.GenericXInput && reader is Hardware.DualSense.DualSenseInputReader);
+                bool readerFamilyMismatch = !dsxWirelessRoute &&
+                    ((activeFamily == ControllerFamily.DualSense && reader is XInputPhysicalReader)
+                     || (activeFamily is ControllerFamily.XboxOne or ControllerFamily.GenericXInput && reader is Hardware.DualSense.DualSenseInputReader));
 
                 if (readerCollidesWithVirtual ||
                     ((reader is null || !reader.IsConnected || readerFamilyMismatch) &&
                      (lastDeviceProbe == 0 || ((loopStart - lastDeviceProbe) / (double)Stopwatch.Frequency) >= probeCooldownSec)))
                 {
-                    // Avoid fighting DSX for the Bluetooth DS5 HID handle when DS5 Wireless (DSX) route is selected
-                    bool allowRawHid = _settings.TriggerRoute != PreferredTriggerRoute.DsxUdp;
+                    // Keep shared raw HID enabled even in DS5 Wireless (DSX) mode so DSX Native (Emulation Off)
+                    // works seamlessly with our Toolbox Virtual Remapping without duplicate Xbox 360 controllers!
                     var nextReader = BackendRouter.OpenBestPhysicalReader(
-                        allowRawHid: allowRawHid,
+                        allowRawHid: true,
                         excludedXInputSlot: excludedSlot,
                         preferredFamily: activeFamily);
 

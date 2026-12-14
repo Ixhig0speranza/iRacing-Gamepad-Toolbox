@@ -49,11 +49,11 @@ public partial class DashboardView : UserControl
             "Connect your controller and select Xbox One or DS5 Wired—no third-party app required for full haptics. For custom stick curves/deadzones, install ViGEmBus & HidHide, enable remapping in Stick Tuning, and calibrate once.");
         WirelessGuideHeader.Text = Loc.T("DS5 无线配置 · 需使用 DSX", "DS5 Wireless Setup · Requires DSX");
         WirelessGuideBody.Text = Loc.T(
-            "无线使用 DS5 需先启动 DSX：在 DSX 设置中开启 UDP 传入端口 6969，并将模拟模式设为 Xbox 360；随后在此选择「DS5无线连接」，即可输出完整无线机身震动、扳机振动与物理阻尼。",
-            "Wireless DS5 requires DSX: enable UDP incoming port 6969 in DSX and set controller emulation to Xbox 360 for iRacing. Then select DS5 Wireless here for full wireless grip rumble, adaptive damping, and trigger vibration.");
+            "无线使用 DS5 需先启动 DSX：开启 UDP 传入端口 6969，并将 DSX 模拟模式设为「关闭 / 原生模式」（若使用工具箱重映射，切勿在 DSX 中再模拟 Xbox 360 以免出现双手柄冲突），随后选择「DS5无线连接」即可。",
+            "Wireless DS5 requires DSX: enable UDP incoming port 6969 and set DSX emulation to Off / Native (do not emulate Xbox 360 in DSX when using toolbox remapping to avoid duplicate controllers), then select DS5 Wireless here.");
         InGameGuideTip.Text = Loc.T(
-            "提示：游玩 iRacing 时请关闭游戏内置手柄震动，避免覆盖本工具箱的左右独立定位与扳机反馈。",
-            "Tip: Turn off iRacing's built-in gamepad vibration so it does not override the toolbox's L/R spatial rumble and trigger pulses.");
+            "提示：游玩 iRacing 时请务必关闭 Steam 输入，避免 Steam 劫持手柄导致虚拟重映射或力反馈失效。",
+            "Tip: Disable Steam Input for iRacing so Steam does not hijack your controller or break remapping and haptics.");
 
         RemappingSectionTitle.Text = Loc.T("手柄重映射", "Controller Remapping");
         AddWhitelistBtn.Content = Loc.T("加入白名单", "Add Whitelist");
