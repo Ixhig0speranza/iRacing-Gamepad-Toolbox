@@ -4,116 +4,121 @@
              Foreground="{StaticResource TextPrimaryBrush}">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
         <StackPanel Margin="0,0,0,20">
-            <!-- Section 1: Controller Connection (Left) + Route Notes (Right, Same Row) -->
+            <!-- Section 1: Controller Connection (Left) + Setup Guide (Right, Balanced Row) -->
             <Grid Margin="0,0,0,16">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.45*" />
-                    <ColumnDefinition Width="16" />
                     <ColumnDefinition Width="1.0*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="1.25*" />
                 </Grid.ColumnDefinitions>
 
                 <!-- Left: Controller & Haptic Channel -->
                 <Border Grid.Column="0" Style="{StaticResource StudioCard}">
-                    <StackPanel>
-                        <Grid Margin="0,0,0,14">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Border Background="#15151B" BorderBrush="#262630" BorderThickness="1" CornerRadius="10" Width="54" Height="42" Margin="0,0,14,0">
-                                    <Rectangle x:Name="ControllerFamilyIcon"
-                                               Width="36" Height="26"
-                                               Fill="{StaticResource AccentCyanBrush}"
-                                               OpacityMask="{StaticResource DualSenseIconMaskBrush}"
-                                               RenderOptions.BitmapScalingMode="HighQuality" />
-                                </Border>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock x:Name="ConnectionSectionTitle" Text="手柄连接" FontSize="15.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                    <TextBlock x:Name="BackendNameText" Text="正在检测已连接手柄..." FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
-                                </StackPanel>
-                            </StackPanel>
-                            <Border x:Name="AutoModeBadge"
-                                    Grid.Column="1"
-                                    Background="#0D262E"
-                                    BorderBrush="#1C5A6B"
-                                    BorderThickness="1"
-                                    CornerRadius="10"
-                                    Padding="10,3"
-                                    Margin="12,0,0,0"
-                                    VerticalAlignment="Center"
-                                    HorizontalAlignment="Right">
-                                <TextBlock x:Name="AutoModeBadgeText" Text="自动参数：DS5" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                            </Border>
-                        </Grid>
-
-                        <TextBlock x:Name="CapabilityNoteText"
-                                   Text="连接 DS5 或 XBOX 手柄后将自动识别硬件能力，并自动切换对应的力反馈参数。"
-                                   FontSize="12.5"
-                                   Foreground="{StaticResource TextSecondaryBrush}"
-                                   TextWrapping="Wrap"
-                                   LineHeight="19"
-                                   Margin="0,0,0,14" />
-
-                        <!-- 4 Hardware Capability Pills -->
-                        <WrapPanel Margin="0,0,0,14">
-                            <Border x:Name="CapBodyBadge" CornerRadius="7" Padding="10,4" Margin="0,0,8,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
-                                <TextBlock x:Name="CapBodyText" Text="机身双马达" FontSize="11.5" />
-                            </Border>
-                            <Border x:Name="CapTrigVibBadge" CornerRadius="7" Padding="10,4" Margin="0,0,8,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
-                                <TextBlock x:Name="CapTrigVibText" Text="扳机振动" FontSize="11.5" />
-                            </Border>
-                            <Border x:Name="CapDampBadge" CornerRadius="7" Padding="10,4" Margin="0,0,8,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
-                                <TextBlock x:Name="CapDampText" Text="物理阻尼（仅DS5）" FontSize="11.5" />
-                            </Border>
-                            <Border x:Name="CapBgBadge" CornerRadius="7" Padding="10,4" Margin="0,0,0,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
-                                <TextBlock x:Name="CapBgText" Text="后台稳定" FontSize="11.5" />
-                            </Border>
-                        </WrapPanel>
-
-                        <!-- Clean Channel Selector Row -->
-                        <Border Style="{StaticResource InnerPanel}" Padding="14,12">
+                    <DockPanel>
+                        <!-- Bottom-docked Channel Selector Row so Left card fills height cleanly with zero bottom gap -->
+                        <Border DockPanel.Dock="Bottom" Style="{StaticResource InnerPanel}" Padding="12,10" Margin="0,12,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="RouteLabelText" Grid.Column="0" Text="连接通道" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                <ComboBox x:Name="RouteComboBox" Grid.Column="1" MinWidth="170" SelectionChanged="RouteComboBox_SelectionChanged" />
-                                <Button x:Name="ReconnectBtn" Grid.Column="2" Content="重连手柄" Style="{StaticResource AccentButton}" Margin="10,0,0,0" Padding="14,8" Click="ReconnectButton_Click" />
+                                <TextBlock x:Name="RouteLabelText" Grid.Column="0" Text="连接通道" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <ComboBox x:Name="RouteComboBox" Grid.Column="1" MinWidth="120" SelectionChanged="RouteComboBox_SelectionChanged" />
+                                <Button x:Name="ReconnectBtn" Grid.Column="2" Content="重连手柄" Style="{StaticResource AccentButton}" Margin="8,0,0,0" Padding="12,7" Click="ReconnectButton_Click" />
                             </Grid>
                         </Border>
-                    </StackPanel>
+
+                        <StackPanel>
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="#15151B" BorderBrush="#262630" BorderThickness="1" CornerRadius="10" Width="48" Height="38" Margin="0,0,12,0">
+                                        <Rectangle x:Name="ControllerFamilyIcon"
+                                                   Width="32" Height="23"
+                                                   Fill="{StaticResource AccentCyanBrush}"
+                                                   OpacityMask="{StaticResource DualSenseIconMaskBrush}"
+                                                   RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="ConnectionSectionTitle" Text="手柄连接" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock x:Name="BackendNameText" Text="正在检测已连接手柄..." FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <Border x:Name="AutoModeBadge"
+                                        Grid.Column="1"
+                                        Background="#0D262E"
+                                        BorderBrush="#1C5A6B"
+                                        BorderThickness="1"
+                                        CornerRadius="10"
+                                        Padding="9,3"
+                                        Margin="8,0,0,0"
+                                        VerticalAlignment="Center"
+                                        HorizontalAlignment="Right">
+                                    <TextBlock x:Name="AutoModeBadgeText" Text="自动参数：DS5" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                                </Border>
+                            </Grid>
+
+                            <TextBlock x:Name="CapabilityNoteText"
+                                       Text="连接方式：未检测到手柄 · 支持振动：连接后自动识别机身震动、扳机振动与物理阻尼"
+                                       FontSize="12"
+                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       LineHeight="19"
+                                       Margin="0,0,0,12" />
+
+                            <!-- 4 Hardware Capability Pills -->
+                            <WrapPanel>
+                                <Border x:Name="CapBodyBadge" CornerRadius="7" Padding="9,4" Margin="0,0,6,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
+                                    <TextBlock x:Name="CapBodyText" Text="机身双马达" FontSize="11" />
+                                </Border>
+                                <Border x:Name="CapTrigVibBadge" CornerRadius="7" Padding="9,4" Margin="0,0,6,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
+                                    <TextBlock x:Name="CapTrigVibText" Text="扳机振动" FontSize="11" />
+                                </Border>
+                                <Border x:Name="CapDampBadge" CornerRadius="7" Padding="9,4" Margin="0,0,6,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
+                                    <TextBlock x:Name="CapDampText" Text="物理阻尼（仅DS5）" FontSize="11" />
+                                </Border>
+                                <Border x:Name="CapBgBadge" CornerRadius="7" Padding="9,4" Margin="0,0,0,6" Background="#141419" BorderBrush="#24242D" BorderThickness="1">
+                                    <TextBlock x:Name="CapBgText" Text="后台稳定" FontSize="11" />
+                                </Border>
+                            </WrapPanel>
+                        </StackPanel>
+                    </DockPanel>
                 </Border>
 
-                <!-- Right: Setup Guide (Wired Xbox/DS5 & Wireless DSX) -->
+                <!-- Right: Setup Guide (Wider, Roomy, Concise) -->
                 <Border Grid.Column="2" Style="{StaticResource StudioCard}">
-                    <StackPanel>
-                        <TextBlock x:Name="SetupGuideTitle" Text="配置教程" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,12" />
-
-                        <Border Style="{StaticResource InnerPanel}" Padding="13,10" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock x:Name="WiredGuideHeader" Text="Xbox / DS5 有线配置" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,0,4" />
-                                <TextBlock x:Name="WiredGuideBody"
-                                           Text="连接手柄后选择「Xbox One」或「DS5有线连接」，无需第三方软件即可获得完整力反馈；如需自定义死区与曲线，安装 ViGEmBus 与 HidHide 并在「摇杆调校」开启重映射后校准一次即可。"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource InnerPanel}" Padding="13,10" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock x:Name="WirelessGuideHeader" Text="DS5 无线配置 · 需使用 DSX" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,4" />
-                                <TextBlock x:Name="WirelessGuideBody"
-                                           Text="无线使用 DS5 需先启动 DSX：开启 UDP 传入端口 6969，并将 DSX 模拟模式设为「关闭 / 原生模式」（若使用工具箱重映射，切勿在 DSX 中再模拟 Xbox 360 以免出现双手柄冲突），随后选择「DS5无线连接」即可。"
-                                           FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
-                            </StackPanel>
-                        </Border>
-
+                    <DockPanel>
                         <TextBlock x:Name="InGameGuideTip"
-                                   Text="提示：游玩 iRacing 时请务必关闭 Steam 输入，避免 Steam 劫持手柄导致虚拟重映射或力反馈失效。"
-                                   FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" LineHeight="17" />
-                    </StackPanel>
+                                   DockPanel.Dock="Bottom"
+                                   Text="提示：游玩 iRacing 时请关闭 Steam 输入。"
+                                   FontSize="12" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,12,0,0" />
+
+                        <StackPanel>
+                            <TextBlock x:Name="SetupGuideTitle" Text="配置教程" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,12" />
+
+                            <Border Style="{StaticResource InnerPanel}" Padding="15,12" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock x:Name="WiredGuideHeader" Text="Xbox / DS5 有线配置" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,0,5" />
+                                    <TextBlock x:Name="WiredGuideBody"
+                                               Text="直连手柄后选择「Xbox One」或「DS5有线连接」，无需第三方软件。自定义摇杆需安装 ViGEmBus 与 HidHide，开启重映射后校准转向。"
+                                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource InnerPanel}" Padding="15,12">
+                                <StackPanel>
+                                    <TextBlock x:Name="WirelessGuideHeader" Text="DS5 无线配置 · 需使用 DSX" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,5" />
+                                    <TextBlock x:Name="WirelessGuideBody"
+                                               Text="启动 DSX，开启 UDP 传入端口 6969，将 DSX 模拟模式设置为原生模式，再在此选择「DS5无线连接」。"
+                                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </DockPanel>
                 </Border>
             </Grid>
 

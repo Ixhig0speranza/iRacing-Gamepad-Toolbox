@@ -45,15 +45,15 @@ public partial class DashboardView : UserControl
         SetupGuideTitle.Text = Loc.T("配置教程", "Setup Guide");
         WiredGuideHeader.Text = Loc.T("Xbox / DS5 有线配置", "Xbox / DS5 Wired Setup");
         WiredGuideBody.Text = Loc.T(
-            "连接手柄后选择「Xbox One」或「DS5有线连接」，无需第三方软件即可获得完整力反馈；如需自定义死区与曲线，安装 ViGEmBus 与 HidHide 并在「摇杆调校」开启重映射后校准一次即可。",
-            "Connect your controller and select Xbox One or DS5 Wired—no third-party app required for full haptics. For custom stick curves/deadzones, install ViGEmBus & HidHide, enable remapping in Stick Tuning, and calibrate once.");
+            "直连手柄后选择「Xbox One」或「DS5有线连接」，无需第三方软件。自定义摇杆需安装 ViGEmBus 与 HidHide，开启重映射后校准转向。",
+            "Connect your controller and select Xbox One or DS5 Wired—no third-party app needed. For custom stick tuning, install ViGEmBus & HidHide, enable remapping, and calibrate.");
         WirelessGuideHeader.Text = Loc.T("DS5 无线配置 · 需使用 DSX", "DS5 Wireless Setup · Requires DSX");
         WirelessGuideBody.Text = Loc.T(
-            "无线使用 DS5 需先启动 DSX：开启 UDP 传入端口 6969，并将 DSX 模拟模式设为「关闭 / 原生模式」（若使用工具箱重映射，切勿在 DSX 中再模拟 Xbox 360 以免出现双手柄冲突），随后选择「DS5无线连接」即可。",
-            "Wireless DS5 requires DSX: enable UDP incoming port 6969 and set DSX emulation to Off / Native (do not emulate Xbox 360 in DSX when using toolbox remapping to avoid duplicate controllers), then select DS5 Wireless here.");
+            "启动 DSX，开启 UDP 传入端口 6969，将 DSX 模拟模式设置为原生模式，再在此选择「DS5无线连接」。",
+            "Launch DSX, enable UDP incoming port 6969, set DSX emulation to Native mode, then select DS5 Wireless here.");
         InGameGuideTip.Text = Loc.T(
-            "提示：游玩 iRacing 时请务必关闭 Steam 输入，避免 Steam 劫持手柄导致虚拟重映射或力反馈失效。",
-            "Tip: Disable Steam Input for iRacing so Steam does not hijack your controller or break remapping and haptics.");
+            "提示：游玩 iRacing 时请关闭 Steam 输入。",
+            "Tip: Disable Steam Input for iRacing.");
 
         RemappingSectionTitle.Text = Loc.T("手柄重映射", "Controller Remapping");
         AddWhitelistBtn.Content = Loc.T("加入白名单", "Add Whitelist");
