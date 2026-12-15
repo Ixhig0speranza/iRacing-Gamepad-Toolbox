@@ -189,7 +189,7 @@ public partial class TriggerHapticsView : UserControl
         var enableChk = new CheckBox { Content = titleZh, FontWeight = FontWeights.SemiBold, FontSize = 13.5 };
         var testBtn = new Button { Content = "试震", Style = (Style)FindResource("SubtleButton"), Padding = new Thickness(12, 4, 12, 4), FontSize = 11.5 };
         DockPanel.SetDock(testBtn, Dock.Right);
-        testBtn.Click += (_, _) => _engine?.TriggerNodeTest(nodeId);
+        testBtn.Click += (_, _) => _engine?.TriggerNodeTest(nodeId, durationSeconds: 0.85f);
         header.Children.Add(testBtn);
         header.Children.Add(enableChk);
         stack.Children.Add(header);
@@ -322,7 +322,7 @@ public partial class TriggerHapticsView : UserControl
         var enableChk = new CheckBox { Content = titleZh, FontWeight = FontWeights.SemiBold, FontSize = 13.5, Foreground = (Brush)FindResource("AccentCyanBrush") };
         var testBtn = new Button { Content = "试阻尼", Style = (Style)FindResource("SubtleButton"), Padding = new Thickness(12, 4, 12, 4), FontSize = 11.5 };
         DockPanel.SetDock(testBtn, Dock.Right);
-        testBtn.Click += (_, _) => _engine?.TriggerNodeTest(nodeId);
+        testBtn.Click += (_, _) => _engine?.TriggerNodeTest(nodeId, durationSeconds: 3.0f);
         header.Children.Add(testBtn);
         header.Children.Add(enableChk);
         stack.Children.Add(header);

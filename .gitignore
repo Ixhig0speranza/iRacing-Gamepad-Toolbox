@@ -38,3 +38,5 @@ Desktop.ini
 .DS_Store
 
 NuGet/
+历史版本/
+*.patch.txt

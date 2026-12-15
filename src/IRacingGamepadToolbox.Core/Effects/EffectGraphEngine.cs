@@ -60,6 +60,8 @@ public sealed class EffectGraphEngine
 
     private float _smoothedBodyLow;
     private float _smoothedBodyHigh;
+    private double _kerbToothPhase = 0.95;
+    private float _kerbToothEnv;
 
     // One-shot GUI test pulse (per-node or direct hardware channel)
     private string? _activeTestNodeId;
@@ -95,6 +97,8 @@ public sealed class EffectGraphEngine
     {
         _smoothedBodyLow = 0f;
         _smoothedBodyHigh = 0f;
+        _kerbToothPhase = 0.95;
+        _kerbToothEnv = 0f;
         _activeTestNodeId = null;
         _testRemainingSec = 0f;
 
@@ -528,18 +532,43 @@ public sealed class EffectGraphEngine
             (d, dt) =>
             {
                 float k = Math.Max(d.KerbEnergy, d.OffTrackRoughness);
-                if (k <= 0.005f) return 0f;
-                // Keep rectified |sin| oscillation cleanly below 60 Hz Nyquist (8-15 Hz -> 16-30 Hz tactile cadence)
+                float wavePeak360 = PeakWave360(d.RoadWaveLeft360, d.RoadWaveRight360);
+                if (wavePeak360 > 0.24f)
+                {
+                    float transientBoost = Math.Clamp((wavePeak360 - 0.24f) / 0.55f, 0f, 0.70f);
+                    k = Math.Max(k, transientBoost);
+                }
+
+                if (k <= 0.005f)
+                {
+                    _kerbToothPhase = 0.95;
+                    _kerbToothEnv = 0f;
+                    return 0f;
+                }
+
+                // Discrete kerb-tooth impact pulses for eccentric motors (Xbox / XInput) + crisp 360Hz peak assist
                 float freq = d.KerbPitchHintHz > 1f
-                    ? Math.Clamp(d.KerbPitchHintHz * 0.45f, 8f, 15f)
-                    : Math.Clamp(8f + (0.04f * Math.Max(0f, d.SpeedKph - 20f)), 8f, 15f);
-                float wave = _oscKerb.Sample(dt, freq, OscillatorWaveShape.Soft);
-                return k * (0.45f + (0.55f * wave));
+                    ? Math.Clamp(d.KerbPitchHintHz * 0.45f, 8f, 16f)
+                    : Math.Clamp(8f + (0.045f * Math.Max(0f, d.SpeedKph - 20f)), 8f, 16f);
+                _kerbToothPhase += dt * freq;
+                if (_kerbToothPhase >= 1.0)
+                {
+                    _kerbToothPhase %= 1.0;
+                    _kerbToothEnv = 1.0f;
+                }
+                else
+                {
+                    _kerbToothEnv *= MathF.Exp(-dt / 0.028f);
+                }
+
+                float wave = _oscKerb.Sample(dt, freq, OscillatorWaveShape.Buzz);
+                float pulse = Math.Max(_kerbToothEnv, wave * 0.75f);
+                return Math.Clamp(k * (0.35f + (0.65f * pulse)), 0f, 1f);
             },
             c => c.KerbAndOffTrack,
             SpatialBiasSource.Kerb,
-            attackTauSec: 0.005f,
-            releaseTauSec: 0.065f);
+            attackTauSec: 0.004f,
+            releaseTauSec: 0.060f);
 
         AddBody(
             EffectIds.BodySuspensionImpact,
@@ -712,8 +741,9 @@ public sealed class EffectGraphEngine
             var dCfg = node.Id == EffectIds.L2ProgressiveDamping
                 ? tCfg.LeftTrigger.ProgressiveDamping
                 : tCfg.RightTrigger.ThrottleDamping;
-            float baseStr = Math.Clamp(dCfg.BaseStrength > 0.02f ? dCfg.BaseStrength : amp * 0.55f, 0.10f, 1.0f);
-            float endStr = Math.Clamp(baseStr + (Math.Clamp(dCfg.DynamicStiffening, 0f, 1.5f) * 0.45f), baseStr, 1.0f);
+            float master = Math.Clamp(tCfg.MasterGain, 0f, 2f);
+            float baseStr = Math.Clamp(dCfg.BaseStrength * master, 0f, 1f);
+            float endStr = Math.Clamp((dCfg.BaseStrength + (Math.Clamp(dCfg.DynamicStiffening, 0f, 1.5f) * 0.45f)) * master, baseStr, 1f);
             return new EffectOutput
             {
                 MeterLevel = endStr,
@@ -745,6 +775,22 @@ public sealed class EffectGraphEngine
             TriggerStartPosition = 0.0f,
             Priority = 200
         };
+    }
+
+    private static float PeakWave360(SubTickWave6 left, SubTickWave6 right)
+    {
+        float peak = 0f;
+        if (left.IsValid)
+        {
+            for (int k = 0; k < 6; k++)
+                peak = Math.Max(peak, Math.Abs(left.Sample(k)));
+        }
+        if (right.IsValid)
+        {
+            for (int k = 0; k < 6; k++)
+                peak = Math.Max(peak, Math.Abs(right.Sample(k)));
+        }
+        return peak;
     }
 
     private static float SoftCombine(float a, float b) => 1f - ((1f - Math.Clamp(a, 0f, 1f)) * (1f - Math.Clamp(b, 0f, 1f)));

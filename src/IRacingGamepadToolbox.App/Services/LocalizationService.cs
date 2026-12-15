@@ -75,9 +75,9 @@ public static class Loc
         return caps.Family switch
         {
             ControllerFamily.DualSense when caps.Transport == ControllerTransport.DsxUdp =>
-                T("检测到 DSX 无线连接", "DSX Wireless Connected"),
+                T("检测到 DS5/DSE 无线连接", "DS5/DSE Wireless Connected"),
             ControllerFamily.DualSense =>
-                T("检测到 DS5 有线连接", "DS5 Wired Connected"),
+                T("检测到 DS5/DSE 有线连接", "DS5/DSE Wired Connected"),
             ControllerFamily.XboxOne =>
                 T("检测到 XBOX 连接", "XBOX Connected"),
             ControllerFamily.GenericXInput =>
@@ -103,15 +103,15 @@ public static class Loc
                 T("左右独立握把震动 + L2/R2 变频扳机振动与物理阻尼", "L/R independent grips + L2/R2 trigger rumble & damping")
             ),
             ControllerFamily.DualSense when caps.Transport == ControllerTransport.BluetoothHid => (
-                T("DS5 蓝牙直连（原生 HID）", "DS5 Bluetooth Direct (Native HID)"),
+                T("DS5/DSE 蓝牙直连（原生 HID）", "DS5/DSE Bluetooth Direct (Native HID)"),
                 T("左右独立双音圈震动 + L2/R2 变频扳机振动与物理阻尼", "L/R voice-coil grips + L2/R2 trigger rumble & damping")
             ),
             ControllerFamily.DualSense when caps.CapabilityNote.Contains("48kHz", StringComparison.OrdinalIgnoreCase) => (
-                T("DS5 USB 有线直连（48kHz HD 音频触觉 + HID）", "DS5 USB Wired (48kHz HD Audio Haptics + HID)"),
+                T("DS5/DSE USB 有线直连（48kHz HD 音频触觉 + HID）", "DS5/DSE USB Wired (48kHz HD Audio Haptics + HID)"),
                 T("48kHz 双音圈高清纹理直驱 + L2/R2 变频扳机与物理阻尼", "48kHz HD voice-coil textures + L2/R2 trigger rumble & damping")
             ),
             ControllerFamily.DualSense => (
-                T("DS5 USB 有线直连（原生 HID）", "DS5 USB Wired Direct (Native HID)"),
+                T("DS5/DSE USB 有线直连（原生 HID 兜底）", "DS5/DSE USB Wired Direct (HID Fallback)"),
                 T("左右独立双音圈震动 + L2/R2 变频扳机振动与物理阻尼", "L/R voice-coil grips + L2/R2 trigger rumble & damping")
             ),
             ControllerFamily.XboxOne => (

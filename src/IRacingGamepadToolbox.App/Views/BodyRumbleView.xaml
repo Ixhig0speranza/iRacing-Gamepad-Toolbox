@@ -127,17 +127,12 @@
                         </Grid>
                         <Slider x:Name="AsymCompSlider" Minimum="60" Maximum="150" Margin="0,0,0,14" ValueChanged="GlobalSlider_Changed" />
 
-                        <Border Style="{StaticResource InnerPanel}" Padding="12,10">
-                            <StackPanel>
-                                <CheckBox x:Name="UsbHdHapticsCheck" Content="启用 USB 48kHz HD 音圈直驱（DSE / DS5 有线）" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,8" Checked="UsbHdHaptics_Changed" Unchecked="UsbHdHaptics_Changed" />
-                                <Grid Margin="0,0,0,4">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="RoadDetailLabel" Grid.Column="0" Text="360Hz 路面与方向机细纹" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock x:Name="RoadDetailVal" Grid.Column="1" Text="100%" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
-                                </Grid>
-                                <Slider x:Name="RoadDetailSlider" Minimum="0" Maximum="200" ValueChanged="GlobalSlider_Changed" />
-                            </StackPanel>
-                        </Border>
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock x:Name="RoadDetailLabel" Grid.Column="0" Text="360Hz 路面与方向机细纹" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock x:Name="RoadDetailVal" Grid.Column="1" Text="100%" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Slider x:Name="RoadDetailSlider" Minimum="0" Maximum="200" ValueChanged="GlobalSlider_Changed" />
                     </StackPanel>
                 </Border>
             </Grid>

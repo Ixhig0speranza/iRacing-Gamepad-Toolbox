@@ -112,12 +112,12 @@ public sealed class HardwareProtocolTests
     [Fact]
     public void DualSenseEdge_UsesVibrationV2FlagsAndDynamicOutputReportLengths()
     {
-        // DualSense Edge (0x0DF2) always uses Vibration v2; standard DualSense (0x0CE6) enables it at fw >= 2.21 (0x0215)
+        // DualSense Edge (0x0DF2) uses Vibration v2; standard DualSense (0x0CE6) keeps LegacyV1 across all firmware versions
         Assert.True(DualSenseProtocol.IsDualSenseEdge(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseEdgeProductId));
         Assert.True(DualSenseProtocol.ShouldUseVibrationV2(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseEdgeProductId));
         Assert.False(DualSenseProtocol.ShouldUseVibrationV2(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseProductId));
         Assert.False(DualSenseProtocol.ShouldUseVibrationV2(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseProductId, 0x0214));
-        Assert.True(DualSenseProtocol.ShouldUseVibrationV2(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseProductId, 0x0215));
+        Assert.False(DualSenseProtocol.ShouldUseVibrationV2(IRacingGamepadToolbox.Hardware.HardwareModuleInfo.DualSenseProductId, 0x0215));
 
         // Feature Report 0x20 parsing at offset 44 (little-endian uint16)
         byte[] feat20 = new byte[64];
@@ -176,9 +176,9 @@ public sealed class HardwareProtocolTests
         Assert.Equal((byte)0, usb64[4]);
         Assert.Equal((byte)0, usb64[1 + DualSenseProtocol.CommonPayloadValidFlag2Offset]);
 
-        // 2. Ongoing trigger updates use AudioHapticsPassthrough (trigger bits only, zero motor override)
+        // 2. Ongoing trigger updates use AudioHapticsPassthrough (COMPATIBLE_VIBRATION 0x01 + trigger bits, zero motor override, no HAPTICS_SELECT)
         DualSenseProtocol.BuildUsbOutputReport(usb64, in frameWithTriggers, updateRightTrigger: false, updateLeftTrigger: true, DualSenseBodyRumbleMode.AudioHapticsPassthrough);
-        Assert.Equal((byte)0x08, usb64[1]); // L2 trigger bit only
+        Assert.Equal((byte)(0x01 | 0x08), usb64[1]); // COMPATIBLE_VIBRATION | L2 trigger bit
         Assert.Equal((byte)0x21, usb64[22]); // L2 resistance block intact
         Assert.Equal((byte)0, usb64[3]);
         Assert.Equal((byte)0, usb64[4]);

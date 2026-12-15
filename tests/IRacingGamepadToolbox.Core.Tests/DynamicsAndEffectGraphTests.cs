@@ -1462,4 +1462,34 @@ public sealed class DynamicsAndEffectGraphTests
         Assert.True(peakTorqueCollapsePush > 0.55f,
             $"SteeringWheelTorque pneumatic-trail collapse must trigger crisp physical understeer, got {peakTorqueCollapsePush:F3}");
     }
+
+    [Fact]
+    public void XboxBodyMotors_DiscreteKerbPulseAnd360HzTransientBoost_FireOnKerbsAndStayQuietOnSmoothAsphalt()
+    {
+        var graph = new EffectGraphEngine();
+        var smoothState = new DynamicsState
+        {
+            IsActive = true,
+            SpeedKph = 140f,
+            RoadWaveLeft360 = new SubTickWave6(0.08f, -0.07f, 0.09f, -0.08f, 0.06f, -0.05f, IsValid: true),
+            RoadWaveRight360 = new SubTickWave6(0.07f, -0.06f, 0.08f, -0.07f, 0.05f, -0.04f, IsValid: true)
+        };
+        var smoothRes = graph.Evaluate(in smoothState, 1.0 / 60.0);
+        Assert.Equal(0f, smoothRes.Frame.BodyLowMotor, 1e-4f);
+        Assert.Equal(0f, smoothRes.Frame.BodyHighMotor, 1e-4f);
+
+        var kerbState = new DynamicsState
+        {
+            IsActive = true,
+            SpeedKph = 140f,
+            KerbEnergy = 0.55f,
+            KerbSideBias = -0.95f,
+            RoadWaveLeft360 = new SubTickWave6(0.75f, -0.68f, 0.72f, -0.64f, 0.70f, -0.62f, IsValid: true),
+            RoadWaveRight360 = default
+        };
+        var kerbRes = graph.Evaluate(in kerbState, 1.0 / 60.0);
+        Assert.True(kerbRes.Frame.BodyLowMotor > 0.30f, $"Expected strong Xbox left kerb pulse, got {kerbRes.Frame.BodyLowMotor:F3}");
+        Assert.True(kerbRes.Frame.BodyLowMotor > kerbRes.Frame.BodyHighMotor * 2.5f,
+            $"Expected clear left bias on Xbox kerb, got L={kerbRes.Frame.BodyLowMotor:F3}, R={kerbRes.Frame.BodyHighMotor:F3}");
+    }
 }

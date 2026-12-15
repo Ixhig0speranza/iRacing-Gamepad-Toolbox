@@ -615,7 +615,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                 {
                     if (loopStart <= _quickTestUntilTimestamp)
                     {
-                        outFrame = BuildQuickTestFrame((HardwareQuickTestKind)_quickTestKind);
+                        outFrame = BuildQuickTestFrame((HardwareQuickTestKind)_quickTestKind, activeTriggers);
                     }
                     else
                     {
@@ -830,24 +830,37 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         });
     }
 
-    private static HapticFrame BuildQuickTestFrame(HardwareQuickTestKind kind)
+    private static HapticFrame BuildQuickTestFrame(HardwareQuickTestKind kind, TriggerHapticsConfig activeTriggers)
     {
         double tSec = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
         bool absOn = ((tSec * 7.5) % 1.0) < 0.56;
         bool tcOn = ((tSec * 9.5) % 1.0) < 0.56;
+        float master = Math.Clamp(activeTriggers.MasterGain, 0f, 2f);
+
+        static TriggerCommand BuildDampCmd(TriggerDampingConfig cfg, float masterGain)
+        {
+            float baseStr = Math.Clamp(cfg.BaseStrength * masterGain, 0f, 1f);
+            float endStr = Math.Clamp((cfg.BaseStrength + (Math.Clamp(cfg.DynamicStiffening, 0f, 1.5f) * 0.45f)) * masterGain, baseStr, 1f);
+            if (!cfg.Enabled || endStr <= 0.02f)
+                return TriggerCommand.Released;
+            return new TriggerCommand(
+                new TriggerResistanceCommand(TriggerResistanceMode.Progressive, Math.Clamp(cfg.StartPosition, 0f, 0.80f), baseStr, endStr),
+                default);
+        }
+
         return kind switch
         {
             HardwareQuickTestKind.LeftGrip => new HapticFrame(0.85f, 0f, TriggerCommand.Released, TriggerCommand.Released, 0f, 0f),
             HardwareQuickTestKind.RightGrip => new HapticFrame(0f, 0.85f, TriggerCommand.Released, TriggerCommand.Released, 0f, 0f),
             HardwareQuickTestKind.LeftTriggerDamping => new HapticFrame(0f, 0f,
-                new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.08f, 0.45f, 0.90f), default),
+                BuildDampCmd(activeTriggers.LeftTrigger.ProgressiveDamping, master),
                 TriggerCommand.Released, 0f, 0f),
             HardwareQuickTestKind.LeftTriggerVibration => new HapticFrame(0f, 0f,
                 new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(1.0f, 18f, 0.0f, 0.55f)),
                 TriggerCommand.Released, LeftTriggerImpulse: absOn ? 1.0f : 0f, RightTriggerImpulse: 0f),
             HardwareQuickTestKind.RightTriggerDamping => new HapticFrame(0f, 0f,
                 TriggerCommand.Released,
-                new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.06f, 0.50f, 0.95f), default), 0f, 0f),
+                BuildDampCmd(activeTriggers.RightTrigger.ThrottleDamping, master), 0f, 0f),
             HardwareQuickTestKind.RightTriggerVibration => new HapticFrame(0f, 0f,
                 TriggerCommand.Released,
                 new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(1.0f, 24f, 0.0f, 0.55f)),

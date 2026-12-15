@@ -40,16 +40,13 @@ public static class DualSenseProtocol
         productId == HardwareModuleInfo.DualSenseEdgeProductId;
 
     /// <summary>
-    /// DualSense Edge (0x0DF2) always uses Vibration v2 (HAPTICS_SELECT + valid_flag2 COMPATIBLE_VIBRATION2).
-    /// Standard DualSense (0x0CE6) uses Vibration v2 starting from firmware feature version 2.21 (0x0215).
+    /// DualSense Edge (0x0DF2) uses Vibration v2 (HAPTICS_SELECT + valid_flag2 COMPATIBLE_VIBRATION2)
+    /// for HID fallback / Bluetooth DSX compatibility.
+    /// Standard DualSense (0x0CE6) keeps LegacyV1 (0x03) on HID fallback / Bluetooth DSX so grip punch
+    /// stays crisp and strong across all firmware versions.
     /// </summary>
-    public static bool ShouldUseVibrationV2(ushort productId, ushort? firmwareUpdateVersion = null)
-    {
-        if (IsDualSenseEdge(productId))
-            return true;
-
-        return firmwareUpdateVersion.HasValue && firmwareUpdateVersion.Value >= VibrationV2MinUpdateVersion;
-    }
+    public static bool ShouldUseVibrationV2(ushort productId, ushort? firmwareUpdateVersion = null) =>
+        IsDualSenseEdge(productId);
 
     /// <summary>
     /// Parses the 16-bit firmware update/feature version at offset 44 of DualSense Feature Report 0x20.
@@ -341,12 +338,12 @@ public static class DualSenseProtocol
         //   AudioHapticsRelease (one-shot switch to 48 kHz USB audio ch 3/4):
         //     valid_flag0 = 0x01 (gracefully ends HID rumble without HAPTICS_SELECT), zero motors
         //   AudioHapticsPassthrough (ongoing trigger-only updates while USB audio drives voice coils):
-        //     valid_flag0 = trigger bits only, valid_flag2 = 0x00
+        //     valid_flag0 = 0x01 (COMPATIBLE_VIBRATION, zero motors) + trigger bits, without HAPTICS_SELECT (0x02)
         byte flag0 = bodyMode switch
         {
             DualSenseBodyRumbleMode.VibrationV2 => ValidFlag0HapticsSelect,
             DualSenseBodyRumbleMode.AudioHapticsRelease => ValidFlag0CompatibleVibration,
-            DualSenseBodyRumbleMode.AudioHapticsPassthrough => 0x00,
+            DualSenseBodyRumbleMode.AudioHapticsPassthrough => ValidFlag0CompatibleVibration,
             _ => (byte)(ValidFlag0CompatibleVibration | ValidFlag0HapticsSelect)
         };
         if (updateRightTrigger) flag0 |= ValidFlag0RightTrigger;

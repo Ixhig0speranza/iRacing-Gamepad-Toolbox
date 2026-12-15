@@ -45,14 +45,18 @@ public partial class DashboardView : UserControl
         ReconnectBtn.Content = Loc.T("重连手柄", "Reconnect");
 
         SetupGuideTitle.Text = Loc.T("配置教程", "Setup Guide");
-        WiredGuideHeader.Text = Loc.T("Xbox / DS5 有线配置", "Xbox / DS5 Wired Setup");
+        XboxGuideHeader.Text = Loc.T("Xbox 配置", "Xbox Setup");
+        XboxGuideBody.Text = Loc.T(
+            "支持蓝牙、2.4G 与有线连接，选择「Xbox One」通道即可。",
+            "Supports Bluetooth, 2.4G, and wired connections via Xbox One route.");
+        WiredGuideHeader.Text = Loc.T("DS5 / DSE 有线配置", "DS5 / DSE Wired Setup");
         WiredGuideBody.Text = Loc.T(
-            "直连手柄后选择「Xbox One」或「DS5有线连接」，无需第三方软件。自定义摇杆需安装 ViGEmBus 与 HidHide，开启重映射后校准转向。",
-            "Connect your controller and select Xbox One or DS5 Wired—no third-party app needed. For custom stick tuning, install ViGEmBus & HidHide, enable remapping, and calibrate.");
-        WirelessGuideHeader.Text = Loc.T("DS5 无线配置 · 需使用 DSX", "DS5 Wireless Setup · Requires DSX");
+            "直连后选择「DS5/DSE 有线连接」。打开 Windows 控制面板「声音 → 播放」，找到 DualSense Wireless Controller，在「属性 → 高级 / 增强」关闭所有音频增强和空间音效，并在「配置」中确认为 4 声道。",
+            "Select DS5/DSE Wired. Open Windows Control Panel > Sound > Playback, select DualSense Wireless Controller, disable all audio enhancements and spatial sound under Properties, and confirm 4-channel Quadraphonic under Configure.");
+        WirelessGuideHeader.Text = Loc.T("DS5 / DSE 无线配置 · 需使用 DSX", "DS5 / DSE Wireless Setup · Requires DSX");
         WirelessGuideBody.Text = Loc.T(
-            "启动 DSX，开启 UDP 传入端口 6969，将 DSX 模拟模式设置为原生模式，再在此选择「DS5无线连接」。",
-            "Launch DSX, enable UDP incoming port 6969, set DSX emulation to Native mode, then select DS5 Wireless here.");
+            "启动 DSX，开启 UDP 传入端口 6969，将 DSX 模拟模式设置为原生模式，再在此选择「DS5/DSE 无线连接」。",
+            "Launch DSX, enable UDP incoming port 6969, set DSX emulation to Native mode, then select DS5/DSE Wireless here.");
         InGameGuideTip.Text = Loc.T(
             "提示：游玩 iRacing 时请关闭 Steam 输入。",
             "Tip: Disable Steam Input for iRacing.");
@@ -67,11 +71,11 @@ public partial class DashboardView : UserControl
             "• 为什么需要驱动：为遵守 iRacing 反作弊规则（不注入游戏），软件无法直接改写物理手柄原始输入；需由 ViGEmBus 生成虚拟 Xbox 360 手柄传递改后的死区与曲线，并由 HidHide 自动对游戏隐藏物理手柄，防止游戏直读原始摇杆。",
             "• Why drivers are needed: To stay 100% compliant with iRacing anti-cheat (zero game injection), the app cannot modify raw physical controller data directly. ViGEmBus exposes a virtual Xbox 360 controller carrying your custom deadzones and curves, while HidHide hides the physical controller from iRacing to prevent double input.");
         RemapGuideLine2.Text = Loc.T(
-            "• 不开重映射（仅力反馈模式）：无需安装任何驱动，DS5 / Xbox One / 通用Xinput 的全部力反馈功能（扳机振动、物理阻尼、机身震动、左右轮胎独立定位、预设切换）照常 100% 实时生效，仅「摇杆调校」不生效。",
-            "• Remapping Off (FFB-Only Mode): No drivers required. All haptics for DS5 / Xbox One / Generic XInput (trigger rumble, DS5 adaptive damping, 10-channel body rumble, left/right tire slip separation, presets) work 100% in real time; only Stick Tuning is inactive.");
+            "• 不开重映射（仅力反馈模式）：无需安装任何驱动，DS5 / Xbox One / 通用Xinput 的全部力反馈功能（扳机振动、物理阻尼、机身震动、左右轮胎独立定位、预设切换）照常 100% 实时生效，仅「摇杆/扳机调校」不生效。",
+            "• Remapping Off (FFB-Only Mode): No drivers required. All haptics for DS5 / Xbox One / Generic XInput (trigger rumble, DS5 adaptive damping, 10-channel body rumble, left/right tire slip separation, presets) work 100% in real time; only Stick / Trigger Tuning is inactive.");
         RemapGuideLine3.Text = Loc.T(
-            "• 开启重映射（完整调校模式）：安装 ViGEmBus 与 HidHide 后在「摇杆调校」开启，自定义死区、PCHIP 曲线与转向输出上限即刻生效，且物理手柄原生四马达力反馈与自适应扳机依然完整保留；关闭或退出时自动恢复物理手柄可见。",
-            "• Remapping On (Full Tuning Mode): Install ViGEmBus & HidHide, then enable remapping in Stick Tuning. Custom deadzones, PCHIP curves, and steering output caps take effect while native 4-motor trigger & grip haptics remain intact. Closing the app automatically restores physical controller visibility.");
+            "• 开启重映射（完整调校模式）：安装 ViGEmBus 与 HidHide 后在「摇杆/扳机调校」开启，自定义死区、PCHIP 曲线与转向输出上限即刻生效，且物理手柄原生四马达力反馈与自适应扳机依然完整保留；关闭或退出时自动恢复物理手柄可见。",
+            "• Remapping On (Full Tuning Mode): Install ViGEmBus & HidHide, then enable remapping in Stick / Trigger Tuning. Custom deadzones, PCHIP curves, and steering output caps take effect while native 4-motor trigger & grip haptics remain intact. Closing the app automatically restores physical controller visibility.");
 
         ChannelTestTitle.Text = Loc.T("通道测试", "Channel Test");
         ChannelTestSubtitle.Text = Loc.T("点击测试各通道马达", "Click to test each motor");
@@ -199,8 +203,8 @@ public partial class DashboardView : UserControl
         _suppressRouteEvent = true;
         RouteComboBox.Items.Clear();
         RouteComboBox.Items.Add(Loc.T("自动侦测", "Auto Detect"));
-        RouteComboBox.Items.Add(Loc.T("DS5有线连接", "DS5 Wired"));
-        RouteComboBox.Items.Add(Loc.T("DS5无线连接", "DS5 Wireless (DSX)"));
+        RouteComboBox.Items.Add(Loc.T("DS5/DSE 有线连接", "DS5/DSE Wired"));
+        RouteComboBox.Items.Add(Loc.T("DS5/DSE 无线连接", "DS5/DSE Wireless"));
         RouteComboBox.Items.Add("Xbox One");
         RouteComboBox.Items.Add(Loc.T("通用Xinput", "Generic XInput"));
         int idx = Array.IndexOf(RouteOrder, selectedRoute);
@@ -299,8 +303,8 @@ public partial class DashboardView : UserControl
 
     private void TestLeftGrip_Click(object sender, RoutedEventArgs e) => _engine?.TriggerHardwareQuickTest(HardwareQuickTestKind.LeftGrip);
     private void TestRightGrip_Click(object sender, RoutedEventArgs e) => _engine?.TriggerHardwareQuickTest(HardwareQuickTestKind.RightGrip);
-    private void TestL2Damp_Click(object sender, RoutedEventArgs e) => _engine?.TriggerHardwareQuickTest(HardwareQuickTestKind.LeftTriggerDamping);
+    private void TestL2Damp_Click(object sender, RoutedEventArgs e) => _engine?.TriggerHardwareQuickTest(HardwareQuickTestKind.LeftTriggerDamping, 3.0f);
     private void TestL2Vib_Click(object sender, RoutedEventArgs e) => _engine?.TriggerHardwareQuickTest(HardwareQuickTestKind.LeftTriggerVibration);
-    private void TestR2Damp_Click(object sender, RoutedEventArgs e) => _engine?.TriggerHardwareQuickTest(HardwareQuickTestKind.RightTriggerDamping);
+    private void TestR2Damp_Click(object sender, RoutedEventArgs e) => _engine?.TriggerHardwareQuickTest(HardwareQuickTestKind.RightTriggerDamping, 3.0f);
     private void TestR2Vib_Click(object sender, RoutedEventArgs e) => _engine?.TriggerHardwareQuickTest(HardwareQuickTestKind.RightTriggerVibration);
 }

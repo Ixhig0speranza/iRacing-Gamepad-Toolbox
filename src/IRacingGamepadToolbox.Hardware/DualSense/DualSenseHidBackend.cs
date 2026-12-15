@@ -233,10 +233,6 @@ public sealed class DualSenseHidBackend : IHapticBackend
         bool leftDirty = ShouldSendTriggerUpdate(_curLeftBlock, _lastLeftBlock, _lastLeftTriggerTimestamp, now);
         bool rightDirty = ShouldSendTriggerUpdate(_curRightBlock, _lastRightBlock, _lastRightTriggerTimestamp, now);
 
-        // When 48 kHz USB audio drives the body voice coils, only transmit HID packets when triggers need updating!
-        if (hdAudioActive && !leftDirty && !rightDirty)
-            return;
-
         DualSenseBodyRumbleMode bodyMode = hdAudioActive
             ? DualSenseBodyRumbleMode.AudioHapticsPassthrough
             : (_useVibrationV2 ? DualSenseBodyRumbleMode.VibrationV2 : DualSenseBodyRumbleMode.LegacyV1);
