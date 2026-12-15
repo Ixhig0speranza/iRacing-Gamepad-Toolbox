@@ -17,7 +17,7 @@
   - **`自动侦测`**：自动区分 DS5/DSE 有线、DS5/DSE 无线、Xbox One 与通用 XInput，并支持插拔数据线自动热切换。
 - **全通道左右轮胎滑移独立震动与遥测标定**：20 路独立可调效果（10 路机身握把 + 4 路刹车扳机 + 6 路油门扳机），左侧轮胎滑移/压路肩时左握把明显强于右侧，右侧反之；结合 GT3 峰值抓地自适应、方向机扭矩物理推头判定与 360 Hz 四轮避震器精准定位低矮路肩与悬架冲击。
 - **高精度合规摇杆/扳机调校与转向输出上限**：Fritsch–Carlson 保单调 PCHIP 自由拖拽曲线 + **转向输出上限**，默认 72%，支持 15%–100% 滑块与画布端点双向拖拽，配合圆形/轴向死区、反死区、平滑滤波、高速转向调节、ViGEmBus 虚拟 Xbox 360 与 HidHide 自动隐藏物理手柄。
-- **内置预设与自由管理**：内置 `默认设置`、`柔和线性设置`、`前顶摇杆设置`、`LMU设置`、`极限竞速8设置`、`GT3设置`、`方程式设置`、`纳斯卡设置`，支持按 iRacing 车型自动切换、新建/导入/导出预设，除默认设置外均可自由删除。
+- **内置预设与自由管理**：支持按 iRacing 车型自动切换、新建/导入/导出预设，除默认设置外均可自由删除。
 - **简洁的现代化 UI，支持中英双语**。
 
 ### 快速使用
@@ -54,7 +54,7 @@ dotnet run --project tests/IRacingGamepadToolbox.Core.Tests -c Release
   - **`Auto Detect`**: Automatically distinguishes DS5/DSE Wired, DS5/DSE Wireless, Xbox One, and Generic XInput, with automatic hot-switching on USB plug/unplug.
 - **Independent Left/Right Tire Slip Rumble & Telemetry Calibration**: 20 individually tunable channels (10 body grip + 4 brake trigger + 6 throttle trigger) with high-contrast spatial panning, real-time peak-grip adaptation for GT3/high-downforce cars, physical steering-torque understeer detection, and 360 Hz low-profile kerb & suspension impact detection.
 - **Compliant Precision Stick / Trigger Tuning & Steering Output Cap**: Monotone Fritsch–Carlson PCHIP draggable sensitivity curves + **Steering Output Ceiling** at 72% default, adjustable 15%–100% via slider or curve endpoint, paired with Radial/Axial deadzones, Anti-Deadzone, Smoothing, High-Speed Steering attenuation, ViGEmBus virtual Xbox 360, and automatic HidHide cloaking.
-- **Flexible Preset Management**: Ships with 8 presets (`Default Preset`, `Soft Linear Preset`, `Forward-Rim Preset`, `LMU Preset`, `Forza 8 Preset`, `GT3 Preset`, `Formula Preset`, `NASCAR Preset`), automatic car-based switching via iRacing Session YAML, JSON import/export, and full creation/deletion (all presets except Default can be removed).
+- **Flexible Preset Management**: automatic car-based switching via iRacing Session YAML, JSON import/export, and full creation/deletion (all presets except Default can be removed).
 - **Clean modern UI with live Chinese & English support**.
 
 ### Quick Start
