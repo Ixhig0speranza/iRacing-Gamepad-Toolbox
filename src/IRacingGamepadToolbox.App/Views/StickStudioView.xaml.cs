@@ -116,6 +116,7 @@ public partial class StickStudioView : UserControl
         SensitivityCard.Visibility = isStick ? Visibility.Visible : Visibility.Collapsed;
         Grid.SetColumnSpan(DeadzoneCard, isStick ? 1 : 3);
         SteeringConditioningCard.Visibility = _axis == SelectedAxis.LeftStick ? Visibility.Visible : Visibility.Collapsed;
+        SteeringCalibrationCard.Visibility = _axis == SelectedAxis.LeftStick ? Visibility.Visible : Visibility.Collapsed;
 
         if (isStick)
         {

@@ -18,7 +18,15 @@ public enum GamepadButtons : uint
     A = 1u << 12,
     B = 1u << 13,
     X = 1u << 14,
-    Y = 1u << 15
+    Y = 1u << 15,
+
+    // DualSense / DualSense Edge extended hardware buttons (upper non-XInput bits)
+    TouchpadClick = 1u << 16,
+    MicMute = 1u << 17,
+    DualSenseFnLeft = 1u << 18,
+    DualSenseFnRight = 1u << 19,
+    DualSensePaddleLeft = 1u << 20,
+    DualSensePaddleRight = 1u << 21
 }
 
 /// <summary>

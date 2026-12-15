@@ -62,9 +62,15 @@ public partial class MainWindow : Window, IDisposable
         ProfilesPage.ProfileSelectionChanged += OnProfileChanged;
 
         _engine.ActiveProfileAutoSwitched += profile =>
-            Dispatcher.BeginInvoke(() => OnProfileChanged(profile));
+            Dispatcher.BeginInvoke(() =>
+            {
+                OnProfileChanged(profile);
+                ProfilesPage.ReloadAll();
+            });
         _engine.ActiveParameterFamilyChanged += family =>
             Dispatcher.BeginInvoke(() => TriggerHapticsPage.SetActiveParameterFamily(family));
+        _engine.SettingsUpdated += _ =>
+            Dispatcher.BeginInvoke(() => ProfilesPage.ReloadAll());
 
         SourceInitialized += MainWindow_SourceInitialized;
         StateChanged += MainWindow_StateChanged;
@@ -237,7 +243,7 @@ public partial class MainWindow : Window, IDisposable
         CloseBtn.ToolTip = Loc.T("关闭", "Close");
 
         NavDashboardText.Text = Loc.T("设备总览", "Dashboard");
-        NavStickStudioText.Text = Loc.T("摇杆调校", "Stick Tuning");
+        NavStickStudioText.Text = Loc.T("摇杆/扳机调校", "Stick / Trigger");
         NavTriggerHapticsText.Text = Loc.T("扳机调节", "Trigger Haptics");
         NavBodyRumbleText.Text = Loc.T("机身震动", "Body Rumble");
         NavProfilesText.Text = Loc.T("预设设置", "Profiles & Settings");
@@ -281,7 +287,7 @@ public partial class MainWindow : Window, IDisposable
     private void UpdateCurrentPageHeader()
     {
         PageHeaderTitle.Text = NavDashboard.IsChecked == true ? Loc.T("设备总览", "Dashboard")
-            : NavStickStudio.IsChecked == true ? Loc.T("摇杆调校", "Stick Tuning")
+            : NavStickStudio.IsChecked == true ? Loc.T("摇杆/扳机调校", "Stick / Trigger")
             : NavTriggerHaptics.IsChecked == true ? Loc.T("扳机调节", "Trigger Haptics")
             : NavBodyRumble.IsChecked == true ? Loc.T("机身震动", "Body Rumble")
             : Loc.T("预设设置", "Profiles & Settings");

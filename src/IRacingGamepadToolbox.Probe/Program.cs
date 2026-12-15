@@ -132,7 +132,7 @@ internal static class Program
         var ds5s = Win32Hid.EnumerateHidDevices(HardwareModuleInfo.SonyVendorId, [HardwareModuleInfo.DualSenseProductId, HardwareModuleInfo.DualSenseEdgeProductId]);
         Console.WriteLine($"[DualSense HID] 检测到 {ds5s.Count} 个接口:");
         foreach (var d in ds5s)
-            Console.WriteLine($"  - PID=0x{d.ProductId:X4} | {(d.IsBluetooth ? "Bluetooth" : "USB")} | OutLen={d.OutputReportByteLength} | {d.ProductName}");
+            Console.WriteLine($"  - PID=0x{d.ProductId:X4} | {(d.IsBluetooth ? "Bluetooth" : "USB")} | Usage=0x{d.UsagePage:X2}:0x{d.Usage:X2} | In={d.InputReportByteLength} Out={d.OutputReportByteLength} Feat={d.FeatureReportByteLength} | {d.ProductName}");
 
         var xboxHid = XboxOneHidBackend.EnumerateCompatibleDevices();
         Console.WriteLine($"[Xbox 原生 HID] 检测到 {xboxHid.Count} 个兼容 0x03 接口:");
@@ -200,6 +200,10 @@ internal static class Program
 
             Console.WriteLine($"[OK] 已连接: {backend.DisplayName}");
             Console.WriteLine($"     能力: 机身={backend.Capabilities.HasBodyMotors}, 扳机振动={backend.Capabilities.HasTriggerRumble}, 物理阻尼={backend.Capabilities.HasAdaptiveResistance}, 后台保证={backend.Capabilities.SupportsBackgroundTriggerHaptics}");
+            if (!string.IsNullOrWhiteSpace(backend.Capabilities.CapabilityNote))
+                Console.WriteLine($"     通道: {backend.Capabilities.CapabilityNote}");
+            if (backend is DualSenseHidBackend dsBackend)
+                Console.WriteLine($"     HD音频: {dsBackend.HdAudioStatus}");
 
             if (unfocusedCountdown)
             {

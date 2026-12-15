@@ -150,6 +150,8 @@ public sealed record BodyRumbleConfig
     public float ResponseGamma { get; init; } = 1.0f;
     public float SmoothingTimeMs { get; init; } = 22f;
     public float LowSpeedMuteKph { get; init; } = 3.0f;
+    /// <summary>Gain for direct 360 Hz -> 48 kHz iRacing sub-tick road &amp; steering-rack micro-detail [0.0, 2.0].</summary>
+    public float RoadDetailGain { get; init; } = 1.0f;
 
     // Independent Left/Right grip spatial panning for kerbs, suspension impacts, and tire slip.
     // Straight-line symmetric cues keep pure Low-Mass / High-Detail motor separation;

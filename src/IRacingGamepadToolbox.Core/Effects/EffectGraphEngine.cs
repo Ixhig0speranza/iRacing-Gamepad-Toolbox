@@ -60,6 +60,8 @@ public sealed class EffectGraphEngine
 
     private float _smoothedBodyLow;
     private float _smoothedBodyHigh;
+    private double _kerbToothPhase = 0.95;
+    private float _kerbToothEnv;
 
     // One-shot GUI test pulse (per-node or direct hardware channel)
     private string? _activeTestNodeId;
@@ -95,6 +97,8 @@ public sealed class EffectGraphEngine
     {
         _smoothedBodyLow = 0f;
         _smoothedBodyHigh = 0f;
+        _kerbToothPhase = 0.95;
+        _kerbToothEnv = 0f;
         _activeTestNodeId = null;
         _testRemainingSec = 0f;
 
@@ -273,9 +277,9 @@ public sealed class EffectGraphEngine
                 float edgeGain = Math.Max(
                     tCfg.LeftTrigger.AbsPulse.Enabled && tCfg.LeftTrigger.AbsPulse.Gain > 0.001f ? tCfg.LeftTrigger.AbsPulse.Gain : 0f,
                     tCfg.LeftTrigger.NonAbsLockup.Enabled && tCfg.LeftTrigger.NonAbsLockup.Gain > 0.001f ? tCfg.LeftTrigger.NonAbsLockup.Gain : 0f);
-                if (edgeGain > 0.001f && dynamics.Brake > 0.44f && dynamics.GripUtilization > 0.82f)
+                if (edgeGain > 0.001f && dynamics.Brake > 0.65f && dynamics.GripUtilization > 0.89f)
                 {
-                    float edge = SmoothStep(0.82f, 0.99f, dynamics.GripUtilization);
+                    float edge = SmoothStep(0.89f, 0.99f, dynamics.GripUtilization);
                     float amp = Math.Clamp((0.36f + (0.48f * edge)) * Math.Clamp(edgeGain, 0f, 2f), 0f, 0.88f);
                     float hz = 12f + (8f * edge); // DualSense mechanical sweet spot (12-20 Hz)
                     l2Vib = new TriggerVibrationCommand(amp, hz, 0.0f, 0.55f);
@@ -310,9 +314,134 @@ public sealed class EffectGraphEngine
             _xboxTriggerShaper.Reset();
         }
 
+        HdHapticsSnapshot hdSnapshot = BuildHdHapticsSnapshot(in dynamics, bCfg, lowSpeedMuted, testNodeId, _testAmplitude);
+
         return new EffectEvaluationResult(
-            new HapticFrame(finalLow, finalHigh, leftTrigger, rightTrigger, leftXboxImpulse, rightXboxImpulse),
+            new HapticFrame(finalLow, finalHigh, leftTrigger, rightTrigger, leftXboxImpulse, rightXboxImpulse, hdSnapshot),
             meters);
+    }
+
+    private static HdHapticsSnapshot BuildHdHapticsSnapshot(
+        in DynamicsState d,
+        BodyRumbleConfig bCfg,
+        bool lowSpeedMuted,
+        string? testNodeId,
+        float testAmplitude)
+    {
+        bool bodyAllowed = bCfg.MasterEnabled || testNodeId?.StartsWith("body.", StringComparison.Ordinal) == true;
+        if (!bodyAllowed)
+            return default;
+
+        static float EvalChannel(BodyEffectConfig cfg, float rawSignal) =>
+            cfg.Enabled && cfg.Gain > 0.001f ? Math.Clamp(rawSignal * Math.Clamp(cfg.Gain, 0f, 2f), 0f, 1f) : 0f;
+
+        if (testNodeId is not null && testNodeId.StartsWith("body.", StringComparison.Ordinal))
+        {
+            float amp = Math.Clamp(testAmplitude, 0.15f, 1.0f);
+            return new HdHapticsSnapshot(
+                HasRichChannels: true,
+                MasterGain: Math.Clamp(bCfg.MasterGain, 0.25f, 2f),
+                LeftGripGain: Math.Clamp(bCfg.LeftLowMotorGain, 0.25f, 2f),
+                RightGripGain: Math.Clamp(bCfg.RightHighMotorGain, 0.25f, 2f),
+                SpeedKph: 140f,
+                GripTension: testNodeId == EffectIds.BodyGripTension ? amp : 0f,
+                Understeer: testNodeId == EffectIds.BodyUndersteer ? amp : 0f,
+                Oversteer: testNodeId == EffectIds.BodyOversteer ? amp : 0f,
+                TireScrub: testNodeId == EffectIds.BodyTireScrub ? amp : 0f,
+                TireSlipBias: 0f,
+                KerbEnergy: testNodeId == EffectIds.BodyKerbAndOffTrack ? amp : 0f,
+                KerbPitchHz: 26f,
+                KerbSideBias: 0f,
+                OffTrackRoughness: 0f,
+                SuspensionImpact: testNodeId == EffectIds.BodySuspensionImpact ? amp : 0f,
+                ImpactSideBias: 0f,
+                BrakeLockupAbs: testNodeId == EffectIds.BodyBrakeLockupAbs ? amp : 0f,
+                AbsActive: true,
+                LockupSideBias: 0f,
+                Wheelspin: testNodeId == EffectIds.BodyWheelspin ? amp : 0f,
+                ShiftKick: 0f,
+                BrakePitchLoad: testNodeId == EffectIds.BodyBrakePitchLoad ? amp : 0f,
+                EngineRpm: testNodeId == EffectIds.BodyEngineRpm ? amp : 0f,
+                NormalizedRpm: 0.72f,
+                EnableSpatialPan: false,
+                TireSlipPanStrength: 0f,
+                KerbImpactPanStrength: 0f);
+        }
+
+        if (!d.IsActive)
+            return default;
+
+        float gripRaw = d.TireTension > 0.001f ? d.TireTension : SmoothStep(0.70f, 0.98f, d.GripUtilization);
+        float engineRaw = d.NormalizedRpm > 0.001f
+            ? (0.15f + (0.85f * d.NormalizedRpm)) * (0.30f + (0.70f * d.Throttle))
+            : 0f;
+
+        if (lowSpeedMuted)
+        {
+            return new HdHapticsSnapshot(
+                HasRichChannels: true,
+                MasterGain: Math.Clamp(bCfg.MasterGain, 0f, 2f),
+                LeftGripGain: Math.Clamp(bCfg.LeftLowMotorGain, 0f, 2f),
+                RightGripGain: Math.Clamp(bCfg.RightHighMotorGain, 0f, 2f),
+                SpeedKph: d.SpeedKph,
+                GripTension: 0f,
+                Understeer: 0f,
+                Oversteer: 0f,
+                TireScrub: 0f,
+                TireSlipBias: 0f,
+                KerbEnergy: 0f,
+                KerbPitchHz: 0f,
+                KerbSideBias: 0f,
+                OffTrackRoughness: 0f,
+                SuspensionImpact: 0f,
+                ImpactSideBias: 0f,
+                BrakeLockupAbs: 0f,
+                AbsActive: false,
+                LockupSideBias: 0f,
+                Wheelspin: 0f,
+                ShiftKick: 0f,
+                BrakePitchLoad: 0f,
+                EngineRpm: EvalChannel(bCfg.EngineRpm, engineRaw),
+                NormalizedRpm: d.NormalizedRpm,
+                EnableSpatialPan: bCfg.EnableLeftRightSpatialPan,
+                TireSlipPanStrength: Math.Clamp(bCfg.TireSlipPanStrength, 0f, 1f),
+                KerbImpactPanStrength: Math.Clamp(bCfg.KerbImpactPanStrength, 0f, 1f));
+        }
+
+        return new HdHapticsSnapshot(
+            HasRichChannels: true,
+            MasterGain: Math.Clamp(bCfg.MasterGain, 0f, 2f),
+            LeftGripGain: Math.Clamp(bCfg.LeftLowMotorGain, 0f, 2f),
+            RightGripGain: Math.Clamp(bCfg.RightHighMotorGain, 0f, 2f),
+            SpeedKph: d.SpeedKph,
+            GripTension: EvalChannel(bCfg.GripTension, gripRaw),
+            Understeer: EvalChannel(bCfg.Understeer, d.Understeer),
+            Oversteer: EvalChannel(bCfg.Oversteer, d.Oversteer),
+            TireScrub: EvalChannel(bCfg.TireScrub, d.TireScrub),
+            TireSlipBias: d.TireSlipSideBias,
+            KerbEnergy: EvalChannel(bCfg.KerbAndOffTrack, d.KerbEnergy),
+            KerbPitchHz: d.KerbPitchHintHz,
+            KerbSideBias: d.KerbSideBias,
+            OffTrackRoughness: EvalChannel(bCfg.KerbAndOffTrack, d.OffTrackRoughness),
+            SuspensionImpact: EvalChannel(bCfg.SuspensionImpact, d.SuspensionImpact),
+            ImpactSideBias: d.ImpactSideBias,
+            BrakeLockupAbs: EvalChannel(bCfg.BrakeLockupAbs, Math.Max(d.AbsPulse, d.NonAbsLockup)),
+            AbsActive: d.AbsActiveFlag || d.AbsPulse >= d.NonAbsLockup,
+            LockupSideBias: d.LockupSideBias,
+            Wheelspin: EvalChannel(bCfg.Wheelspin, d.DrivenWheelspin),
+            ShiftKick: Math.Clamp(d.ShiftKick, 0f, 1f),
+            BrakePitchLoad: EvalChannel(bCfg.BrakePitchLoad, d.BrakePitchLoad),
+            EngineRpm: EvalChannel(bCfg.EngineRpm, engineRaw),
+            NormalizedRpm: d.NormalizedRpm,
+            EnableSpatialPan: bCfg.EnableLeftRightSpatialPan,
+            TireSlipPanStrength: Math.Clamp(bCfg.TireSlipPanStrength, 0f, 1f),
+            KerbImpactPanStrength: Math.Clamp(bCfg.KerbImpactPanStrength, 0f, 1f),
+            TelemetryTick: d.TelemetryTick,
+            GripUtilization: d.GripUtilization,
+            RoadWaveLeft360: d.RoadWaveLeft360,
+            RoadWaveRight360: d.RoadWaveRight360,
+            SteerFfbWave360: d.SteerFfbWave360,
+            RoadDetailGain: Math.Clamp(bCfg.RoadDetailGain, 0f, 2f));
     }
 
     private void BuildDefaultGraph()
@@ -343,7 +472,7 @@ public sealed class EffectGraphEngine
             EffectIds.BodyUndersteer,
             "前轮转向不足 / 推头",
             (d, dt) => d.Understeer > 0.005f
-                ? d.Understeer * _oscFrontSlide.Sample(dt, Math.Clamp(38f + (16f * d.Understeer), 20f, 58f), OscillatorWaveShape.Buzz)
+                ? d.Understeer * _oscFrontSlide.Sample(dt, Math.Clamp(11f + (4f * d.Understeer), 10f, 15f), OscillatorWaveShape.Buzz)
                 : 0f,
             c => c.Understeer,
             SpatialBiasSource.TireSlip);
@@ -352,7 +481,7 @@ public sealed class EffectGraphEngine
             EffectIds.BodyOversteer,
             "后轮转向过度 / 甩尾",
             (d, dt) => d.Oversteer > 0.005f
-                ? d.Oversteer * _oscRearSlide.Sample(dt, Math.Clamp(13f + (7f * d.Oversteer), 8f, 26f), OscillatorWaveShape.Pulse)
+                ? d.Oversteer * _oscRearSlide.Sample(dt, Math.Clamp(6f + (3.5f * d.Oversteer), 5f, 11f), OscillatorWaveShape.Pulse)
                 : 0f,
             c => c.Oversteer,
             SpatialBiasSource.TireSlip);
@@ -379,7 +508,7 @@ public sealed class EffectGraphEngine
                 // Keep pure physical wheelspin in body grips; electronic TC cut stays crisp on RT trigger!
                 float sp = d.DrivenWheelspin;
                 if (sp <= 0.01f) return 0f;
-                float wave = _oscSpin.Sample(dt, 20f + (8f * sp), OscillatorWaveShape.Buzz);
+                float wave = _oscSpin.Sample(dt, Math.Clamp(10f + (4f * sp), 9f, 15f), OscillatorWaveShape.Buzz);
                 return sp * (0.50f + (0.50f * wave));
             },
             c => c.Wheelspin,
@@ -403,18 +532,43 @@ public sealed class EffectGraphEngine
             (d, dt) =>
             {
                 float k = Math.Max(d.KerbEnergy, d.OffTrackRoughness);
-                if (k <= 0.005f) return 0f;
-                // Crisp speed-scaled red/white kerb rib chatter (16-38 Hz Soft) paired with heavy low-freq impact underneath
+                float wavePeak360 = PeakWave360(d.RoadWaveLeft360, d.RoadWaveRight360);
+                if (wavePeak360 > 0.24f)
+                {
+                    float transientBoost = Math.Clamp((wavePeak360 - 0.24f) / 0.55f, 0f, 0.70f);
+                    k = Math.Max(k, transientBoost);
+                }
+
+                if (k <= 0.005f)
+                {
+                    _kerbToothPhase = 0.95;
+                    _kerbToothEnv = 0f;
+                    return 0f;
+                }
+
+                // Discrete kerb-tooth impact pulses for eccentric motors (Xbox / XInput) + crisp 360Hz peak assist
                 float freq = d.KerbPitchHintHz > 1f
-                    ? Math.Clamp(d.KerbPitchHintHz, 16f, 40f)
-                    : Math.Clamp(16f + (0.16f * Math.Max(0f, d.SpeedKph - 20f)), 16f, 38f);
-                float wave = _oscKerb.Sample(dt, freq, OscillatorWaveShape.Soft);
-                return k * (0.45f + (0.55f * wave));
+                    ? Math.Clamp(d.KerbPitchHintHz * 0.45f, 8f, 16f)
+                    : Math.Clamp(8f + (0.045f * Math.Max(0f, d.SpeedKph - 20f)), 8f, 16f);
+                _kerbToothPhase += dt * freq;
+                if (_kerbToothPhase >= 1.0)
+                {
+                    _kerbToothPhase %= 1.0;
+                    _kerbToothEnv = 1.0f;
+                }
+                else
+                {
+                    _kerbToothEnv *= MathF.Exp(-dt / 0.028f);
+                }
+
+                float wave = _oscKerb.Sample(dt, freq, OscillatorWaveShape.Buzz);
+                float pulse = Math.Max(_kerbToothEnv, wave * 0.75f);
+                return Math.Clamp(k * (0.35f + (0.65f * pulse)), 0f, 1f);
             },
             c => c.KerbAndOffTrack,
             SpatialBiasSource.Kerb,
-            attackTauSec: 0.005f,
-            releaseTauSec: 0.065f);
+            attackTauSec: 0.004f,
+            releaseTauSec: 0.060f);
 
         AddBody(
             EffectIds.BodySuspensionImpact,
@@ -431,7 +585,7 @@ public sealed class EffectGraphEngine
             (d, dt) =>
             {
                 if (d.NormalizedRpm <= 0.001f) return 0f;
-                float freq = Math.Clamp(8f + (d.NormalizedRpm * 45f), 8f, 55f);
+                float freq = Math.Clamp(6f + (d.NormalizedRpm * 9f), 6f, 15f);
                 float wave = _oscEngine.Sample(dt, freq, OscillatorWaveShape.Buzz);
                 return (0.15f + (0.85f * d.NormalizedRpm)) * (0.30f + (0.70f * d.Throttle)) * (0.35f + (0.65f * wave));
             },
@@ -587,8 +741,9 @@ public sealed class EffectGraphEngine
             var dCfg = node.Id == EffectIds.L2ProgressiveDamping
                 ? tCfg.LeftTrigger.ProgressiveDamping
                 : tCfg.RightTrigger.ThrottleDamping;
-            float baseStr = Math.Clamp(dCfg.BaseStrength > 0.02f ? dCfg.BaseStrength : amp * 0.55f, 0.10f, 1.0f);
-            float endStr = Math.Clamp(baseStr + (Math.Clamp(dCfg.DynamicStiffening, 0f, 1.5f) * 0.45f), baseStr, 1.0f);
+            float master = Math.Clamp(tCfg.MasterGain, 0f, 2f);
+            float baseStr = Math.Clamp(dCfg.BaseStrength * master, 0f, 1f);
+            float endStr = Math.Clamp((dCfg.BaseStrength + (Math.Clamp(dCfg.DynamicStiffening, 0f, 1.5f) * 0.45f)) * master, baseStr, 1f);
             return new EffectOutput
             {
                 MeterLevel = endStr,
@@ -620,6 +775,22 @@ public sealed class EffectGraphEngine
             TriggerStartPosition = 0.0f,
             Priority = 200
         };
+    }
+
+    private static float PeakWave360(SubTickWave6 left, SubTickWave6 right)
+    {
+        float peak = 0f;
+        if (left.IsValid)
+        {
+            for (int k = 0; k < 6; k++)
+                peak = Math.Max(peak, Math.Abs(left.Sample(k)));
+        }
+        if (right.IsValid)
+        {
+            for (int k = 0; k < 6; k++)
+                peak = Math.Max(peak, Math.Abs(right.Sample(k)));
+        }
+        return peak;
     }
 
     private static float SoftCombine(float a, float b) => 1f - ((1f - Math.Clamp(a, 0f, 1f)) * (1f - Math.Clamp(b, 0f, 1f)));

@@ -67,9 +67,16 @@ public sealed class ToolboxRuntimeEngine : IDisposable
     private double _inputLoopHz;
     private double _hapticsLoopHz;
 
-    // One-shot direct hardware quick-test state
+    // One-shot direct hardware quick-test & DSE Fn blind-shortcut feedback state
     private volatile int _quickTestKind;
     private long _quickTestUntilTimestamp;
+    private long _shortcutPulseStartTimestamp;
+    private long _shortcutPulseUntilTimestamp;
+    private float _shortcutPulseAmplitude;
+    private volatile bool _shortcutPulseDoubleTap;
+    private GamepadButtons _prevFnDpadButtons;
+    private long _lastFnShortcutTimestamp;
+    private readonly object _profileMutationLock = new();
 
     private CancellationTokenSource? _cts;
     private Thread? _inputThread;
@@ -97,6 +104,7 @@ public sealed class ToolboxRuntimeEngine : IDisposable
 
     public event Action<AppProfile>? ActiveProfileAutoSwitched;
     public event Action<ControllerFamily>? ActiveParameterFamilyChanged;
+    public event Action<AppSettings>? SettingsUpdated;
 
     public ToolboxRuntimeEngine(ProfileStore profileStore, DiagnosticLog? log = null)
     {
@@ -105,6 +113,9 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         _settings = profileStore.Settings;
         _activeProfile = profileStore.GetActiveProfile();
         _activeParameterFamily = (int)InferParameterFamilyFromRoute(_settings.TriggerRoute);
+
+        if (Hardware.DualSense.DualSenseAudioHapticsEngine.RestoreOrphanedEndpointVolumeIfNeeded(out string restoredMsg))
+            _log.Info("AudioGuard", restoredMsg);
 
         ApplyProfileHot(_activeProfile, persist: false);
         RefreshDriverDiagnostics();
@@ -158,28 +169,51 @@ public sealed class ToolboxRuntimeEngine : IDisposable
 
     public void ApplyProfileHot(AppProfile profile, bool persist = true)
     {
-        _activeProfile = profile;
-        _remapper.UpdateConfig(profile.Input);
-        var effectiveTriggers = profile.GetEffectiveTriggers(ActiveParameterFamily);
-        _effectGraph.UpdateConfig(effectiveTriggers, profile.Body);
-
-        if (persist)
+        lock (_profileMutationLock)
         {
-            _profileStore.UpsertProfile(profile);
-            if (!string.Equals(_settings.ActiveProfileId, profile.Id, StringComparison.OrdinalIgnoreCase))
+            _activeProfile = profile;
+            _remapper.UpdateConfig(profile.Input);
+            var effectiveTriggers = profile.GetEffectiveTriggers(ActiveParameterFamily);
+            _effectGraph.UpdateConfig(effectiveTriggers, profile.Body);
+
+            if (persist)
             {
-                _settings = _settings with { ActiveProfileId = profile.Id };
-                _profileStore.UpdateSettings(_settings);
+                _profileStore.UpsertProfile(profile);
+                if (!string.Equals(_settings.ActiveProfileId, profile.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    _settings = _settings with { ActiveProfileId = profile.Id };
+                    _profileStore.UpdateSettings(_settings);
+                }
             }
         }
     }
 
     public void UpdateSettingsHot(AppSettings settings, bool reconnectBackend = false)
     {
-        bool routeChanged = settings.TriggerRoute != _settings.TriggerRoute;
+        bool routeChanged;
+        bool usbHdChanged;
+        lock (_profileMutationLock)
+        {
+            routeChanged = settings.TriggerRoute != _settings.TriggerRoute;
+            usbHdChanged = settings.EnableUsbHdHaptics != _settings.EnableUsbHdHaptics;
 
-        _settings = settings;
-        _profileStore.UpdateSettings(settings);
+            _settings = settings;
+            _profileStore.UpdateSettings(settings);
+        }
+
+        if (usbHdChanged && !reconnectBackend && !routeChanged)
+        {
+            lock (_backendLock)
+            {
+                if (_backend is Hardware.DualSense.DualSenseHidBackend dsHid)
+                {
+                    dsHid.SetEnableUsbAudioHaptics(settings.EnableUsbHdHaptics);
+                    _log.Info("Backend", settings.EnableUsbHdHaptics
+                        ? "已启用 DualSense USB 48kHz HD 音圈直驱（将在有线连接下自动接管音圈）"
+                        : "已关闭 DualSense USB 48kHz HD 音圈直驱，无缝切回原生 HID Vib v2 震动");
+                }
+            }
+        }
 
         if (routeChanged)
         {
@@ -192,6 +226,8 @@ public sealed class ToolboxRuntimeEngine : IDisposable
             _reconnectRequested = true;
             _log.Info("Backend", $"通道配置变更为 {settings.TriggerRoute}，正在切换硬件后端...");
         }
+
+        SettingsUpdated?.Invoke(settings);
     }
 
     public void RequestReconnectBackend() => _reconnectRequested = true;
@@ -292,7 +328,23 @@ public sealed class ToolboxRuntimeEngine : IDisposable
     public void EmergencyShutdownCleanup()
     {
         RestoreHidHideAutoCloak();
-        SafeReleaseHardware();
+        DisposeBackendSafely();
+    }
+
+    private void DisposeBackendSafely()
+    {
+        lock (_backendLock)
+        {
+            try
+            {
+                _backend?.ReleaseAll();
+                _backend?.Dispose();
+                _backend = null;
+            }
+            catch
+            {
+            }
+        }
     }
 
     private void RunInputLoop(CancellationToken ct)
@@ -455,8 +507,15 @@ public sealed class ToolboxRuntimeEngine : IDisposable
 
                 if (reader is not null && reader.TryPoll(out var raw))
                 {
+                    bool suppressDpadForFnChord = ProcessDseFnBlindShortcuts(in raw, loopStart);
+
                     float speedKph = Volatile.Read(ref _latestSpeedKph);
                     var remapped = _remapper.Process(in raw, speedKph, dt);
+                    if (suppressDpadForFnChord)
+                    {
+                        const GamepadButtons dpadMask = GamepadButtons.DPadUp | GamepadButtons.DPadDown | GamepadButtons.DPadLeft | GamepadButtons.DPadRight;
+                        remapped = remapped with { Buttons = remapped.Buttons & ~dpadMask };
+                    }
 
                     _latestRawInput = raw;
                     _latestRemappedInput = remapped;
@@ -550,12 +609,13 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                 EffectEvaluationResult eval = _effectGraph.Evaluate(in dyn, dt);
                 HapticFrame outFrame = eval.Frame;
 
-                // Apply direct hardware quick-test override if user clicked one of the 6 dashboard buttons
+                // Apply direct hardware quick-test override or DSE Fn shortcut tactile confirmation pulse
+                bool shortcutPulseActive = false;
                 if (_quickTestKind != (int)HardwareQuickTestKind.None)
                 {
                     if (loopStart <= _quickTestUntilTimestamp)
                     {
-                        outFrame = BuildQuickTestFrame((HardwareQuickTestKind)_quickTestKind);
+                        outFrame = BuildQuickTestFrame((HardwareQuickTestKind)_quickTestKind, activeTriggers);
                     }
                     else
                     {
@@ -563,13 +623,31 @@ public sealed class ToolboxRuntimeEngine : IDisposable
                         outFrame = HapticFrame.Zero;
                     }
                 }
+                else if (loopStart <= Volatile.Read(ref _shortcutPulseUntilTimestamp))
+                {
+                    shortcutPulseActive = true;
+                    float amp = Volatile.Read(ref _shortcutPulseAmplitude);
+                    if (_shortcutPulseDoubleTap)
+                    {
+                        double elapsedMs = (loopStart - Volatile.Read(ref _shortcutPulseStartTimestamp)) * 1000.0 / Stopwatch.Frequency;
+                        // Two crisp 55 ms taps separated by a 45 ms gap for preset switch confirmation
+                        bool onBeat = elapsedMs < 55.0 || elapsedMs >= 100.0;
+                        amp = onBeat ? amp : 0f;
+                    }
+                    outFrame = new HapticFrame(amp, amp, outFrame.LeftTrigger, outFrame.RightTrigger, outFrame.LeftTriggerImpulse, outFrame.RightTriggerImpulse);
+                }
 
                 // Track exit fail-safe release
-                bool activeNow = dyn.IsActive || _quickTestKind != (int)HardwareQuickTestKind.None || eval.NodeMeters.Values.Any(v => v > 0.01f);
+                bool activeNow = dyn.IsActive || shortcutPulseActive || _quickTestKind != (int)HardwareQuickTestKind.None || eval.NodeMeters.Values.Any(v => v > 0.01f);
                 lock (_backendLock)
                 {
                     if (_backend is { IsConnected: true })
                     {
+                        if (_backend is Hardware.DualSense.DualSenseHidBackend dsHid && dsHid.PollMaintenance())
+                        {
+                            _log.Info("Backend", $"检测到 USB 4声道音频端点就绪，已自动热升级至 48kHz HD 音圈直驱: {dsHid.DisplayName}");
+                        }
+
                         if (activeNow)
                         {
                             _backend.Submit(in outFrame);
@@ -752,24 +830,37 @@ public sealed class ToolboxRuntimeEngine : IDisposable
         });
     }
 
-    private static HapticFrame BuildQuickTestFrame(HardwareQuickTestKind kind)
+    private static HapticFrame BuildQuickTestFrame(HardwareQuickTestKind kind, TriggerHapticsConfig activeTriggers)
     {
         double tSec = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
         bool absOn = ((tSec * 7.5) % 1.0) < 0.56;
         bool tcOn = ((tSec * 9.5) % 1.0) < 0.56;
+        float master = Math.Clamp(activeTriggers.MasterGain, 0f, 2f);
+
+        static TriggerCommand BuildDampCmd(TriggerDampingConfig cfg, float masterGain)
+        {
+            float baseStr = Math.Clamp(cfg.BaseStrength * masterGain, 0f, 1f);
+            float endStr = Math.Clamp((cfg.BaseStrength + (Math.Clamp(cfg.DynamicStiffening, 0f, 1.5f) * 0.45f)) * masterGain, baseStr, 1f);
+            if (!cfg.Enabled || endStr <= 0.02f)
+                return TriggerCommand.Released;
+            return new TriggerCommand(
+                new TriggerResistanceCommand(TriggerResistanceMode.Progressive, Math.Clamp(cfg.StartPosition, 0f, 0.80f), baseStr, endStr),
+                default);
+        }
+
         return kind switch
         {
             HardwareQuickTestKind.LeftGrip => new HapticFrame(0.85f, 0f, TriggerCommand.Released, TriggerCommand.Released, 0f, 0f),
             HardwareQuickTestKind.RightGrip => new HapticFrame(0f, 0.85f, TriggerCommand.Released, TriggerCommand.Released, 0f, 0f),
             HardwareQuickTestKind.LeftTriggerDamping => new HapticFrame(0f, 0f,
-                new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.08f, 0.45f, 0.90f), default),
+                BuildDampCmd(activeTriggers.LeftTrigger.ProgressiveDamping, master),
                 TriggerCommand.Released, 0f, 0f),
             HardwareQuickTestKind.LeftTriggerVibration => new HapticFrame(0f, 0f,
                 new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(1.0f, 18f, 0.0f, 0.55f)),
                 TriggerCommand.Released, LeftTriggerImpulse: absOn ? 1.0f : 0f, RightTriggerImpulse: 0f),
             HardwareQuickTestKind.RightTriggerDamping => new HapticFrame(0f, 0f,
                 TriggerCommand.Released,
-                new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Progressive, 0.06f, 0.50f, 0.95f), default), 0f, 0f),
+                BuildDampCmd(activeTriggers.RightTrigger.ThrottleDamping, master), 0f, 0f),
             HardwareQuickTestKind.RightTriggerVibration => new HapticFrame(0f, 0f,
                 TriggerCommand.Released,
                 new TriggerCommand(new TriggerResistanceCommand(TriggerResistanceMode.Off, 0f, 0f, 0f), new TriggerVibrationCommand(1.0f, 24f, 0.0f, 0.55f)),
@@ -820,10 +911,108 @@ public sealed class ToolboxRuntimeEngine : IDisposable
             ? ControllerFamily.XboxOne
             : ControllerFamily.DualSense;
 
+    private bool ProcessDseFnBlindShortcuts(in RawGamepadState raw, long nowTicks)
+    {
+        const GamepadButtons fnMask = GamepadButtons.DualSenseFnLeft | GamepadButtons.DualSenseFnRight;
+        const GamepadButtons dpadMask = GamepadButtons.DPadUp | GamepadButtons.DPadDown | GamepadButtons.DPadLeft | GamepadButtons.DPadRight;
+
+        bool fnHeld = (raw.Buttons & fnMask) != 0;
+        if (!fnHeld || !_settings.EnableDseFnShortcuts)
+        {
+            _prevFnDpadButtons = GamepadButtons.None;
+            return false;
+        }
+
+        GamepadButtons curDpad = raw.Buttons & dpadMask;
+        GamepadButtons newlyPressed = curDpad & ~_prevFnDpadButtons;
+        _prevFnDpadButtons = curDpad;
+
+        if (newlyPressed == GamepadButtons.None)
+            return true;
+
+        if (_lastFnShortcutTimestamp > 0 && ((nowTicks - _lastFnShortcutTimestamp) / (double)Stopwatch.Frequency) < 0.14)
+            return true;
+
+        _lastFnShortcutTimestamp = nowTicks;
+
+        if (newlyPressed.HasFlag(GamepadButtons.DPadUp) || newlyPressed.HasFlag(GamepadButtons.DPadDown))
+        {
+            float delta = newlyPressed.HasFlag(GamepadButtons.DPadUp) ? 0.10f : -0.10f;
+            AppProfile updated;
+            float nextGain;
+            lock (_profileMutationLock)
+            {
+                var cur = _activeProfile;
+                nextGain = Math.Clamp(MathF.Round((cur.Body.MasterGain + delta) * 100f) / 100f, 0f, 2.0f);
+                updated = cur with
+                {
+                    Body = cur.Body with
+                    {
+                        MasterEnabled = nextGain > 0.001f || cur.Body.MasterEnabled,
+                        MasterGain = nextGain
+                    }
+                };
+                ApplyProfileHot(updated, persist: true);
+            }
+
+            TriggerShortcutConfirmationPulse(
+                nowTicks,
+                amplitude: nextGain > 0.01f ? Math.Clamp(nextGain * 0.72f, 0.16f, 1.0f) : 0f,
+                durationSec: 0.105,
+                doubleTap: false);
+            _log.Info("Shortcut", $"DSE Fn + {(delta > 0f ? "↑" : "↓")} 赛中盲调机身总增益 -> {nextGain * 100f:F0}%");
+            ActiveProfileAutoSwitched?.Invoke(updated);
+            return true;
+        }
+
+        if (newlyPressed.HasFlag(GamepadButtons.DPadLeft) || newlyPressed.HasFlag(GamepadButtons.DPadRight))
+        {
+            int step = newlyPressed.HasFlag(GamepadButtons.DPadRight) ? 1 : -1;
+            AppProfile? switched = null;
+            lock (_profileMutationLock)
+            {
+                var list = _profileStore.Profiles;
+                if (list.Count > 1)
+                {
+                    int curIdx = list.FindIndex(p => string.Equals(p.Id, _activeProfile.Id, StringComparison.OrdinalIgnoreCase));
+                    if (curIdx < 0) curIdx = 0;
+                    int nextIdx = (curIdx + step + list.Count) % list.Count;
+                    // Preserve active input remapping & stick calibration when cycling presets mid-race
+                    switched = list[nextIdx] with { Input = _activeProfile.Input };
+                    ApplyProfileHot(switched, persist: true);
+                }
+            }
+
+            if (switched is not null)
+            {
+                TriggerShortcutConfirmationPulse(
+                    nowTicks,
+                    amplitude: Math.Clamp(switched.Body.MasterGain * 0.75f, 0.28f, 0.95f),
+                    durationSec: 0.160,
+                    doubleTap: true);
+                _log.Info("Shortcut", $"DSE Fn + {(step > 0 ? "→" : "←")} 赛中盲切预设 -> {switched.Name}");
+                ActiveProfileAutoSwitched?.Invoke(switched);
+            }
+        }
+
+        return true;
+    }
+
+    private void TriggerShortcutConfirmationPulse(long nowTicks, float amplitude, double durationSec, bool doubleTap)
+    {
+        if (amplitude <= 0.005f)
+            return;
+
+        _shortcutPulseDoubleTap = doubleTap;
+        Volatile.Write(ref _shortcutPulseAmplitude, Math.Clamp(amplitude, 0f, 1f));
+        Volatile.Write(ref _shortcutPulseStartTimestamp, nowTicks);
+        Volatile.Write(ref _shortcutPulseUntilTimestamp, nowTicks + (long)(durationSec * Stopwatch.Frequency));
+    }
+
     private void OnProcessExit(object? sender, EventArgs e)
     {
         RestoreHidHideAutoCloak();
-        SafeReleaseHardware();
+        DisposeBackendSafely();
     }
 
     public void Dispose()

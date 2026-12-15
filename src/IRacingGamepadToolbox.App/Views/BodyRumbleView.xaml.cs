@@ -50,6 +50,7 @@ public partial class BodyRumbleView : UserControl
         KerbPanLabel.Text = Loc.T("路肩定位强度", "Kerb Pan Strength");
         SlipPanLabel.Text = Loc.T("滑移定位强度", "Tire Slip Pan Strength");
         AsymCompLabel.Text = Loc.T("马达均衡补偿", "Asym Motor Comp");
+        RoadDetailLabel.Text = Loc.T("360Hz 路面与方向机细纹", "360Hz Road & Rack Micro-Detail");
 
         MixerSectionTitle.Text = Loc.T("震动通道调节", "Rumble Channels");
         foreach (var act in _langActions)
@@ -72,6 +73,7 @@ public partial class BodyRumbleView : UserControl
         KerbPanSlider.Value = b.KerbImpactPanStrength * 100.0;
         SlipPanSlider.Value = b.TireSlipPanStrength * 100.0;
         AsymCompSlider.Value = b.AsymmetricMotorCompensation * 100.0;
+        RoadDetailSlider.Value = b.RoadDetailGain * 100.0;
 
         UpdateGlobalLabels();
         foreach (var sync in _syncActions)
@@ -227,6 +229,7 @@ public partial class BodyRumbleView : UserControl
                 ResponseGamma = (float)GammaSlider.Value,
                 SmoothingTimeMs = (float)SmoothMsSlider.Value,
                 LowSpeedMuteKph = (float)LowSpeedSlider.Value,
+                RoadDetailGain = (float)(RoadDetailSlider.Value / 100.0),
                 EnableLeftRightSpatialPan = SpatialPanCheck.IsChecked == true,
                 KerbImpactPanStrength = (float)(KerbPanSlider.Value / 100.0),
                 TireSlipPanStrength = (float)(SlipPanSlider.Value / 100.0),
@@ -246,5 +249,6 @@ public partial class BodyRumbleView : UserControl
         KerbPanVal.Text = $"{KerbPanSlider.Value:F0}%";
         SlipPanVal.Text = $"{SlipPanSlider.Value:F0}%";
         AsymCompVal.Text = $"{AsymCompSlider.Value:F0}%";
+        RoadDetailVal.Text = $"{RoadDetailSlider.Value:F0}%";
     }
 }

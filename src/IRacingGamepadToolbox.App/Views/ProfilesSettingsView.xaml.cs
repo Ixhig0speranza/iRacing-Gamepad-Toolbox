@@ -46,6 +46,7 @@ public partial class ProfilesSettingsView : UserControl
 
         SystemSettingsTitle.Text = Loc.T("系统设置", "System Settings");
         RuntimeSettingsTitle.Text = Loc.T("运行设置", "Runtime");
+        DseFnShortcutCheck.Content = Loc.T("启用 DSE Fn + 十字键赛中盲操", "Enable DSE Fn + D-Pad In-Race Shortcuts");
         MinimizeTrayCheck.Content = Loc.T("关闭窗口时最小化到系统托盘", "Minimize to system tray on close");
         StartWithWinCheck.Content = Loc.T("Windows 开机自动启动", "Start with Windows");
 
@@ -81,6 +82,7 @@ public partial class ProfilesSettingsView : UserControl
 
         var s = _engine.CurrentSettings;
         AutoSwitchCarCheck.IsChecked = s.AutoSwitchProfileByCar;
+        DseFnShortcutCheck.IsChecked = s.EnableDseFnShortcuts;
         MinimizeTrayCheck.IsChecked = s.MinimizeToTray;
         StartWithWinCheck.IsChecked = s.StartWithWindows;
         DsxHostBox.Text = string.IsNullOrWhiteSpace(s.DsxHost) ? "127.0.0.1" : s.DsxHost;
@@ -386,6 +388,7 @@ public partial class ProfilesSettingsView : UserControl
         _engine.UpdateSettingsHot(_engine.CurrentSettings with
         {
             AutoSwitchProfileByCar = AutoSwitchCarCheck.IsChecked == true,
+            EnableDseFnShortcuts = DseFnShortcutCheck.IsChecked == true,
             MinimizeToTray = MinimizeTrayCheck.IsChecked == true
         });
     }

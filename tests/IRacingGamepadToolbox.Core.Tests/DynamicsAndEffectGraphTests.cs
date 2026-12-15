@@ -943,14 +943,21 @@ public sealed class DynamicsAndEffectGraphTests
     public void BuiltInProfiles_ContainFlagshipThreeAndRoundTripJsonAndCarMatch()
     {
         var all = BuiltInProfiles.CreateAll();
-        Assert.Equal(7, all.Count);
+        Assert.Equal(8, all.Count);
         Assert.Equal("默认设置", all.First(p => p.Id == "iracing-native").Name);
+        Assert.Equal("柔和线性设置", all.First(p => p.Id == "dse-soft-linear").Name);
         Assert.Equal("LMU设置", all.First(p => p.Id == "lmu-style").Name);
         Assert.Equal("极限竞速8设置", all.First(p => p.Id == "forza8-style").Name);
         Assert.Equal("GT3设置", all.First(p => p.Id == "gt3-abs").Name);
         Assert.Equal("方程式设置", all.First(p => p.Id == "formula-noabs").Name);
         Assert.Equal("纳斯卡设置", all.First(p => p.Id == "oval-nascar").Name);
         Assert.False(all.Any(p => p.Id == "light-pure-vib"));
+        var softLinear = all.First(p => p.Id == "dse-soft-linear");
+        Assert.True(softLinear.Body.MasterGain is >= 0.75f and <= 0.90f);
+        Assert.True(softLinear.Triggers.LeftTrigger.ProgressiveDamping.BaseStrength <= 0.10f);
+        Assert.True(softLinear.Triggers.LeftTrigger.ProgressiveDamping.DynamicStiffening <= 0.20f);
+        Assert.True(softLinear.Triggers.RightTrigger.ThrottleDamping.BaseStrength <= 0.08f);
+        Assert.True(softLinear.Triggers.RightTrigger.ThrottleDamping.DynamicStiffening <= 0.15f);
         foreach (var p in all)
             Assert.Equal(0.72f, p.Input.LeftStick.MaxOutputX, 1e-3f);
         var lmuCheck = all.First(p => p.Id == "lmu-style");
@@ -1249,5 +1256,240 @@ public sealed class DynamicsAndEffectGraphTests
         var resAudition = auditionGraph.Evaluate(in idle, 1.0 / 60.0);
         Assert.Equal(36f, resAudition.Frame.LeftTrigger.Vibration.FrequencyHz, 0.1f);
         Assert.True(resAudition.Frame.LeftTriggerImpulse > 0.5f);
+    }
+
+    [Fact]
+    public void CalibratedTelemetry_FixesGt3AbsRelease_DownshiftTcSuppression_AndLowProfileAstroturfKerbs()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var graph = new EffectGraphEngine();
+        var meta = new SessionMetadata { CarPath = "bmwm4gt3", RedlineRpm = 7200f };
+        int tick = 1;
+
+        // 1) Self-calibrate GT3 peak grip (~1.65G clean cornering) so moderate 55% braking (~1.0G) does NOT fire premature L2 ABS!
+        for (int i = 0; i < 90; i++)
+        {
+            var highG = new TelemetryFrame
+            {
+                TickCount = tick++, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = 42f, Gear = 3, Rpm = 5800f, Throttle = 0.6f, ThrottleRaw = 0.6f, Clutch = 1.0f,
+                LateralAccel = 16.2f, YawRateRadPerSec = 16.2f / 42f, VerticalAccel = 9.81f
+            };
+            est.Update(in highG, meta, 1.0 / 60.0);
+        }
+
+        var modBrake = new TelemetryFrame
+        {
+            TickCount = tick++, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1,
+            SpeedMetersPerSecond = 45f, Gear = 4, Rpm = 5400f, Brake = 0.55f, BrakeRaw = 0.55f, Clutch = 1.0f,
+            LongitudinalAccel = -9.8f, BrakeAbsActive = false, VerticalAccel = 9.81f
+        };
+        var dModBrake = est.Update(in modBrake, meta, 1.0 / 60.0);
+        var rModBrake = graph.Evaluate(in dModBrake, 1.0 / 60.0);
+        Assert.Equal(0f, rModBrake.Frame.LeftTrigger.Vibration.Amplitude, 1e-3f);
+
+        // 2) True ABS triggers immediately and releases cleanly to 0 on brake release (zero 220ms sluggish lag!)
+        var absOn = modBrake with { TickCount = tick++, Brake = 0.92f, BrakeRaw = 0.92f, LongitudinalAccel = -14.5f, BrakeAbsActive = true };
+        var dAbsOn = est.Update(in absOn, meta, 1.0 / 60.0);
+        Assert.True(dAbsOn.AbsPulse > 0.75f, $"Expected instant ABS pulse, got {dAbsOn.AbsPulse:F2}");
+
+        var brakeOff = modBrake with { TickCount = tick++, Brake = 0.0f, BrakeRaw = 0.0f, LongitudinalAccel = 0f, BrakeAbsActive = false };
+        var dBrakeOff = est.Update(in brakeOff, meta, 1.0 / 60.0);
+        Assert.Equal(0f, dBrakeOff.AbsPulse, 1e-3f);
+
+        // 3) Non-ABS physical lockup: brake held at 75% while deceleration suddenly drops from 1.35G -> 0.85G
+        est.Reset();
+        for (int i = 0; i < 6; i++)
+        {
+            var firm = new TelemetryFrame
+            {
+                TickCount = tick++, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = 48f - (i * 0.2f), Gear = 4, Rpm = 5600f, Brake = 0.75f, BrakeRaw = 0.75f, Clutch = 1.0f,
+                LongitudinalAccel = -13.2f, BrakeAbsActive = false, VerticalAccel = 9.81f
+            };
+            est.Update(in firm, meta, 1.0 / 60.0);
+        }
+        var locked = new TelemetryFrame
+        {
+            TickCount = tick++, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1,
+            SpeedMetersPerSecond = 46f, Gear = 4, Rpm = 5300f, Brake = 0.78f, BrakeRaw = 0.78f, Clutch = 1.0f,
+            LongitudinalAccel = -8.2f, BrakeAbsActive = false, VerticalAccel = 9.81f
+        };
+        var dLocked = est.Update(in locked, meta, 1.0 / 60.0);
+        Assert.True(dLocked.NonAbsLockup > 0.35f, $"Expected physical decel-drop lockup detection, got {dLocked.NonAbsLockup:F2}");
+
+        // 4) Downshift auto-blip / braking with ThrottleRaw != Throttle must NOT false-fire TC, and 3rd-gear uphill must NOT false-spin!
+        var downshift = new TelemetryFrame
+        {
+            TickCount = tick++, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1,
+            SpeedMetersPerSecond = 34f, Gear = 3, Rpm = 6200f, Brake = 0.60f, ThrottleRaw = 0.25f, Throttle = 0.0f, Clutch = 1.0f,
+            LongitudinalAccel = -8.0f, VerticalAccel = 9.81f
+        };
+        var dDownshift = est.Update(in downshift, meta, 1.0 / 60.0);
+        Assert.Equal(0f, dDownshift.TractionControlCut, 1e-3f);
+
+        est.Reset();
+        float maxUphillSpin = 0f;
+        for (int i = 0; i < 20; i++)
+        {
+            var uphill = new TelemetryFrame
+            {
+                TickCount = tick++, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = 29f + (i * 0.01f), Gear = 3, Rpm = 5200f + (i * 2f),
+                Throttle = 1.0f, ThrottleRaw = 1.0f, Clutch = 1.0f, LongitudinalAccel = 0.6f, VerticalAccel = 9.81f
+            };
+            maxUphillSpin = Math.Max(maxUphillSpin, est.Update(in uphill, meta, 1.0 / 60.0).DrivenWheelspin);
+        }
+        Assert.Equal(0f, maxUphillSpin, 1e-3f);
+
+        // 5) Low-profile single-wheel flat kerb (span 0.13 m/s on left, CG on Asphalt) & Astroturf (Mat=28) must NOT be missed!
+        est.Reset();
+        float flatKerbPeak = 0f, flatKerbBias = 0f;
+        for (int i = 0; i < 12; i++)
+        {
+            float s = (i % 2 == 0) ? 1f : -1f;
+            var flatKerb = new TelemetryFrame
+            {
+                TickCount = tick++, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 1,
+                SpeedMetersPerSecond = 34f, Gear = 3, Rpm = 5600f, Throttle = 0.6f, ThrottleRaw = 0.6f, Clutch = 1.0f,
+                HasLiveShockVel = true, HasSubTickShock = true,
+                ShockVelLF = s * 0.08f, ShockVelLR = s * 0.07f, ShockVelRF = 0.02f, ShockVelRR = -0.02f,
+                ShockVelPeakLF = s * 0.09f, ShockVelPeakLR = s * 0.08f, ShockVelPeakRF = 0.02f, ShockVelPeakRR = -0.02f,
+                ShockVelSpanLF = 0.13f, ShockVelSpanLR = 0.11f, ShockVelSpanRF = 0.04f, ShockVelSpanRR = 0.03f,
+                VerticalAccel = 9.81f
+            };
+            var d = est.Update(in flatKerb, meta, 1.0 / 60.0);
+            flatKerbPeak = Math.Max(flatKerbPeak, d.KerbEnergy);
+            if (d.KerbEnergy > 0.1f) flatKerbBias = d.KerbSideBias;
+        }
+        Assert.True(flatKerbPeak > 0.18f, $"Low-profile flat kerb must not be missed, got {flatKerbPeak:F2}");
+        Assert.True(flatKerbBias < -0.40f, $"Left flat kerb must bias left, got {flatKerbBias:F2}");
+
+        var astroturf = new TelemetryFrame
+        {
+            TickCount = tick++, IsOnTrack = true, TrackSurface = TrackSurfaceKind.OnTrack, TrackSurfaceMaterial = 28,
+            SpeedMetersPerSecond = 36f, Gear = 3, Rpm = 5800f, Throttle = 0.7f, ThrottleRaw = 0.7f, Clutch = 1.0f,
+            VerticalAccel = 9.81f
+        };
+        var dAstro = est.Update(in astroturf, meta, 1.0 / 60.0);
+        Assert.True(dAstro.KerbEnergy > 0.45f, $"Astroturf kerb exit (Mat=28) must register kerb, got {dAstro.KerbEnergy:F2}");
+    }
+
+    [Fact]
+    public void PhysicalFrontUndersteer_SteeringTorqueDropTriggersPush_WhileCleanHairpinWithLinearTorqueStaysCalm()
+    {
+        var est = new VehicleDynamicsEstimator();
+        var meta = new SessionMetadata { CarPath = "bmwm4gt3", RedlineRpm = 7500f };
+        int tick = 1;
+
+        // 1) Calibrate linear front steering stiffness in moderate clean cornering (steer=0.45 rad, torque=7.5 Nm)
+        for (int i = 0; i < 15; i++)
+        {
+            var entry = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 16f, // ~58 kph
+                Gear = 2,
+                Rpm = 5200f,
+                Throttle = 0.35f,
+                ThrottleRaw = 0.35f,
+                Clutch = 1.0f,
+                LateralAccel = 5.8f, // ~0.59 G
+                YawRateRadPerSec = 5.8f / 16f,
+                SteeringWheelAngleRad = 0.45f,
+                SteeringWheelAngleMaxRad = 7.85f,
+                SteeringWheelTorqueNm = 7.5f,
+                VerticalAccel = 9.81f
+            };
+            est.Update(in entry, meta, 1.0 / 60.0);
+        }
+
+        // 2) Clean tight slow hairpin (54 kph, high steer lock 1.15 rad, linear healthy FFB torque 15.5 Nm, matching yaw rate):
+        //    Must NOT false-trigger heavy understeer!
+        float maxCleanHairpinPush = 0f;
+        for (int i = 0; i < 15; i++)
+        {
+            var hairpin = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 15f, // 54 kph tight hairpin
+                Gear = 1,
+                Rpm = 5600f,
+                Throttle = 0.40f,
+                ThrottleRaw = 0.40f,
+                Clutch = 1.0f,
+                LateralAccel = 8.8f, // ~0.90 G
+                YawRateRadPerSec = 8.8f / 15f, // 0.587 rad/s clean tight turn!
+                SteeringWheelAngleRad = 1.15f,
+                SteeringWheelAngleMaxRad = 7.85f,
+                SteeringWheelTorqueNm = 15.5f, // Healthy rising self-aligning torque!
+                VerticalAccel = 9.81f
+            };
+            maxCleanHairpinPush = Math.Max(maxCleanHairpinPush, est.Update(in hairpin, meta, 1.0 / 60.0).Understeer);
+        }
+        Assert.True(maxCleanHairpinPush < 0.12f,
+            $"Clean slow hairpin with linear rising steering torque must stay free of false understeer, got {maxCleanHairpinPush:F3}");
+
+        // 3) Now front tires wash out (driver adds lock to 1.35 rad while self-aligning SteeringWheelTorque collapses 15.5 -> 7.2 Nm!):
+        //    Must immediately trigger strong physical understeer!
+        float peakTorqueCollapsePush = 0f;
+        for (int i = 0; i < 12; i++)
+        {
+            var washout = new TelemetryFrame
+            {
+                TickCount = tick++,
+                IsOnTrack = true,
+                TrackSurface = TrackSurfaceKind.OnTrack,
+                SpeedMetersPerSecond = 15f,
+                Gear = 1,
+                Rpm = 5500f,
+                Throttle = 0.45f,
+                ThrottleRaw = 0.45f,
+                Clutch = 1.0f,
+                LateralAccel = 8.6f,
+                YawRateRadPerSec = 8.6f / 15f,
+                SteeringWheelAngleRad = 1.35f, // More lock added...
+                SteeringWheelAngleMaxRad = 7.85f,
+                SteeringWheelTorqueNm = 7.2f,  // ...while pneumatic trail collapses (wheel goes light)!
+                VerticalAccel = 9.81f
+            };
+            peakTorqueCollapsePush = Math.Max(peakTorqueCollapsePush, est.Update(in washout, meta, 1.0 / 60.0).Understeer);
+        }
+        Assert.True(peakTorqueCollapsePush > 0.55f,
+            $"SteeringWheelTorque pneumatic-trail collapse must trigger crisp physical understeer, got {peakTorqueCollapsePush:F3}");
+    }
+
+    [Fact]
+    public void XboxBodyMotors_DiscreteKerbPulseAnd360HzTransientBoost_FireOnKerbsAndStayQuietOnSmoothAsphalt()
+    {
+        var graph = new EffectGraphEngine();
+        var smoothState = new DynamicsState
+        {
+            IsActive = true,
+            SpeedKph = 140f,
+            RoadWaveLeft360 = new SubTickWave6(0.08f, -0.07f, 0.09f, -0.08f, 0.06f, -0.05f, IsValid: true),
+            RoadWaveRight360 = new SubTickWave6(0.07f, -0.06f, 0.08f, -0.07f, 0.05f, -0.04f, IsValid: true)
+        };
+        var smoothRes = graph.Evaluate(in smoothState, 1.0 / 60.0);
+        Assert.Equal(0f, smoothRes.Frame.BodyLowMotor, 1e-4f);
+        Assert.Equal(0f, smoothRes.Frame.BodyHighMotor, 1e-4f);
+
+        var kerbState = new DynamicsState
+        {
+            IsActive = true,
+            SpeedKph = 140f,
+            KerbEnergy = 0.55f,
+            KerbSideBias = -0.95f,
+            RoadWaveLeft360 = new SubTickWave6(0.75f, -0.68f, 0.72f, -0.64f, 0.70f, -0.62f, IsValid: true),
+            RoadWaveRight360 = default
+        };
+        var kerbRes = graph.Evaluate(in kerbState, 1.0 / 60.0);
+        Assert.True(kerbRes.Frame.BodyLowMotor > 0.30f, $"Expected strong Xbox left kerb pulse, got {kerbRes.Frame.BodyLowMotor:F3}");
+        Assert.True(kerbRes.Frame.BodyLowMotor > kerbRes.Frame.BodyHighMotor * 2.5f,
+            $"Expected clear left bias on Xbox kerb, got L={kerbRes.Frame.BodyLowMotor:F3}, R={kerbRes.Frame.BodyHighMotor:F3}");
     }
 }

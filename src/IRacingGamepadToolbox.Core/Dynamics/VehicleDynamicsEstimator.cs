@@ -75,6 +75,17 @@ public sealed class VehicleDynamicsEstimator
     private float _absHoldEnv;
     private float _lockupHoldEnv;
     private float _tcHoldEnv;
+    private float _prevBrake;
+    private float _brakePeakDecelG;
+    private float _prevLongAccelForTc;
+
+    // Physical steering-rack pneumatic-trail / front-understeer state
+    private bool _sessionHasSteerTorque;
+    private float _smoothedSteerTorqueAbs;
+    private float _linearSteerStiffnessNm = 18.0f;
+    private float _cornerPeakSteerTorqueNm;
+    private float _cornerSteerAtPeakTorque;
+    private int _cornerSteerSign;
 
     // Shift-kick pulse timer
     private float _shiftPulseRemainingSec;
@@ -130,6 +141,15 @@ public sealed class VehicleDynamicsEstimator
         _absHoldEnv = 0f;
         _lockupHoldEnv = 0f;
         _tcHoldEnv = 0f;
+        _prevBrake = 0f;
+        _brakePeakDecelG = 0f;
+        _prevLongAccelForTc = 0f;
+        _sessionHasSteerTorque = false;
+        _smoothedSteerTorqueAbs = 0f;
+        _linearSteerStiffnessNm = 18.0f;
+        _cornerPeakSteerTorqueNm = 0f;
+        _cornerSteerAtPeakTorque = 0f;
+        _cornerSteerSign = 0;
         _shiftPulseRemainingSec = 0f;
         _shiftPulseIntensity = 0f;
     }
@@ -151,6 +171,13 @@ public sealed class VehicleDynamicsEstimator
             _lockupHoldEnv = 0f;
             _tcHoldEnv = 0f;
             _spinSignal = 0f;
+            _prevBrake = 0f;
+            _brakePeakDecelG = 0f;
+            _prevLongAccelForTc = 0f;
+            _smoothedSteerTorqueAbs = 0f;
+            _cornerPeakSteerTorqueNm = 0f;
+            _cornerSteerAtPeakTorque = 0f;
+            _cornerSteerSign = 0;
             _impactHeld[0] = 0f;
             _impactHeld[1] = 0f;
             return default;
@@ -234,15 +261,17 @@ public sealed class VehicleDynamicsEstimator
             _accumulatedTickDt = 0f;
         }
 
-        // 2. High-downforce ceiling adaptation (only adapts above 1.95 G)
+        // 2. Real-time peak-grip ceiling adaptation:
+        //    Starts at golden 1.15G baseline (road/MX-5), and adapts smoothly upward on track whenever
+        //    a higher-grip car (GT3 1.5-1.8G, LMP/Formula 2.0-3.2G) cleanly sustains higher G without ABS.
         float latG = Math.Abs(frame.LateralAccel) / Gravity;
         float longG = frame.LongitudinalAccel / Gravity;
         float totalG = MathF.Sqrt((latG * latG) + (longG * longG));
-        if (speedKph > 100f && frame.TrackSurface == TrackSurfaceKind.OnTrack && totalG > 1.95f)
+        if (speedKph > 70f && frame.TrackSurface == TrackSurfaceKind.OnTrack && !frame.BrakeAbsActive && totalG > _muReference * 1.04f)
         {
-            float targetMu = Math.Clamp(totalG * 0.72f, BaseMuReference, 2.35f);
+            float targetMu = Math.Clamp(totalG * 0.96f, BaseMuReference, 3.20f);
             if (targetMu > _muReference)
-                _muReference = Ema(_muReference, targetMu, dt, 1.8f);
+                _muReference = Ema(_muReference, targetMu, dt, 0.65f);
         }
 
         // 3. Normalized RPM & redline cue (suppressed while Pit Speed Limiter is active so pit rev-hold never buzzes RT)
@@ -423,18 +452,49 @@ public sealed class VehicleDynamicsEstimator
         float drivingSteerRef = frame.SteeringWheelAngleMaxRad > 0.2f
             ? Math.Clamp(frame.SteeringWheelAngleMaxRad * 0.30f, 1.0f, 2.2f)
             : 1.8f;
-        float steerNormDriving = Clamp01(Math.Abs(frame.SteeringWheelAngleRad) / drivingSteerRef);
+        float absSteerRad = Math.Abs(frame.SteeringWheelAngleRad);
+        float steerNormDriving = Clamp01(absSteerRad / drivingSteerRef);
+
+        // Track self-aligning steering-rack torque envelope for physical pneumatic-trail understeer detection
+        float rawSteerTqAbs = Math.Abs(frame.SteeringWheelTorqueNm);
+        if (rawSteerTqAbs > 0.25f)
+            _sessionHasSteerTorque = true;
+        _smoothedSteerTorqueAbs = Ema(_smoothedSteerTorqueAbs, rawSteerTqAbs, dt, 0.025f);
+
+        int curSteerSign = absSteerRad > 0.03f ? Math.Sign(frame.SteeringWheelAngleRad) : 0;
+        if (latG < 0.20f || curSteerSign == 0 || (curSteerSign != _cornerSteerSign && _cornerSteerSign != 0))
+        {
+            _cornerPeakSteerTorqueNm = _smoothedSteerTorqueAbs;
+            _cornerSteerAtPeakTorque = steerNormDriving;
+            _cornerSteerSign = curSteerSign;
+        }
+        else
+        {
+            _cornerSteerSign = curSteerSign;
+            if (_smoothedSteerTorqueAbs >= _cornerPeakSteerTorqueNm)
+            {
+                _cornerPeakSteerTorqueNm = _smoothedSteerTorqueAbs;
+                _cornerSteerAtPeakTorque = steerNormDriving;
+            }
+            else if (steerNormDriving < _cornerSteerAtPeakTorque - 0.05f)
+            {
+                // Driver is unwinding steering cleanly on corner exit — track peak down with lock so exit doesn't false-flag
+                _cornerPeakSteerTorqueNm = Ema(_cornerPeakSteerTorqueNm, _smoothedSteerTorqueAbs, dt, 0.060f);
+                _cornerSteerAtPeakTorque = steerNormDriving;
+            }
+        }
 
         float kinUndersteer = 0f;
         float kinOversteer = 0f;
         if (speedMs > 5.0f)
         {
             float neutralYaw = frame.LateralAccel / speedMs;
-            float yawExcess = Math.Max(0f, Math.Abs(frame.YawRateRadPerSec) - Math.Abs(neutralYaw) - 0.05f);
+            float absYaw = Math.Abs(frame.YawRateRadPerSec);
+            float yawExcess = Math.Max(0f, absYaw - Math.Abs(neutralYaw) - 0.05f);
             float counterSteer = (Math.Sign(frame.SteeringWheelAngleRad) != 0 &&
                                   Math.Sign(frame.YawRateRadPerSec) != 0 &&
                                   Math.Sign(frame.SteeringWheelAngleRad) != Math.Sign(frame.YawRateRadPerSec))
-                ? Clamp01(Math.Abs(frame.YawRateRadPerSec) * 1.25f)
+                ? Clamp01(absYaw * 1.25f)
                 : 0f;
 
             kinOversteer = Clamp01(
@@ -442,15 +502,70 @@ public sealed class VehicleDynamicsEstimator
                 + (counterSteer * 0.85f)
                 + (Clamp01(Math.Abs(_cachedYawAccel) / 3.5f) * Clamp01(gripUtil - 0.55f) * 0.45f));
 
-            if (latG > 0.42f)
+            // Self-calibrate linear front-axle steering stiffness (Nm per normalized steer unit) in clean mid-load corners
+            if (_sessionHasSteerTorque &&
+                !frame.BrakeAbsActive &&
+                frame.TrackSurface == TrackSurfaceKind.OnTrack &&
+                kinOversteer < 0.12f &&
+                latG > 0.25f &&
+                latG < _muReference * 0.76f &&
+                steerNormDriving is > 0.08f and < 0.36f &&
+                _smoothedSteerTorqueAbs > 1.2f)
             {
-                float yawDeficit = Math.Max(0f, Math.Abs(neutralYaw) - Math.Abs(frame.YawRateRadPerSec) - 0.025f);
+                float observedStiffness = Math.Clamp(_smoothedSteerTorqueAbs / steerNormDriving, 5.0f, 80.0f);
+                _linearSteerStiffnessNm = Ema(_linearSteerStiffnessNm, observedStiffness, dt, 0.55f);
+            }
+
+            if (latG > 0.38f)
+            {
+                float yawDeficit = Math.Max(0f, Math.Abs(neutralYaw) - absYaw - 0.025f);
+
+                // Speed-adjusted Ackermann yaw demand: in a slow tight hairpin (e.g. 50 km/h), actual |YawRate| is large
+                // and satisfies Ackermann curvature (zero deficit), whereas mid/high-speed push lags behind demanded turn rate!
+                float ackermannExpectedYaw = (absSteerRad * speedMs) / (40.0f * (1.0f + (0.0008f * speedMs * speedMs)));
+                float ackermannDeficit = Math.Max(0f, ackermannExpectedYaw - absYaw - 0.045f);
+                float ackermannPush = Clamp01(ackermannDeficit * 2.15f) * Clamp01((latG - 0.42f) / 0.48f);
+
                 bool addingSteer = Math.Sign(_cachedSteerRate) == Math.Sign(frame.SteeringWheelAngleRad) && Math.Abs(_cachedSteerRate) > 0.10f;
                 float latDrop = (addingSteer && Math.Sign(_cachedLatAccelRate) != Math.Sign(frame.LateralAccel))
                     ? Clamp01(Math.Abs(_cachedLatAccelRate) / 8.5f)
                     : 0f;
-                float pushExcess = Math.Max(0f, steerNormDriving - 0.22f) * Clamp01((latG - 0.45f) / 0.52f) * 1.45f;
-                kinUndersteer = Clamp01(pushExcess + (yawDeficit * 2.8f) + (latDrop * 0.75f)) * (1f - (kinOversteer * 0.65f));
+
+                // Physical SteeringWheelTorque pneumatic-trail collapse (wheel goes light / plateaus while lock stays high or increases)
+                float torqueUndersteer = 0f;
+                float healthyTorqueGate = 1.0f;
+                if (_sessionHasSteerTorque && steerNormDriving > 0.18f)
+                {
+                    float torqueDropCue = 0f;
+                    if (_cornerPeakSteerTorqueNm > 2.2f && steerNormDriving >= _cornerSteerAtPeakTorque - 0.03f)
+                    {
+                        float dropRatio = (_cornerPeakSteerTorqueNm - _smoothedSteerTorqueAbs) / _cornerPeakSteerTorqueNm;
+                        torqueDropCue = Clamp01((dropRatio - 0.10f) / 0.34f);
+                    }
+
+                    float expectedLinearTq = _linearSteerStiffnessNm * Math.Min(steerNormDriving, 0.62f);
+                    float stiffnessRatio = expectedLinearTq > 1.5f ? (_smoothedSteerTorqueAbs / expectedLinearTq) : 1.0f;
+                    float stiffnessCollapseCue = steerNormDriving > 0.24f && expectedLinearTq > 2.5f
+                        ? Clamp01((0.68f - stiffnessRatio) / 0.38f) * Clamp01((latG - 0.42f) / 0.45f)
+                        : 0f;
+
+                    torqueUndersteer = Math.Max(torqueDropCue, stiffnessCollapseCue * 0.85f);
+
+                    // When real steering torque is still climbing linearly with steering angle (no trail drop, high stiffness),
+                    // suppress heuristic lock-angle push so slow tight hairpins never produce false understeer buzz!
+                    if (torqueDropCue < 0.05f && stiffnessRatio > 0.76f)
+                        healthyTorqueGate = 0.12f;
+                    else if (torqueDropCue < 0.12f && stiffnessRatio > 0.62f)
+                        healthyTorqueGate = 0.45f;
+                }
+
+                float kinematicPush = Math.Max(
+                    ackermannPush,
+                    Math.Max(0f, steerNormDriving - 0.26f) * Clamp01((latG - 0.48f) / 0.52f) * 1.15f * (ackermannDeficit > 0.01f ? 1.0f : 0.20f));
+                kinematicPush *= healthyTorqueGate;
+
+                kinUndersteer = Clamp01(Math.Max(torqueUndersteer * 0.95f, kinematicPush) + (yawDeficit * 2.8f) + (latDrop * 0.75f))
+                                * (1f - (kinOversteer * 0.65f));
             }
         }
 
@@ -488,9 +603,9 @@ public sealed class VehicleDynamicsEstimator
             float peak = shockPeaks[i];
             cornerAbsDelta[i] = Math.Abs(peak - _cornerShockBase[i]);
 
-            float tickSwing = Math.Abs(peak - _prevCornerPeak[i]) * 0.55f;
-            bool reversedSign = (peak > 0.02f && _prevCornerPeak[i] < -0.02f) || (peak < -0.02f && _prevCornerPeak[i] > 0.02f);
-            float subTickOsc = shockSpans[i] > 0.09f ? shockSpans[i] * 0.72f : 0f;
+            float tickSwing = Math.Abs(peak - _prevCornerPeak[i]) * 0.58f;
+            bool reversedSign = (peak > 0.018f && _prevCornerPeak[i] < -0.018f) || (peak < -0.018f && _prevCornerPeak[i] > 0.018f);
+            float subTickOsc = shockSpans[i] > 0.075f ? shockSpans[i] * 0.78f : 0f;
             float tickOsc = reversedSign ? tickSwing : (tickSwing * 0.25f);
             float rawOsc = Math.Max(subTickOsc, tickOsc);
 
@@ -566,13 +681,23 @@ public sealed class VehicleDynamicsEstimator
         float leftAct = Math.Max(cornerActivity[0], cornerActivity[2]);
         float rightAct = Math.Max(cornerActivity[1], cornerActivity[3]);
 
-        float leftOscExcess = Math.Max(0f, leftOsc - Math.Max(0.095f, rightOsc * 1.45f));
-        float rightOscExcess = Math.Max(0f, rightOsc - Math.Max(0.095f, leftOsc * 1.45f));
-        float asymKerbLeft = SmoothStep(0.025f, 0.18f, leftOscExcess);
-        float asymKerbRight = SmoothStep(0.025f, 0.18f, rightOscExcess);
+        float leftOscExcess = Math.Max(0f, leftOsc - Math.Max(0.068f, rightOsc * 1.38f));
+        float rightOscExcess = Math.Max(0f, rightOsc - Math.Max(0.068f, leftOsc * 1.38f));
+        float asymKerbLeft = Clamp01((leftOscExcess - 0.012f) / 0.11f);
+        float asymKerbRight = Clamp01((rightOscExcess - 0.012f) / 0.11f);
 
-        // Two-sided heavy rumble strips / cobbles (strictly above bumpy asphalt noise floor)
-        float symKerbBoth = SmoothStep(0.24f, 0.48f, Math.Min(leftOsc, rightOsc));
+        // Two-sided rumble strips / chicane kerbs (cleanly above bumpy asphalt noise floor)
+        float symKerbBoth = SmoothStep(0.17f, 0.38f, Math.Min(leftOsc, rightOsc));
+
+        // Secondary flat-kerb confirmation when live ShockVel is active: low/flat kerbs that excite both
+        // suspension (>0.075 m/s) AND chassis roll/steering rack register reliably without flat-asphalt false buzz!
+        float flatKerbAssist = 0f;
+        if (!useChassisFallback && Math.Max(leftAct, rightAct) > 0.075f)
+        {
+            float rollCue = SmoothStep(0.085f, 0.24f, _rollOscEnv);
+            float torqueCue = SmoothStep(0.14f, 0.34f, _torqueOscEnv);
+            flatKerbAssist = Clamp01(Math.Min(rollCue, torqueCue) * 0.90f);
+        }
 
         // Chassis/FFB fallback kerb ONLY activates on cars without live ShockVel (prevents flat-asphalt steering/hill false buzz!)
         float chassisKerb = 0f;
@@ -603,22 +728,24 @@ public sealed class VehicleDynamicsEstimator
             _latchedChassisKerbSide = 0f;
         }
 
-        // Track surface materials:
+        // Track surface materials (iRacing irsdk_TrkSurf):
         //   11..14 = Rumble1..4 (rumble strips)
-        //   9..10  = Paint1..2 (painted kerbs when vibrating)
-        //   5..6   = Concrete1..2 (Nürburgring/European red-white concrete kerbs when shock activity > 0.10 m/s!)
+        //   9..10  = Paint1..2 (painted kerbs / apex paint)
+        //   5..6   = Concrete1..2 (Nürburgring/European red-white concrete kerbs)
+        //   26..28 = Grasscrete1..2 & Astroturf (FIA kerb-exit strips!)
         //   15..25 = Grass/Dirt/Sand/Gravel (off-track)
         bool onRumbleMaterial = frame.TrackSurfaceMaterial is >= 11 and <= 14;
-        bool onPaintedKerb = (frame.TrackSurfaceMaterial is 9 or 10) && (Math.Max(leftAct, rightAct) > 0.08f || chassisKerb > 0.10f);
-        bool onConcreteKerb = (frame.TrackSurfaceMaterial is 5 or 6) && (Math.Max(leftAct, rightAct) > 0.10f || Math.Max(asymKerbLeft, asymKerbRight) > 0.15f);
+        bool onAstroturfOrGrasscrete = frame.TrackSurfaceMaterial is >= 26 and <= 28;
+        bool onPaintedKerb = (frame.TrackSurfaceMaterial is 9 or 10) && (Math.Max(leftAct, rightAct) > 0.045f || chassisKerb > 0.08f || flatKerbAssist > 0.08f);
+        bool onConcreteKerb = (frame.TrackSurfaceMaterial is 5 or 6) && (Math.Max(leftAct, rightAct) > 0.065f || Math.Max(asymKerbLeft, asymKerbRight) > 0.10f);
         bool onLooseMaterial = frame.TrackSurfaceMaterial is >= 15 and <= 25;
         bool isOffTrack = frame.TrackSurface == TrackSurfaceKind.OffTrack || onLooseMaterial;
 
-        bool perWheelKerbL = frame.SurfaceTypeLF == 6 || frame.SurfaceTypeLR == 6 || frame.RumblePitchLF > 0.5f || frame.RumblePitchLR > 0.5f;
-        bool perWheelKerbR = frame.SurfaceTypeRF == 6 || frame.SurfaceTypeRR == 6 || frame.RumblePitchRF > 0.5f || frame.RumblePitchRR > 0.5f;
+        bool perWheelKerbL = frame.SurfaceTypeLF == 6 || frame.SurfaceTypeLR == 6 || frame.RumblePitchLF > 0.05f || frame.RumblePitchLR > 0.05f;
+        bool perWheelKerbR = frame.SurfaceTypeRF == 6 || frame.SurfaceTypeRR == 6 || frame.RumblePitchRF > 0.05f || frame.RumblePitchRR > 0.05f;
         float maxRumblePitch = Math.Max(Math.Max(frame.RumblePitchLF, frame.RumblePitchRF), Math.Max(frame.RumblePitchLR, frame.RumblePitchRR));
 
-        bool surfaceKerbActive = isOffTrack || onRumbleMaterial || onPaintedKerb || onConcreteKerb || perWheelKerbL || perWheelKerbR;
+        bool surfaceKerbActive = isOffTrack || onRumbleMaterial || onAstroturfOrGrasscrete || onPaintedKerb || onConcreteKerb || perWheelKerbL || perWheelKerbR;
         float avgFzNorm = 0.25f * (fzNorm[0] + fzNorm[1] + fzNorm[2] + fzNorm[3]);
         float kerbEnergy = 0f;
         if (speedKph > 5f)
@@ -628,12 +755,12 @@ public sealed class VehicleDynamicsEstimator
                 float strength = (0.45f + (0.55f * speedScale)) * (0.55f + (0.45f * avgFzNorm));
                 if (isOffTrack)
                     strength += 0.22f;
-                if (maxRumblePitch > 0.5f)
+                if (maxRumblePitch > 0.05f)
                     strength += Clamp01(maxRumblePitch / 60f) * 0.45f;
                 kerbEnergy = Clamp01(strength);
             }
 
-            float shockKerb = Math.Max(Math.Max(asymKerbLeft, asymKerbRight), symKerbBoth);
+            float shockKerb = Math.Max(Math.Max(asymKerbLeft, asymKerbRight), Math.Max(symKerbBoth, flatKerbAssist));
             float fusedKerb = Math.Max(shockKerb, chassisKerb);
             if (fusedKerb > 0.02f)
             {
@@ -752,13 +879,41 @@ public sealed class VehicleDynamicsEstimator
             ? Math.Clamp((_impactHeld[1] - _impactHeld[0]) / (_impactHeld[1] + _impactHeld[0] + 1e-4f) * 1.25f, -1f, 1f)
             : 0f;
 
-        // 9. Braking: ABS (85 ms hold envelope for UDP/BT stability), Non-ABS Lockup, Heavy Brake Pitch Load
-        float holdDecay = MathF.Exp(-dt / 0.085f);
+        // 9. Braking: crisp zero-lag ABS (30 ms release, instant off on brake release),
+        //    true physical Non-ABS Lockup (peak-decel drop while brake held + rebound + slip), and Brake Pitch Load.
+        float absReleaseDecay = MathF.Exp(-dt / 0.030f);
+        float lockReleaseDecay = MathF.Exp(-dt / 0.038f);
         float rawAbs = frame.BrakeAbsActive
-            ? Clamp01(frame.BrakeAbsCutPct > 0.02f ? 0.45f + (0.55f * frame.BrakeAbsCutPct) : 0.82f)
+            ? Clamp01(frame.BrakeAbsCutPct > 0.02f ? 0.45f + (0.55f * frame.BrakeAbsCutPct) : 0.85f)
             : 0f;
-        _absHoldEnv = Math.Max(rawAbs, _absHoldEnv * holdDecay);
+        _absHoldEnv = frame.Brake < 0.10f && !frame.BrakeAbsActive
+            ? 0f
+            : Math.Max(rawAbs, _absHoldEnv * absReleaseDecay);
         float absPulse = _absHoldEnv > 0.06f ? _absHoldEnv : 0f;
+
+        float curDecelG = Math.Max(0f, -longG);
+        if (frame.Brake > 0.25f && !frame.BrakeAbsActive && speedKph > 15f)
+        {
+            if (curDecelG > _brakePeakDecelG)
+                _brakePeakDecelG = curDecelG;
+            else
+                _brakePeakDecelG = Ema(_brakePeakDecelG, curDecelG, dt, 0.45f);
+        }
+        else
+        {
+            _brakePeakDecelG = 0f;
+        }
+
+        // True physical lockup drop: brake pedal held steady/increasing while deceleration suddenly falls off peak
+        float decelDropLock = (!frame.BrakeAbsActive &&
+                               frame.Brake > 0.30f &&
+                               frame.Brake >= _prevBrake - 0.025f &&
+                               speedKph > 18f &&
+                               _brakePeakDecelG > 0.45f &&
+                               curDecelG < _brakePeakDecelG - 0.14f)
+            ? Clamp01((_brakePeakDecelG - curDecelG - 0.14f) / 0.40f) * 0.85f
+            : 0f;
+        _prevBrake = frame.Brake;
 
         float maxWheelLockup = 0f;
         for (int i = 0; i < 4; i++)
@@ -766,20 +921,28 @@ public sealed class VehicleDynamicsEstimator
         float reboundLock = (!frame.BrakeAbsActive && frame.Brake > 0.30f && speedKph > 16f)
             ? Clamp01((_cachedLonRebound - 4.5f) / 14.0f) * 0.55f
             : 0f;
-        float rawNonAbsLock = !frame.BrakeAbsActive ? Clamp01(Math.Max(maxWheelLockup, reboundLock)) : 0f;
-        _lockupHoldEnv = Math.Max(rawNonAbsLock, _lockupHoldEnv * holdDecay);
+        float rawNonAbsLock = !frame.BrakeAbsActive
+            ? Clamp01(Math.Max(maxWheelLockup, Math.Max(reboundLock, decelDropLock)))
+            : 0f;
+        _lockupHoldEnv = frame.Brake < 0.10f
+            ? 0f
+            : Math.Max(rawNonAbsLock, _lockupHoldEnv * lockReleaseDecay);
         float nonAbsLockup = _lockupHoldEnv > 0.06f ? _lockupHoldEnv : 0f;
 
         float decelNorm = frame.LongitudinalAccel < 0f ? Clamp01(-frame.LongitudinalAccel / Gravity) : 0f;
         float brakePitchLoad = Clamp01((frame.Brake * 0.55f) + (decelNorm * 0.45f));
         float brakeOnKerb = Clamp01(kerbEnergy * Clamp01(frame.Brake * 1.5f));
 
-        // 10. Traction: TC cut, driven wheelspin, power oversteer
+        // 10. Traction: crisp TC cut (throttle-cut + ignition-cut hesitation, gated against downshifts),
+        //     accurate corner-exit wheelspin (RPM flare + power-oversteer yaw break + calibrated rear traction sat),
+        //     and power oversteer.
         //     CRITICAL iRacing SDK convention: Clutch == 1.0 means RELEASED (engaged/driving), 0.0 means PRESSED!
-        //     Also support default(TelemetryFrame) in synthetic tests where Clutch == 0f without explicit pedal press.
-        //     When Pit Speed Limiter is active (EngineWarnings bit 0x10), iRacing intentionally cuts Throttle below
-        //     ThrottleRaw and caps acceleration at 0 m/s^2 — suppress false TC & wheelspin RT rumble!
         bool clutchEngaged = frame.Clutch >= 0.45f || frame.Clutch == 0f;
+        bool inGearShiftWindow = _shiftPulseRemainingSec > 0f;
+        float tcReleaseDecay = MathF.Exp(-dt / 0.035f);
+        float lonAccelDrop = Math.Max(0f, _prevLongAccelForTc - frame.LongitudinalAccel);
+        if (isNewTick)
+            _prevLongAccelForTc = frame.LongitudinalAccel;
 
         float tcCut;
         float drivenWheelspin;
@@ -792,35 +955,59 @@ public sealed class VehicleDynamicsEstimator
         }
         else
         {
-            float tcDiff = Math.Max(0f, frame.ThrottleRaw - frame.Throttle);
-            float rawTc = tcDiff > 0.03f ? Clamp01(0.15f + (tcDiff * 2.4f)) : 0f;
-            _tcHoldEnv = Math.Max(rawTc, _tcHoldEnv * holdDecay);
+            // Throttle-blade TC cut (gated off during braking so brake/blip overlap never false-fires TC,
+            // while allowing real TC intervention immediately upon corner-exit upshift/pit-exit acceleration)
+            float tcDiff = (frame.ThrottleRaw > 0.15f && frame.Brake < 0.10f)
+                ? Math.Max(0f, frame.ThrottleRaw - frame.Throttle)
+                : 0f;
+            float rawTc = tcDiff > 0.03f ? Clamp01(0.18f + (tcDiff * 2.4f)) : 0f;
+
+            // Ignition-cut TC hesitation (e.g. GT3 spark-cut TC where Throttle == ThrottleRaw while rear breaks loose on power)
+            float rearMaxUtil = Math.Max(util[2], util[3]);
+            if (frame.Throttle > 0.55f && frame.Brake < 0.05f && frame.Gear > 0 && speedKph > 25f &&
+                clutchEngaged && !inGearShiftWindow && (rearMaxUtil > 0.88f || oversteer > 0.16f) && lonAccelDrop > 1.1f)
+            {
+                float sparkCut = Clamp01((lonAccelDrop - 1.1f) / 3.2f) * 0.72f;
+                rawTc = Math.Max(rawTc, sparkCut);
+            }
+
+            _tcHoldEnv = frame.ThrottleRaw < 0.10f && frame.Throttle < 0.10f
+                ? 0f
+                : Math.Max(rawTc, _tcHoldEnv * tcReleaseDecay);
             tcCut = _tcHoldEnv > 0.05f ? _tcHoldEnv : 0f;
 
             float spinTarget = Math.Max(Math.Max(wheelSpin[0], wheelSpin[1]), Math.Max(wheelSpin[2], wheelSpin[3]));
             if (tcDiff > 0.03f)
-                spinTarget = Math.Max(spinTarget, Clamp01(0.15f + (tcDiff * 1.8f)));
-            if (frame.Throttle > 0.72f && frame.LongitudinalAccel < 1.1f && speedKph > 14f && speedKph < 120f && frame.Gear is >= 1 and <= 3 && clutchEngaged)
+                spinTarget = Math.Max(spinTarget, Clamp01(0.18f + (tcDiff * 1.8f)));
+
+            // Relative RPM-vs-speed flare: in any fixed gear with traction, dRPM/RPM == dV/V (zero false spin on dry straights!).
+            // Lowered to +0.15/s and gated against shifts so real corner-exit rear wheelspin registers crisply & on time.
+            float relRpmRate = _cachedRpmRate / Math.Max(1500f, frame.Rpm);
+            float relSpeedRate = Math.Max(0f, _cachedSpeedAccel) / Math.Max(3.5f, speedMs);
+            if (frame.Throttle > 0.35f && frame.Gear > 0 && speedKph > 12f && clutchEngaged && !inGearShiftWindow && relRpmRate > relSpeedRate + 0.15f)
+                spinTarget = Math.Max(spinTarget, Clamp01((relRpmRate - relSpeedRate - 0.15f) * 1.85f));
+
+            // Low-gear launch/exit stall-spin check: requires RPM actually rising (relRpmRate > 0.05) so uphill bogging never false-triggers!
+            if (frame.Throttle > 0.72f && frame.LongitudinalAccel < 1.1f && speedKph > 14f && speedKph < 85f &&
+                frame.Gear is >= 1 and <= 2 && clutchEngaged && !inGearShiftWindow && relRpmRate > 0.05f)
             {
                 float accelGap = Clamp01((1.1f - Math.Max(0f, frame.LongitudinalAccel)) / 3.5f);
                 spinTarget = Math.Max(spinTarget, accelGap * 0.90f);
             }
-            // Relative RPM-vs-speed flare: in any fixed gear with traction, dRPM/RPM == dV/V (zero false spin on dry straights!).
-            // Genuine driven wheelspin flares RPM significantly faster than road speed.
-            float relRpmRate = _cachedRpmRate / Math.Max(1500f, frame.Rpm);
-            float relSpeedRate = Math.Max(0f, _cachedSpeedAccel) / Math.Max(3.5f, speedMs);
-            if (frame.Throttle > 0.35f && frame.Gear > 0 && speedKph > 12f && clutchEngaged && relRpmRate > relSpeedRate + 0.28f)
-                spinTarget = Math.Max(spinTarget, Clamp01((relRpmRate - relSpeedRate - 0.28f) * 1.45f));
 
-            // Live iRacing corner-exit / hard-acceleration rear-axle traction saturation (works even when WheelSpeed_LR/RR is absent)
-            if (frame.Throttle > 0.42f && frame.Gear > 0 && speedKph > 15f && clutchEngaged)
+            // Live iRacing corner-exit rear-axle traction break (calibrated rearMaxUtil + real power-oversteer yaw break)
+            if (frame.Throttle > 0.38f && frame.Brake < 0.05f && frame.Gear > 0 && speedKph > 15f && clutchEngaged && !inGearShiftWindow)
             {
-                float rearMaxUtil = Math.Max(util[2], util[3]);
-                float rearTractionSat = SmoothStep(0.84f, 1.08f, rearMaxUtil) * SmoothStep(0.42f, 0.95f, frame.Throttle);
-                spinTarget = Math.Max(spinTarget, Math.Max(rearTractionSat * 0.78f, rearSlideTire * frame.Throttle * 0.90f));
+                float throttleWeight = SmoothStep(0.38f, 0.92f, frame.Throttle);
+                float rearTractionSat = SmoothStep(0.90f, 1.12f, rearMaxUtil) * throttleWeight;
+                float powerYawSlip = SmoothStep(0.12f, 0.55f, oversteer) * throttleWeight;
+                spinTarget = Math.Max(spinTarget, Math.Max(rearTractionSat * 0.78f, Math.Max(powerYawSlip * 0.85f, rearSlideTire * frame.Throttle * 0.90f)));
             }
 
-            _spinSignal = Ema(_spinSignal, Clamp01(spinTarget), dt, 0.060f);
+            float spinTau = spinTarget >= _spinSignal ? 0.020f : 0.038f;
+            _spinSignal = frame.Throttle < 0.10f
+                ? 0f
+                : Ema(_spinSignal, Clamp01(spinTarget), dt, spinTau);
             drivenWheelspin = _spinSignal > 0.04f ? _spinSignal : 0f;
         }
         float powerOversteer = Clamp01(oversteer * Clamp01((frame.Throttle - 0.12f) / 0.88f) * 1.30f);
@@ -896,7 +1083,11 @@ public sealed class VehicleDynamicsEstimator
             TireSlipSideBias = tireSlipSideBias,
             LockupSideBias = lockupSideBias,
             AbsActiveFlag = frame.BrakeAbsActive,
-            KerbPitchHintHz = kerbPitchHintHz
+            KerbPitchHintHz = kerbPitchHintHz,
+            TelemetryTick = frame.TickCount,
+            RoadWaveLeft360 = frame.RoadWaveLeft360,
+            RoadWaveRight360 = frame.RoadWaveRight360,
+            SteerFfbWave360 = frame.SteerFfbWave360
         };
     }
 

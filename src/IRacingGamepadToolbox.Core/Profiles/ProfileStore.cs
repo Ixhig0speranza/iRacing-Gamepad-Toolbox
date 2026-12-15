@@ -6,7 +6,7 @@ namespace IRacingGamepadToolbox.Core.Profiles;
 
 public sealed record ToolboxConfigurationFile
 {
-    public const int CurrentSchemaVersion = 14;
+    public const int CurrentSchemaVersion = 15;
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
     public AppSettings Settings { get; init; } = new();
     public List<AppProfile> Profiles { get; init; } = [];
@@ -149,6 +149,11 @@ public sealed class ProfileStore
                                         }
                                     };
                                 }
+                            }
+                            if (parsed.SchemaVersion < 15 &&
+                                string.Equals(Profiles[i].Id, "dse-soft-linear", StringComparison.OrdinalIgnoreCase))
+                            {
+                                migratedProfile = migratedProfile with { Body = updated.Body };
                             }
                             Profiles[i] = migratedProfile;
                         }

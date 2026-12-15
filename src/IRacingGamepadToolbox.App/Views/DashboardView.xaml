@@ -104,21 +104,30 @@
                         <StackPanel>
                             <TextBlock x:Name="SetupGuideTitle" Text="配置教程" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,12" />
 
-                            <Border Style="{StaticResource InnerPanel}" Padding="15,12" Margin="0,0,0,10">
+                            <Border Style="{StaticResource InnerPanel}" Padding="15,10" Margin="0,0,0,10">
                                 <StackPanel>
-                                    <TextBlock x:Name="WiredGuideHeader" Text="Xbox / DS5 有线配置" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,0,5" />
-                                    <TextBlock x:Name="WiredGuideBody"
-                                               Text="直连手柄后选择「Xbox One」或「DS5有线连接」，无需第三方软件。自定义摇杆需安装 ViGEmBus 与 HidHide，开启重映射后校准转向。"
-                                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" />
+                                    <TextBlock x:Name="XboxGuideHeader" Text="Xbox 配置" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentGreenBrush}" Margin="0,0,0,4" />
+                                    <TextBlock x:Name="XboxGuideBody"
+                                               Text="支持蓝牙、2.4G 与有线连接，选择「Xbox One」通道即可。"
+                                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                                 </StackPanel>
                             </Border>
 
-                            <Border Style="{StaticResource InnerPanel}" Padding="15,12">
+                            <Border Style="{StaticResource InnerPanel}" Padding="15,10" Margin="0,0,0,10">
                                 <StackPanel>
-                                    <TextBlock x:Name="WirelessGuideHeader" Text="DS5 无线配置 · 需使用 DSX" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,5" />
+                                    <TextBlock x:Name="WiredGuideHeader" Text="DS5 / DSE 有线配置" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,4" />
+                                    <TextBlock x:Name="WiredGuideBody"
+                                               Text="直连后选择「DS5/DSE 有线连接」。打开 Windows 控制面板「声音 → 播放」，找到 DualSense Wireless Controller，在「属性 → 高级 / 增强」关闭所有音频增强和空间音效，并在「配置」中确认为 4 声道。"
+                                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource InnerPanel}" Padding="15,10">
+                                <StackPanel>
+                                    <TextBlock x:Name="WirelessGuideHeader" Text="DS5 / DSE 无线配置 · 需使用 DSX" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentAmberBrush}" Margin="0,0,0,4" />
                                     <TextBlock x:Name="WirelessGuideBody"
-                                               Text="启动 DSX，开启 UDP 传入端口 6969，将 DSX 模拟模式设置为原生模式，再在此选择「DS5无线连接」。"
-                                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="19" />
+                                               Text="启动 DSX，开启 UDP 传入端口 6969，将 DSX 模拟模式设置为原生模式，再在此选择「DS5/DSE 无线连接」。"
+                                               FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -172,9 +181,9 @@
                                 <TextBlock x:Name="RemapGuideTitle" Text="重映射说明" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,0,0,6" />
                                 <TextBlock x:Name="RemapGuideLine1" Text="• 为什么需要驱动：为遵守 iRacing 反作弊规则（不注入游戏），软件无法直接改写物理手柄原始输入；需由 ViGEmBus 生成虚拟 Xbox 360 手柄传递改后的死区与曲线，并由 HidHide 自动对游戏隐藏物理手柄，防止游戏直读原始摇杆。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,5" />
-                                <TextBlock x:Name="RemapGuideLine2" Text="• 不开重映射（仅力反馈模式）：无需安装任何驱动，DS5 / Xbox One / 通用Xinput 的全部力反馈功能（扳机振动、物理阻尼、机身震动、左右轮胎独立定位、预设切换）照常 100% 实时生效，仅「摇杆调校」不生效。"
+                                <TextBlock x:Name="RemapGuideLine2" Text="• 不开重映射（仅力反馈模式）：无需安装任何驱动，DS5 / Xbox One / 通用Xinput 的全部力反馈功能（扳机振动、物理阻尼、机身震动、左右轮胎独立定位、预设切换）照常 100% 实时生效，仅「摇杆/扳机调校」不生效。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,0,0,5" />
-                                <TextBlock x:Name="RemapGuideLine3" Text="• 开启重映射（完整调校模式）：安装 ViGEmBus 与 HidHide 后在「摇杆调校」开启，自定义死区、PCHIP 曲线与转向输出上限即刻生效，且物理手柄原生四马达力反馈与自适应扳机依然完整保留；关闭或退出时自动恢复物理手柄可见。"
+                                <TextBlock x:Name="RemapGuideLine3" Text="• 开启重映射（完整调校模式）：安装 ViGEmBus 与 HidHide 后在「摇杆/扳机调校」开启，自定义死区、PCHIP 曲线与转向输出上限即刻生效，且物理手柄原生四马达力反馈与自适应扳机依然完整保留；关闭或退出时自动恢复物理手柄可见。"
                                            FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="18" />
                             </StackPanel>
                         </Border>

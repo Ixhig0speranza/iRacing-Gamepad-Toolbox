@@ -56,7 +56,7 @@
             </Border>
 
             <!-- Always-Readable Built-in iRacing Steering Calibration Guide (Below Status Banner, Above Curve Editor) -->
-            <Border Style="{StaticResource StudioCard}" Margin="0,0,0,16" Padding="18,14">
+            <Border x:Name="SteeringCalibrationCard" Style="{StaticResource StudioCard}" Margin="0,0,0,16" Padding="18,14">
                 <StackPanel>
                     <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
